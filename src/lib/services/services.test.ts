@@ -196,11 +196,12 @@ describe('services', () => {
 			title: 'contract',
 			content: "j'avais une bierre",
 		})
-		const words = text.words.map((w) => w.name)
-		expect(words).toEqual(["j'avais", ' ', 'une', ' ', 'bierre'])
+		const textWords = text.words.map((w) => w.name)
+		expect(textWords).toEqual(["j'avais", ' ', 'une', ' ', 'bierre'])
 
 		const reader = await services.getReader(uow, '1')
 		expect(reader.words).toHaveLength(3)
+		expect(reader.words.map((w) => w.name)).toContain("j'avais")
 	})
 
 	it('handles newline-only content', async () => {
