@@ -72,9 +72,9 @@ export class TinybaseRepository<S extends [typeof tablesSchema, NoValuesSchema]>
 		return reader
 	}
 
-	save(reader: Reader) {
+	save(reader: domain.Reader) {
 		// Persist reader
-		reader.texts.forEach((t: Text) => {
+		reader.texts.forEach((t: domain.Text) => {
 			// create text
 			this.db.setRow('texts', t.id, { reader: reader.id, title: t.title, content: t.content })
 
@@ -89,7 +89,7 @@ export class TinybaseRepository<S extends [typeof tablesSchema, NoValuesSchema]>
 			})
 		})
 
-		reader.words.forEach((w: Word) => {
+		reader.words.forEach((w: domain.Word) => {
 			this.db.setRow('words', w.id, { reader: reader.id, name: w.name, status: w.status })
 		})
 		// Handle relationships
