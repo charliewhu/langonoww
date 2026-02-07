@@ -40,14 +40,23 @@ describe('services', () => {
 		})
 	})
 
-	it('gets known words count', async () => {
-		const newText = await services.createText(uow, readerId, { title, content })
-		newText!.words[0].word!.status = 'known'
+	;(describe('words', async () => {
+		it('can retrieve word list', async () => {
+			const newText = await services.createText(uow, readerId, { title, content })
 
-		const c = await services.getKnownWordsCount(uow)
+			const words = await services.getWords(uow)
 
-		expect(c).toEqual(1)
-	})
+			expect(words).toHaveLength(content.split(' ').length)
+		})
+	}),
+		it('gets known words count', async () => {
+			const newText = await services.createText(uow, readerId, { title, content })
+			newText!.words[0].word!.status = 'known'
+
+			const c = await services.getKnownWordsCount(uow)
+
+			expect(c).toEqual(1)
+		}))
 
 	it('gets difficult words count', async () => {
 		const newText = await services.createText(uow, readerId, { title, content })
