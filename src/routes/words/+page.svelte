@@ -7,6 +7,6 @@
 
 <div>
 	{#each words as word}
-		{word.name}
+		<p>{word.name} - {word.status}</p>
 	{/each}
 </div>

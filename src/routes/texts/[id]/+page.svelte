@@ -30,7 +30,7 @@
 					{#if word.word.status === 'unknown'}
 						<!-- New words -->
 						<button
-							class={`${buttonStyle} text-neutral-content bg-success-content`}
+							class={`${buttonStyle} text-success-content bg-success`}
 							onclick={async () => await services.markWordDifficult(uow, word.word!.id)}
 						>
 							{word.name}
@@ -38,7 +38,7 @@
 					{:else if word.word.status === 'difficult'}
 						<!-- Difficult words -->
 						<button
-							class={`${buttonStyle} text-neutral-content bg-error-content`}
+							class={`${buttonStyle} text-warning-content bg-warning`}
 							onclick={async () => await services.markWordKnown(uow, word.word!.id)}
 						>
 							{word.name}
