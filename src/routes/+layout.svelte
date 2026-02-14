@@ -1,6 +1,7 @@
 <script lang="ts">
 	import './layout.css'
 	import favicon from '$lib/assets/favicon.svg'
+	import { resolve } from '$app/paths'
 	import * as services from '$lib/services'
 	import { uow } from '$lib/services/uow.svelte'
 
@@ -19,13 +20,13 @@
 		</div>
 		<div class="navbar-end">
 			<ul class="menu menu-horizontal px-1">
-				<li><a href="/texts">Texts</a></li>
+				<!-- <li><a href="/texts">Texts</a></li> -->
 				<li>
 					<details>
-						<summary>Parent</summary>
+						<summary>Menu</summary>
 						<ul class="rounded-t-none bg-base-200 p-2">
-							<li><a>Link 1</a></li>
-							<li><a>Link 2</a></li>
+							<li><a href={resolve('/texts')}>Texts</a></li>
+							<li><a href={resolve('/words')}>Words</a></li>
 						</ul>
 					</details>
 				</li>

@@ -66,7 +66,7 @@ export class Text {
 	}
 
 	parseRawContent() {
-		const content = this.content.split(/(?=[\s:;,!?."])|(?<=[\s:;,!?."])/).filter(Boolean)
+		const content = this.content.split(/(?=[\s:;,!?."()<>])|(?<=[\s:;,!?."()<>])/).filter(Boolean)
 		return content
 	}
 }
@@ -114,7 +114,7 @@ export class Word {
 	}
 
 	static isWord(raw: string) {
-		return /^[\p{L}'-]+$/u.test(raw)
+		return /^[\p{L}’'-]+$/u.test(raw)
 	}
 	markAsKnown() {
 		this.status = 'known'

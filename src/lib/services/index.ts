@@ -28,10 +28,14 @@ export async function getText(uow: IUnitOfWork, id: string) {
 }
 
 export async function getKnownWords(uow: IUnitOfWork) {
+	return (await getWords(uow)).filter((w) => w.status === 'known')
+}
+
+export async function getWords(uow: IUnitOfWork) {
 	const reader = uow.readers.get('1')
 	if (!reader) return []
 
-	return reader.words.filter((w) => w.status === 'known')
+	return reader.words
 }
 
 // Aggregations / Summaries
