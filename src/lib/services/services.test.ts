@@ -43,6 +43,9 @@ describe('services', () => {
 	it('gets known words count', async () => {
 		const newText = await services.createText(uow, readerId, { title, content })
 		newText!.words[0].word!.status = 'known'
+	;(describe('words', async () => {
+		it('can retrieve word list', async () => {
+			const newText = await services.createText(uow, readerId, { title, content })
 
 		const c = await services.getKnownWordsCount(uow)
 
@@ -132,6 +135,13 @@ describe('services', () => {
 		if (!savedReader) throw new Error()
 		expect(savedReader.texts).toHaveLength(1)
 		expect(savedReader.texts[0]).toEqual(text)
+	})
+
+	it('does not add punctuation to words', async () => {
+		// eg a single quote shouldnt be added to words
+		// if surrounded by spaces / punctuation
+
+		expect(1).toEqual(0)
 	})
 
 	it('does not create text for non-existent reader', async () => {
