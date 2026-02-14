@@ -39,17 +39,28 @@ describe('services', () => {
 			expect(await services.getDifficultWordsCount(uow)).toEqual(1)
 		})
 	})
-
-	it('gets known words count', async () => {
-		const newText = await services.createText(uow, readerId, { title, content })
-		newText!.words[0].word!.status = 'known'
 	;(describe('words', async () => {
 		it('can retrieve word list', async () => {
 			const newText = await services.createText(uow, readerId, { title, content })
 
-		const c = await services.getKnownWordsCount(uow)
+			const words = await services.getWords(uow)
 
-		expect(c).toEqual(1)
+			expect(words).toHaveLength(content.split(' ').length)
+		})
+	}),
+		it('gets known words count', async () => {
+			const newText = await services.createText(uow, readerId, { title, content })
+			newText!.words[0].word!.status = 'known'
+
+			const c = await services.getKnownWordsCount(uow)
+
+			expect(c).toEqual(1)
+		}))
+	it('does not add punctuation to words', async () => {
+		// eg a single quote shouldnt be added to words
+		// if surrounded by spaces / punctuation
+
+		expect(1).toEqual(0)
 	})
 
 	it('gets difficult words count', async () => {
@@ -137,13 +148,6 @@ describe('services', () => {
 		expect(savedReader.texts[0]).toEqual(text)
 	})
 
-	it('does not add punctuation to words', async () => {
-		// eg a single quote shouldnt be added to words
-		// if surrounded by spaces / punctuation
-
-		expect(1).toEqual(0)
-	})
-
 	it('does not create text for non-existent reader', async () => {
 		await expect(async () => {
 			await services.createText(uow, 'non-existent', { title, content })
@@ -206,11 +210,12 @@ describe('services', () => {
 			title: 'contract',
 			content: "j'avais une bierre",
 		})
-		const words = text.words.map((w) => w.name)
-		expect(words).toEqual(["j'avais", ' ', 'une', ' ', 'bierre'])
+		const textWords = text.words.map((w) => w.name)
+		expect(textWords).toEqual(["j'avais", ' ', 'une', ' ', 'bierre'])
 
 		const reader = await services.getReader(uow, '1')
 		expect(reader.words).toHaveLength(3)
+		expect(reader.words.map((w) => w.name)).toContain("j'avais")
 	})
 
 	it('handles newline-only content', async () => {
