@@ -1,24 +1,30 @@
 import * as domain from '#lib/domain'
 import type { IRepository } from '#lib/services'
-import type { NoValuesSchema, Store } from 'tinybase/with-schemas'
+import type { Store, Tables } from 'tinybase/with-schemas'
+import type { TinybaseSchema } from './tinybase'
 import type { tablesSchema } from './db'
 
-export class TinybaseRepository implements IRepository<domain.Reader> {
-	private db: Store<[typeof tablesSchema, NoValuesSchema]>
+type Schema = TinybaseSchema
+export type TablesHandle = { readonly current: Tables<typeof tablesSchema> }
 
-	constructor(db: Store<[typeof tablesSchema, NoValuesSchema]>) {
+export class TinybaseRepository implements IRepository<domain.Reader> {
+	private db: Store<Schema>
+	private tables: TablesHandle
+
+	constructor(db: Store<Schema>, tables: TablesHandle) {
 		this.db = db
+		this.tables = tables
 	}
 
 	get(id: string) {
-		// get db reader
-		const dbReader = this.db.getRow('readers', id)
-		if (!dbReader) throw new Error('No reader')
+		const {
+			readers: dbReaders = {},
+			texts: dbTexts = {},
+			words: dbWords = {},
+			text_words: dbTextWords = {},
+		} = this.tables.current
 
-		// get related objects
-		const dbTexts = this.db.getTable('texts')
-		const dbWords = this.db.getTable('words')
-		const dbTextWords = this.db.getTable('text_words')
+		if (!dbReaders[id]) throw new Error('No reader')
 
 		const wordMap = new Map<string, domain.Word>()
 		for (const [wordId, wordRow] of Object.entries(dbWords)) {

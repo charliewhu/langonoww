@@ -1,8 +1,42 @@
 import * as domain from '#lib/domain'
-import type { IRepository } from '#lib/services'
+import type { IRepository, IUnitOfWork } from '#lib/services'
+
+function cloneWord(word: domain.Word) {
+	return domain.Word.reconstitute({ id: word.id, name: word.name, status: word.status })
+}
+
+function cloneReader(reader: domain.Reader) {
+	const words = reader.words.map(cloneWord)
+	const wordsById = new Map(words.map((word) => [word.id, word]))
+
+	const texts = reader.texts.map((text) =>
+		domain.Text.reconstitute({
+			id: text.id,
+			title: text.title,
+			content: text.content,
+			words: text.words.map((textWord) => {
+				const sourceWord = textWord.word
+				const word = sourceWord
+					? (wordsById.get(sourceWord.id) ?? cloneWord(sourceWord))
+					: undefined
+
+				return domain.TextWord.reconstitute({
+					id: textWord.id,
+					name: textWord.name,
+					order: textWord.order,
+					word,
+				})
+			}),
+		}),
+	)
+
+	return domain.Reader.reconstitute({ id: reader.id, texts, words })
+}
 
 export class MockRepository<T> implements IRepository<T> {
 	private items = new Map<string, T>()
+
+	constructor(private clone: (item: T) => T = (item) => item) {}
 
 	get(id: string) {
 		const item = this.items.get(id)
@@ -19,34 +53,48 @@ export class MockRepository<T> implements IRepository<T> {
 		return Array.from(this.items.values())
 	}
 
+	snapshot() {
+		return new Map<string, T>(Array.from(this.items, ([id, item]) => [id, this.clone(item)]))
+	}
+
+	restore(snapshot: Map<string, T>) {
+		this.items = new Map(snapshot)
+	}
+
 	clear(): void {
 		this.items.clear()
 	}
 }
 
-export class MockUnitOfWork {
+export class MockUnitOfWork implements IUnitOfWork {
 	readers: MockRepository<domain.Reader>
-	committed: boolean
+	private active = false
+	private committed = false
 
 	constructor() {
-		this.readers = new MockRepository<domain.Reader>()
-		this.committed = false
+		this.readers = new MockRepository<domain.Reader>(cloneReader)
 	}
 
-	async execute<T>(work: (uow: this) => Promise<T>) {
-		const result = await work(this)
-		return result
+	async execute<T>(work: (uow: IUnitOfWork) => Promise<T>) {
+		const snapshot = this.readers.snapshot()
+		this.active = true
+		this.committed = false
+
+		try {
+			const result = await work(this)
+			if (!this.committed) this.readers.restore(snapshot)
+			return result
+		} catch (error) {
+			this.readers.restore(snapshot)
+			throw error
+		} finally {
+			this.active = false
+			this.committed = false
+		}
 	}
 
 	async commit() {
+		if (!this.active) return
 		this.committed = true
 	}
-
-	async rollback() {}
-}
-
-export interface IUnitOfWork {
-	readers: IRepository<domain.Reader>
-	rollback(): Promise<void>
-	commit(): Promise<void>
 }

@@ -1,8 +1,9 @@
 <script lang="ts">
 	import { resolve } from '$app/paths'
 	import * as services from '#lib/services'
-	import { uow } from '#lib/services/uow.svelte'
+	import { getUow } from '#lib/runtime/context'
 
+	const uow = getUow()
 	let reader = $derived(services.getReader(uow, '1'))
 </script>
 

@@ -1,9 +1,6 @@
 import { createIndexedDbPersister } from 'tinybase/persisters/persister-indexed-db/with-schemas'
 import { createStore } from 'tinybase/with-schemas'
 
-let dbInitialized = false
-let initPromise: Promise<void> | null = null
-
 export const tablesSchema = {
 	readers: {
 		id: { type: 'string' },
@@ -26,33 +23,29 @@ export const tablesSchema = {
 	},
 } as const
 
-const store = createStore().setTablesSchema(tablesSchema)
+export function createStoreWithSchema() {
+	return createStore().setTablesSchema(tablesSchema)
+}
 
-const indexedDbPersister = createIndexedDbPersister(store, 'langonoww')
+export type TinybaseStore = ReturnType<typeof createStoreWithSchema>
 
-async function initDb() {
-	if (dbInitialized) return
+export function seedDefaultReader(store: TinybaseStore) {
+	// TODO: remove hack, only 1 user with 1 language for now
+	store.setRow('readers', '1', { id: '1' })
+}
+
+export async function openPersistedStore() {
+	const store = createStoreWithSchema()
+	const persister = createIndexedDbPersister(store, 'langonoww')
+
 	try {
-		await indexedDbPersister.startAutoLoad()
-		await indexedDbPersister.startAutoSave()
-		dbInitialized = true
+		await persister.startAutoPersisting()
 	} catch (error) {
 		console.error('Failed to initialize database:', error)
+		throw error
 	}
+
+	seedDefaultReader(store)
+
+	return store
 }
-
-if (!initPromise) {
-	initPromise = initDb()
-}
-
-export const waitForDb = initPromise
-
-export async function flushDb() {
-	if (typeof indexedDB === 'undefined') return
-	await indexedDbPersister.save()
-}
-
-// TODO: remove hack, only 1 user with 1 language for now
-store.addRow('readers', { id: '1' })
-
-export { store }

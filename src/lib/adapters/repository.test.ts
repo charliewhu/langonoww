@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest'
-import { store } from '#lib/adapters/db'
+import { createStoreWithSchema, seedDefaultReader, type TinybaseStore } from '#lib/adapters/db'
 import { TinybaseRepository } from './repository'
+import { createTestTablesHandle } from '#lib/test-utils/uow'
 import * as domain from '#lib/domain'
 
 const readerId = '1'
@@ -14,7 +15,7 @@ function createDomainObjects() {
 	return r
 }
 
-function addDbObjects() {
+function addDbObjects(store: TinybaseStore) {
 	const r = createDomainObjects()
 
 	r.texts.map((t) => {
@@ -40,18 +41,17 @@ function addDbObjects() {
 }
 
 describe('TinybaseRepository', () => {
+	let store: TinybaseStore
 	let repo: TinybaseRepository
 
 	beforeEach(() => {
-		repo = new TinybaseRepository(store)
-		store.delTables() // ensure empty store
-
-		// Add reader row - key is the ID, no id column in schema
-		store.setRow('readers', readerId, {})
+		store = createStoreWithSchema()
+		seedDefaultReader(store)
+		repo = new TinybaseRepository(store, createTestTablesHandle(store))
 	})
 
 	it('loads database rows and returns domain objects with correct structure', () => {
-		const r = addDbObjects()
+		const r = addDbObjects(store)
 
 		// Load and construct domain objects
 		const reader = repo.get(readerId)
@@ -148,5 +148,9 @@ describe('TinybaseRepository', () => {
 		store.setRow('texts', 'bad', { reader: readerId, title: '', content })
 
 		expect(() => repo.get(readerId)).toThrow()
+	})
+
+	it('throws when reader does not exist', () => {
+		expect(() => repo.get('missing')).toThrow('No reader')
 	})
 })

@@ -7,8 +7,7 @@ export interface IRepository<T> {
 
 export interface IUnitOfWork {
 	readers: IRepository<domain.Reader>
-	execute<T>(work: (uow: this) => Promise<T>): Promise<T>
-	rollback(): Promise<void>
+	execute<T>(work: (uow: IUnitOfWork) => Promise<T>): Promise<T>
 	commit(): Promise<void>
 }
 
