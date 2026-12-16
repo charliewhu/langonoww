@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { resolve } from '$app/paths'
-	import * as services from '$lib/services'
-	import { uow } from '$lib/services/uow.svelte'
+	import * as services from '#lib/services/index.js'
+	import { uow } from '#lib/services/uow.svelte.js'
 
 	let reader = $derived(services.getReader(uow, '1'))
 </script>
@@ -19,7 +19,7 @@
 	<ul class="list">
 		{#each reader.texts as row (row.id)}
 			<li class="list-row">
-				<a href={resolve(`/texts/${row.id}`)} class="link link-hover">{row.title}</a>
+				<a href={resolve('/texts/[id]', { id: row.id })} class="link link-hover">{row.title}</a>
 			</li>
 		{/each}
 	</ul>

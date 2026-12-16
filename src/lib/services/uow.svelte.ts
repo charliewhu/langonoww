@@ -1,6 +1,6 @@
-import { TinybaseRepository } from '$lib/adapters/repository'
+import { TinybaseRepository } from '#lib/adapters/repository.js'
 import type { Store } from 'tinybase/with-schemas'
-import { store, type tablesSchema, waitForDb } from '$lib/adapters/db'
+import { store, type tablesSchema, waitForDb } from '#lib/adapters/db.js'
 import type { NoValuesSchema } from 'tinybase'
 
 type IStore = Store<[typeof tablesSchema, NoValuesSchema]>
