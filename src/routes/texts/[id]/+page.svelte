@@ -15,19 +15,14 @@
 		<p>Loading...</p>
 	{:else}
 		{#each text.words as word (word.id)}
-			{#if word.name == '\n'}
-				<!-- Newline -->
-				<div>{word.name}</div>
-			{:else if !word.word}
-				<!-- Spaces and punctuation -->
-				<!-- Put negative left margin to negate spaces with last word -->
-				<span class="-ml-0.5">{word.name}</span>
-			{:else}
+			{#if word.kind === 'newline'}
+				<br />
+			{:else if word.kind === 'word'}
 				<div class="tooltip tooltip-bottom">
 					<div class="tooltip-content delay-200">
-						<div class="">Word status: {word.word.status}</div>
+						<div class="">Word status: {word.word!.status}</div>
 					</div>
-					{#if word.word.status === 'unknown'}
+					{#if word.word!.status === 'unknown'}
 						<!-- New words -->
 						<button
 							class={`${buttonStyle} bg-success text-success-content`}
@@ -35,7 +30,7 @@
 						>
 							{word.name}
 						</button>
-					{:else if word.word.status === 'difficult'}
+					{:else if word.word!.status === 'difficult'}
 						<!-- Difficult words -->
 						<button
 							class={`${buttonStyle} bg-warning text-warning-content`}
@@ -43,7 +38,7 @@
 						>
 							{word.name}
 						</button>
-					{:else if word.word.status === 'known'}
+					{:else if word.word!.status === 'known'}
 						<!-- Known words -->
 						<button
 							class={`${buttonStyle}`}
@@ -53,6 +48,9 @@
 						</button>
 					{/if}
 				</div>
+			{:else}
+				<!-- Whitespace and punctuation -->
+				<span>{word.name}</span>
 			{/if}
 		{/each}
 	{/if}
