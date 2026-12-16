@@ -3,11 +3,11 @@ import type { NoValuesSchema, Store } from 'tinybase/with-schemas'
 import type { tablesSchema } from './db'
 
 export interface IRepository<T> {
-	get(id: string): T
+	get(id: string): T | undefined
 	save(entity: T): void
 }
 
-export class TinybaseRepository {
+export class TinybaseRepository implements IRepository<domain.Reader> {
 	private db: Store<[typeof tablesSchema, NoValuesSchema]>
 
 	constructor(db: Store<[typeof tablesSchema, NoValuesSchema]>) {

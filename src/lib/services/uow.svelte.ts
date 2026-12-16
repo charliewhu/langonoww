@@ -5,11 +5,6 @@ import type { NoValuesSchema } from 'tinybase'
 
 type IStore = Store<[typeof tablesSchema, NoValuesSchema]>
 
-export interface IRepository<T> {
-	get(id: string): T | undefined
-	save(entity: T): void
-}
-
 function useTinybaseUow(initialDb: IStore = store) {
 	let db = $state<IStore>(initialDb)
 	const readers = $derived(new TinybaseRepository(db))

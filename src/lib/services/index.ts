@@ -1,5 +1,5 @@
 import * as domain from '$lib/domain'
-import type { IRepository } from '$lib/services/uow.svelte'
+import type { IRepository } from '$lib/adapters/repository'
 
 export interface IUnitOfWork {
 	readers: IRepository<domain.Reader>
