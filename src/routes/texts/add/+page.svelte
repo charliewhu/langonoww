@@ -2,8 +2,8 @@
 	import { goto } from '$app/navigation'
 	import { resolve } from '$app/paths'
 
-	import { uow } from '$lib/services/uow.svelte'
-	import * as services from '$lib/services'
+	import { uow } from '#lib/services/uow.svelte.js'
+	import * as services from '#lib/services/index.js'
 
 	let title = $state('')
 	let content = $state('')

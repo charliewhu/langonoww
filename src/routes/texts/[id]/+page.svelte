@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { page } from '$app/state'
-	import * as services from '$lib/services'
-	import { uow } from '$lib/services/uow.svelte'
+	import * as services from '#lib/services/index.js'
+	import { uow } from '#lib/services/uow.svelte.js'
 
 	let id = $derived(page.params.id!)
 

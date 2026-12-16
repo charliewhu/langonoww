@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest'
-import { store } from '$lib/adapters/db'
+import { store } from '#lib/adapters/db.js'
 import { TinybaseRepository } from './repository'
-import * as domain from '$lib/domain'
+import * as domain from '#lib/domain/index.js'
 
 const readerId = '1'
 const title = 'Test Title'

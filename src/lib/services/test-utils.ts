@@ -1,5 +1,5 @@
-import * as domain from '$lib/domain'
-import type { IRepository } from '$lib/services'
+import * as domain from '#lib/domain/index.js'
+import type { IRepository } from '#lib/services/index.js'
 
 export class MockRepository<T> implements IRepository<T> {
 	private items = new Map<string, T>()

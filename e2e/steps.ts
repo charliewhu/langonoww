@@ -1,12 +1,14 @@
-import { expect, Page } from '@playwright/test'
+import { expect, type Page } from '@playwright/test'
 import { createBdd } from 'playwright-bdd'
 
 const { Given, When, Then } = createBdd()
 
 async function cacheUrl(page: Page, url: string) {
-	const serviceWorkerPromise = page.context().waitForEvent('serviceworker')
 	await page.goto(url)
-	await serviceWorkerPromise
+	await page.waitForLoadState('networkidle')
+	await page.evaluate(async () => {
+		await navigator.serviceWorker.ready
+	})
 }
 
 const APP_URLS = ['/', '/texts', '/texts/add']

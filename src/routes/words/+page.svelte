@@ -1,6 +1,6 @@
 <script lang="ts">
-	import * as services from '$lib/services'
-	import { uow } from '$lib/services/uow.svelte'
+	import * as services from '#lib/services/index.js'
+	import { uow } from '#lib/services/uow.svelte.js'
 
 	let words = $derived(await services.getWords(uow))
 </script>

@@ -1,5 +1,5 @@
-import * as domain from '$lib/domain'
-import type { IRepository } from '$lib/services'
+import * as domain from '#lib/domain/index.js'
+import type { IRepository } from '#lib/services/index.js'
 import type { NoValuesSchema, Store } from 'tinybase/with-schemas'
 import type { tablesSchema } from './db'
 

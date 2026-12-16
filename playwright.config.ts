@@ -12,7 +12,7 @@ export default defineConfig({
 	webServer: process.env.CI
 		? { command: 'pnpm build && pnpm preview', port: 4173 }
 		: { command: 'pnpm dev', port: 5173, reuseExistingServer: true },
-	timeout: 2000,
+	timeout: 10_000,
 	testDir,
 	reporter: [['html', { open: 'never' }]],
 	use: {

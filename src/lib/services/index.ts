@@ -1,4 +1,4 @@
-import * as domain from '$lib/domain'
+import * as domain from '#lib/domain/index.js'
 
 export interface IRepository<T> {
 	get(id: string): T | undefined
