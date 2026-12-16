@@ -1,5 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest'
-import { store } from '#lib/adapters/db'
+import * as db from '#lib/adapters/db'
+
+const { store } = db
 
 const title = 'title'
 const content = 'This: example'
@@ -19,5 +21,11 @@ describe('database', () => {
 
 		store.addRow('words', { name: 'word' })
 		expect(store.getRowCount('words')).toEqual(1)
+	})
+
+	it('does not expose legacy manual persistence helpers', () => {
+		expect('initDb' in db).toBe(false)
+		expect('waitForDb' in db).toBe(false)
+		expect('flushDb' in db).toBe(false)
 	})
 })
