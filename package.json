@@ -65,6 +65,7 @@
 		"#lib/services/uow.svelte": "./src/lib/services/uow.svelte.ts",
 		"#lib/adapters/db": "./src/lib/adapters/db.ts",
 		"#lib/adapters/repository": "./src/lib/adapters/repository.ts",
+		"#lib/adapters/tinybase": "./src/lib/adapters/tinybase.ts",
 		"#lib/assets/favicon.svg": "./src/lib/assets/favicon.svg",
 		"#lib/*": "./src/lib/*"
 	}

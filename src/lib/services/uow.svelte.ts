@@ -1,22 +1,22 @@
-import { getTables as tinybaseGetTables } from 'tinybase/ui-svelte'
-import type { WithSchemas } from 'tinybase/ui-svelte/with-schemas'
+import { getTables } from '#lib/adapters/tinybase'
 import { TinybaseRepository, type TablesHandle } from '#lib/adapters/repository'
 import type { Store } from 'tinybase/with-schemas'
-import { store, type tablesSchema } from '#lib/adapters/db'
-import type { NoValuesSchema } from 'tinybase'
+import { store } from '#lib/adapters/db'
+import type { TinybaseSchema } from '#lib/adapters/tinybase'
+import type { IUnitOfWork } from '#lib/services'
 
-type IStore = Store<[typeof tablesSchema, NoValuesSchema]>
-const getTables = tinybaseGetTables as unknown as WithSchemas<
-	[typeof tablesSchema, NoValuesSchema]
->['getTables']
+type IStore = Store<TinybaseSchema>
 
 function useTinybaseUow(initialDb: IStore = store) {
 	let tables: TablesHandle | undefined
 	let readers: TinybaseRepository | undefined
+	let activeTransaction: { committed: boolean } | undefined
 
 	function init() {
-		tables = getTables(initialDb)
-		readers = new TinybaseRepository(initialDb, tables)
+		if (tables) return
+		const handle = getTables(initialDb)
+		tables = handle
+		readers = new TinybaseRepository(initialDb, handle)
 	}
 
 	function getReaders() {
@@ -24,52 +24,37 @@ function useTinybaseUow(initialDb: IStore = store) {
 		return readers
 	}
 
-	async function execute<T>(work: (uow: ReturnType<typeof useTinybaseUow>) => Promise<T>) {
+	async function commit() {
+		if (!activeTransaction) return
+		activeTransaction.committed = true
+	}
+
+	async function execute<T>(work: (uow: IUnitOfWork) => Promise<T>) {
 		initialDb.startTransaction()
-		let committed = false
-
-		const commitOnce = async () => {
-			if (committed) return
-			committed = true
-			initialDb.finishTransaction()
-		}
-
-		const rollback = () => {
-			if (committed) return
-			committed = true
-			initialDb.finishTransaction(() => true)
-		}
+		const transaction = { committed: false }
+		activeTransaction = transaction
 
 		try {
-			const result = await work({
-				db: initialDb,
-				get tables() {
-					return tables
-				},
-				get readers() {
-					return getReaders()
-				},
-				init,
-				execute,
-				commit: commitOnce,
-			})
-			if (!committed) rollback()
+			const result = await work(unitOfWork)
+			if (transaction.committed) {
+				initialDb.finishTransaction()
+			} else {
+				initialDb.finishTransaction(() => true)
+			}
 			return result
 		} catch (error) {
-			rollback()
+			initialDb.finishTransaction(() => true)
 			throw error
+		} finally {
+			if (activeTransaction === transaction) activeTransaction = undefined
 		}
 	}
 
-	async function commit() {
-		initialDb.finishTransaction()
-	}
-
-	return {
+	const unitOfWork: IUnitOfWork & {
+		init: typeof init
+		readonly tables: TablesHandle | undefined
+	} = {
 		init,
-		get db() {
-			return initialDb
-		},
 		get tables() {
 			return tables
 		},
@@ -79,6 +64,8 @@ function useTinybaseUow(initialDb: IStore = store) {
 		execute,
 		commit,
 	}
+
+	return unitOfWork
 }
 
 export type TinybaseUow = ReturnType<typeof useTinybaseUow>

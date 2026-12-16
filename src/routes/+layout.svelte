@@ -1,18 +1,12 @@
 <script lang="ts">
 	import './layout.css'
-	import { Provider as TinyBaseProvider } from 'tinybase/ui-svelte'
-	import type { WithSchemas } from 'tinybase/ui-svelte/with-schemas'
-	import type { NoValuesSchema } from 'tinybase'
 	import favicon from '#lib/assets/favicon.svg'
 	import { resolve } from '$app/paths'
 	import { browser } from '$app/env'
-	import { store, type tablesSchema } from '#lib/adapters/db'
+	import { store } from '#lib/adapters/db'
+	import { Provider } from '#lib/adapters/tinybase'
 	import * as services from '#lib/services'
 	import { uow } from '#lib/services/uow.svelte'
-
-	const Provider = TinyBaseProvider as unknown as WithSchemas<
-		[typeof tablesSchema, NoValuesSchema]
-	>['Provider']
 
 	let { children } = $props()
 

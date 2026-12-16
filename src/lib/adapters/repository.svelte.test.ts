@@ -1,0 +1,61 @@
+import { beforeEach, describe, expect, it } from 'vitest'
+import { render } from 'vitest-browser-svelte'
+import { flushSync } from 'svelte'
+import TestProvider from '#lib/test-utils/TestProvider.svelte'
+import { store } from '#lib/adapters/db'
+import { uow } from '#lib/services/uow.svelte'
+import * as domain from '#lib/domain'
+
+describe('TinybaseRepository reactive read path', () => {
+	beforeEach(() => {
+		render(TestProvider)
+		flushSync()
+		store.delTables()
+		store.setRow('readers', '1', { id: '1' })
+	})
+
+	it('reads rows through the native reactive tables handle', () => {
+		const reader = domain.Reader.create('1')
+		reader.addText({ title: 'Reactive', content: 'hello world' })
+		uow.readers.save(reader)
+
+		const loaded = uow.readers.get('1')
+		if (!loaded) throw new Error('Reader not loaded')
+
+		expect(loaded.texts).toHaveLength(1)
+		expect(loaded.texts[0].title).toBe('Reactive')
+		expect(loaded.words.map((word) => word.name)).toEqual(['hello', 'world'])
+
+		loaded.words[0].markAsKnown()
+		uow.readers.save(loaded)
+
+		const updated = uow.readers.get('1')
+		if (!updated) throw new Error('Reader not loaded')
+		expect(updated.words[0].status).toBe('known')
+	})
+
+	it('reads updates made directly to the store through the handle', () => {
+		store.setRow('words', 'w1', { reader: '1', name: 'hello', status: 'known' })
+		store.setRow('texts', 't1', { reader: '1', title: 'Direct', content: 'hello' })
+		store.setRow('text_words', 'tw1', {
+			text: 't1',
+			word: 'w1',
+			name: 'hello',
+			order: 0,
+		})
+
+		const loaded = uow.readers.get('1')
+		if (!loaded) throw new Error('Reader not loaded')
+
+		expect(loaded.texts[0].title).toBe('Direct')
+		expect(loaded.words[0].status).toBe('known')
+	})
+
+	it('keeps the same reactive handle when initialised again', () => {
+		const handle = uow.tables
+
+		uow.init()
+
+		expect(uow.tables).toBe(handle)
+	})
+})
