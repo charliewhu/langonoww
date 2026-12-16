@@ -1,46 +1,66 @@
-import { TinybaseRepository } from '#lib/adapters/repository'
+import { getTables as tinybaseGetTables } from 'tinybase/ui-svelte'
+import type { WithSchemas } from 'tinybase/ui-svelte/with-schemas'
+import { TinybaseRepository, type TablesHandle } from '#lib/adapters/repository'
 import type { Store } from 'tinybase/with-schemas'
 import { store, type tablesSchema } from '#lib/adapters/db'
 import type { NoValuesSchema } from 'tinybase'
 
 type IStore = Store<[typeof tablesSchema, NoValuesSchema]>
+const getTables = tinybaseGetTables as unknown as WithSchemas<
+	[typeof tablesSchema, NoValuesSchema]
+>['getTables']
 
 function useTinybaseUow(initialDb: IStore = store) {
-	let db = $state<IStore>(initialDb)
-	const readers = $derived(new TinybaseRepository(db))
+	let tables: TablesHandle | undefined
+	let readers: TinybaseRepository | undefined
 
-	$effect.root(() => {
-		$effect(() => {
-			const listener = db.addTableListener(null, (store) => {
-				db = store
-			})
-			return () => {
-				db.delListener(listener)
-			}
-		})
-	})
+	function init() {
+		tables = getTables(initialDb)
+		readers = new TinybaseRepository(initialDb, tables)
+	}
+
+	function getReaders() {
+		if (!readers) throw new Error('Unit of work not initialised')
+		return readers
+	}
 
 	async function execute<T>(work: (uow: ReturnType<typeof useTinybaseUow>) => Promise<T>) {
-		db.startTransaction()
-		const result = await work({ db, readers, execute, commit, rollback })
+		initialDb.startTransaction()
+		const result = await work({
+			db: initialDb,
+			get tables() {
+				return tables
+			},
+			get readers() {
+				return getReaders()
+			},
+			init,
+			execute,
+			commit,
+			rollback,
+		})
 		rollback()
 		return result
 	}
 
 	async function commit() {
-		db.finishTransaction()
+		initialDb.finishTransaction()
 	}
 
 	async function rollback() {
-		db.finishTransaction(() => true)
+		initialDb.finishTransaction(() => true)
 	}
 
 	return {
+		init,
 		get db() {
-			return db
+			return initialDb
+		},
+		get tables() {
+			return tables
 		},
 		get readers() {
-			return readers
+			return getReaders()
 		},
 		execute,
 		commit,
