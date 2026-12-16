@@ -9,15 +9,17 @@ const testDir = defineBddConfig({
 })
 
 export default defineConfig({
-	webServer: process.env.CI
-		? { command: 'pnpm build && pnpm preview', port: 4173 }
-		: { command: 'pnpm dev', port: 5173, reuseExistingServer: true },
+	webServer: {
+		command: 'pnpm build && pnpm preview',
+		port: 4173,
+		reuseExistingServer: !process.env.CI,
+	},
 	timeout: 10_000,
 	testDir,
 	reporter: [['html', { open: 'never' }]],
 	use: {
 		screenshot: 'only-on-failure',
-		baseURL: process.env.CI ? LOCALHOST + '4173' : LOCALHOST + '5173',
+		baseURL: LOCALHOST + '4173',
 		serviceWorkers: 'allow',
 	},
 })
