@@ -1,5 +1,5 @@
 import * as domain from '$lib/domain'
-import type { IRepository } from '$lib/adapters/repository'
+import type { IRepository } from '$lib/services/repository'
 
 export interface IUnitOfWork {
 	readers: IRepository<domain.Reader>
