@@ -16,7 +16,7 @@
 <div class="min-h-screen bg-base-100">
 	<nav class="navbar z-100 bg-base-200">
 		<div class="flex-1">
-			<a href={resolve('/')} class="btn text-xl btn-ghost">Langonow</a>
+			<a href={resolve('/')} class="btn btn-ghost text-xl">Langonow</a>
 		</div>
 		<div class="navbar-end">
 			<ul class="menu menu-horizontal px-1">
