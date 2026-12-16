@@ -1,6 +1,6 @@
 import { TinybaseRepository } from '#lib/adapters/repository'
 import type { Store } from 'tinybase/with-schemas'
-import { store, flushDb, type tablesSchema, waitForDb } from '#lib/adapters/db'
+import { store, type tablesSchema } from '#lib/adapters/db'
 import type { NoValuesSchema } from 'tinybase'
 
 type IStore = Store<[typeof tablesSchema, NoValuesSchema]>
@@ -29,7 +29,6 @@ function useTinybaseUow(initialDb: IStore = store) {
 
 	async function commit() {
 		db.finishTransaction()
-		await flushDb()
 	}
 
 	async function rollback() {
@@ -49,10 +48,5 @@ function useTinybaseUow(initialDb: IStore = store) {
 	}
 }
 
-async function createTinybaseUow() {
-	await waitForDb
-	return useTinybaseUow()
-}
-
 export type TinybaseUow = ReturnType<typeof useTinybaseUow>
-export const uow = await createTinybaseUow()
+export const uow = useTinybaseUow()
