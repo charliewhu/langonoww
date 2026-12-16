@@ -1,5 +1,9 @@
 import * as domain from '$lib/domain'
-import type { IRepository } from '$lib/services/uow.svelte'
+
+export interface IRepository<T> {
+	get(id: string): T | undefined
+	save(entity: T): void
+}
 
 export interface IUnitOfWork {
 	readers: IRepository<domain.Reader>
