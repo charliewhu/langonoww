@@ -43,7 +43,11 @@ describe('TinybaseRepository', () => {
 	let repo: TinybaseRepository
 
 	beforeEach(() => {
-		repo = new TinybaseRepository(store)
+		repo = new TinybaseRepository(store, {
+			get current() {
+				return store.getTables()
+			},
+		})
 		store.delTables() // ensure empty store
 
 		// Add reader row - key is the ID, no id column in schema
