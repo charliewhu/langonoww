@@ -1,20 +1,32 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { render } from 'vitest-browser-svelte'
 import { flushSync } from 'svelte'
-import TestProvider from '#lib/test-utils/TestProvider.svelte'
-import { store } from '#lib/adapters/db'
-import { uow } from '#lib/services/uow.svelte'
+import TestRuntime from '#lib/test-utils/TestRuntime.svelte'
+import { createStoreWithSchema } from '#lib/adapters/db'
+import type { IUnitOfWork } from '#lib/services'
 import * as domain from '#lib/domain'
 
-describe('TinybaseRepository reactive read path', () => {
-	beforeEach(() => {
-		render(TestProvider)
-		flushSync()
-		store.delTables()
-		store.setRow('readers', '1', { id: '1' })
+function renderRuntime() {
+	const store = createStoreWithSchema()
+	let uow: IUnitOfWork | undefined
+	render(TestRuntime, {
+		props: {
+			store,
+			setup: (provided) => {
+				uow = provided
+			},
+		},
 	})
+	flushSync()
+	if (!uow) throw new Error('Runtime not ready')
 
+	return { store, uow }
+}
+
+describe('TinybaseRepository reactive read path', () => {
 	it('reads rows through the native reactive tables handle', () => {
+		const { uow } = renderRuntime()
+
 		const reader = domain.Reader.create('1')
 		reader.addText({ title: 'Reactive', content: 'hello world' })
 		uow.readers.save(reader)
@@ -35,6 +47,8 @@ describe('TinybaseRepository reactive read path', () => {
 	})
 
 	it('reads updates made directly to the store through the handle', () => {
+		const { store, uow } = renderRuntime()
+
 		store.setRow('words', 'w1', { reader: '1', name: 'hello', status: 'known' })
 		store.setRow('texts', 't1', { reader: '1', title: 'Direct', content: 'hello' })
 		store.setRow('text_words', 'tw1', {
@@ -49,13 +63,5 @@ describe('TinybaseRepository reactive read path', () => {
 
 		expect(loaded.texts[0].title).toBe('Direct')
 		expect(loaded.words[0].status).toBe('known')
-	})
-
-	it('keeps the same reactive handle when initialised again', () => {
-		const handle = uow.tables
-
-		uow.init()
-
-		expect(uow.tables).toBe(handle)
 	})
 })

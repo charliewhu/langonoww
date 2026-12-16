@@ -1,8 +1,9 @@
 <script lang="ts">
 	import { page } from '$app/state'
 	import * as services from '#lib/services'
-	import { uow } from '#lib/services/uow.svelte'
+	import { getUow } from '#lib/runtime/context'
 
+	const uow = getUow()
 	let id = $derived(page.params.id!)
 
 	let text = $derived(await services.getText(uow, id))

@@ -62,10 +62,13 @@
 		"#lib": "./src/lib/index.ts",
 		"#lib/domain": "./src/lib/domain/index.ts",
 		"#lib/services": "./src/lib/services/index.ts",
-		"#lib/services/uow.svelte": "./src/lib/services/uow.svelte.ts",
+		"#lib/services/uow": "./src/lib/services/uow.ts",
 		"#lib/adapters/db": "./src/lib/adapters/db.ts",
 		"#lib/adapters/repository": "./src/lib/adapters/repository.ts",
 		"#lib/adapters/tinybase": "./src/lib/adapters/tinybase.ts",
+		"#lib/runtime/context": "./src/lib/runtime/context.ts",
+		"#lib/runtime/runtime": "./src/lib/runtime/runtime.ts",
+		"#lib/test-utils/uow": "./src/lib/test-utils/uow.ts",
 		"#lib/assets/favicon.svg": "./src/lib/assets/favicon.svg",
 		"#lib/*": "./src/lib/*"
 	}

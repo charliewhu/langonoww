@@ -2,8 +2,10 @@
 	import { goto } from '$app/navigation'
 	import { resolve } from '$app/paths'
 
-	import { uow } from '#lib/services/uow.svelte'
+	import { getUow } from '#lib/runtime/context'
 	import * as services from '#lib/services'
+
+	const uow = getUow()
 
 	let title = $state('')
 	let content = $state('')

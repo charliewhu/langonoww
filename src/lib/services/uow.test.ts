@@ -1,10 +1,13 @@
 import { describe, it, expect, beforeEach } from 'vitest'
-import { store } from '#lib/adapters/db'
-import { uow } from './uow.svelte'
+import type { TinybaseStore } from '#lib/adapters/db'
+import { createTestUow } from '#lib/test-utils/uow'
 
 describe('tinybase uow', () => {
-	beforeEach(async () => {
-		store.delTables() // ensure empty store
+	let store: TinybaseStore
+	let uow: ReturnType<typeof createTestUow>['uow']
+
+	beforeEach(() => {
+		;({ store, uow } = createTestUow())
 	})
 
 	it('rolls back uncommitted by default', async () => {

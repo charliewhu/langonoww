@@ -1,28 +1,11 @@
-import { getTables } from '#lib/adapters/tinybase'
-import { TinybaseRepository, type TablesHandle } from '#lib/adapters/repository'
 import type { Store } from 'tinybase/with-schemas'
-import { store } from '#lib/adapters/db'
+import { TinybaseRepository, type TablesHandle } from '#lib/adapters/repository'
 import type { TinybaseSchema } from '#lib/adapters/tinybase'
 import type { IUnitOfWork } from '#lib/services'
 
-type IStore = Store<TinybaseSchema>
-
-function useTinybaseUow(initialDb: IStore = store) {
-	let tables: TablesHandle | undefined
-	let readers: TinybaseRepository | undefined
+export function createUow(initialDb: Store<TinybaseSchema>, tables: TablesHandle) {
+	const readers = new TinybaseRepository(initialDb, tables)
 	let activeTransaction: { committed: boolean } | undefined
-
-	function init() {
-		if (tables) return
-		const handle = getTables(initialDb)
-		tables = handle
-		readers = new TinybaseRepository(initialDb, handle)
-	}
-
-	function getReaders() {
-		if (!readers) throw new Error('Unit of work not initialised')
-		return readers
-	}
 
 	async function commit() {
 		if (!activeTransaction) return
@@ -50,16 +33,9 @@ function useTinybaseUow(initialDb: IStore = store) {
 		}
 	}
 
-	const unitOfWork: IUnitOfWork & {
-		init: typeof init
-		readonly tables: TablesHandle | undefined
-	} = {
-		init,
-		get tables() {
-			return tables
-		},
+	const unitOfWork: IUnitOfWork = {
 		get readers() {
-			return getReaders()
+			return readers
 		},
 		execute,
 		commit,
@@ -67,6 +43,3 @@ function useTinybaseUow(initialDb: IStore = store) {
 
 	return unitOfWork
 }
-
-export type TinybaseUow = ReturnType<typeof useTinybaseUow>
-export const uow = useTinybaseUow()

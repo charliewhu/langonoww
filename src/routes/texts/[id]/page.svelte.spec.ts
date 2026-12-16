@@ -1,14 +1,12 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { page as pageTest } from 'vitest/browser'
 import { render } from 'vitest-browser-svelte'
 import { flushSync } from 'svelte'
 
 import Page from './+page.svelte'
-import TestProvider from '#lib/test-utils/TestProvider.svelte'
-import { store } from '#lib/adapters/db'
-import * as domain from '#lib/domain'
+import TestRuntime from '#lib/test-utils/TestRuntime.svelte'
 import * as services from '#lib/services'
-import { uow } from '#lib/services/uow.svelte'
+import type { IUnitOfWork } from '#lib/services'
 
 const mockPageParams = vi.hoisted(() => {
 	return {
@@ -28,39 +26,45 @@ vi.mock('$app/state', async () => {
 })
 
 describe('text reader', () => {
-	const title = 'title'
-	const content = 'new content'
-	let text: domain.Text | undefined
-	let id: string | undefined
-	let reader: domain.Reader
-
-	beforeEach(async () => {
-		render(TestProvider)
-		flushSync()
-
-		store.delTables() // uow data must be empty
-		store.setRow('readers', '1', { id: '1' })
-
-		reader = domain.Reader.create('1')
-		uow.readers.save(reader)
-
-		text = await services.createText(uow, '1', { title, content })
-		id = text.id
-		mockPageParams.id = id
-
-		flushSync()
-	})
-
 	afterEach(() => {
 		flushSync()
 	})
 
+	async function renderTextPage(
+		content: string,
+		afterCreate?: (uow: IUnitOfWork) => Promise<void>,
+	) {
+		let uow: IUnitOfWork | undefined
+		let resolveReady!: () => void
+		let rejectReady!: (error: unknown) => void
+		const ready = new Promise<void>((resolve, reject) => {
+			resolveReady = resolve
+			rejectReady = reject
+		})
+
+		const setup = async (provided: IUnitOfWork) => {
+			uow = provided
+			try {
+				const text = await services.createText(uow, '1', { title: 'title', content })
+				mockPageParams.id = text.id
+				await afterCreate?.(uow)
+				resolveReady()
+			} catch (error) {
+				rejectReady(error)
+			}
+		}
+
+		render(TestRuntime, { props: { setup, component: Page } })
+		await ready
+
+		if (!uow) throw new Error('Runtime not ready')
+		return { uow }
+	}
+
 	it('clicking a word saves it to difficult words', async () => {
-		if (!id) return
+		const { uow } = await renderTextPage('new content')
 
-		render(Page)
-
-		await pageTest.getByRole('button', { name: content.split(' ')[0] }).click()
+		await pageTest.getByRole('button', { name: 'new' }).click()
 		flushSync()
 
 		// expect difficult-words to be 1
@@ -69,34 +73,27 @@ describe('text reader', () => {
 	})
 
 	it('clicking a difficult word adds it to known words', async () => {
-		if (!text) return
-		await services.markWordDifficult(uow, text.words[0].word!.id)
-		let diffWords = await services.getDifficultWordsCount(uow)
-		expect(diffWords).toEqual(1)
+		const { uow } = await renderTextPage('new content', async (uow) => {
+			const text = await services.getText(uow, mockPageParams.id)
+			if (!text) throw new Error('Text not found')
+			await services.markWordDifficult(uow, text.words[0].word!.id)
+		})
+
+		expect(await services.getDifficultWordsCount(uow)).toEqual(1)
 		expect(await services.getKnownWordsCount(uow)).toEqual(0)
 
-		render(Page)
-
-		await pageTest.getByRole('button', { name: content.split(' ')[0] }).click()
+		await pageTest.getByRole('button', { name: 'new' }).click()
 		flushSync()
 
 		// expect difficult-words to be 0
-		diffWords = await services.getDifficultWordsCount(uow)
-		expect(diffWords).toEqual(0)
+		expect(await services.getDifficultWordsCount(uow)).toEqual(0)
 
 		// known words still should be incremented
-		const knownWords = await services.getKnownWordsCount(uow)
-		expect(knownWords).toEqual(1)
+		expect(await services.getKnownWordsCount(uow)).toEqual(1)
 	})
 
 	it('renders multi-line text with punctuation by token kind', async () => {
-		const multiLineText = await services.createText(uow, '1', {
-			title: 'multi-line',
-			content: 'hello, world\nnext!',
-		})
-		mockPageParams.id = multiLineText.id
-
-		render(Page)
+		await renderTextPage('hello, world\nnext!')
 
 		await expect.element(pageTest.getByRole('button', { name: 'hello' })).toBeVisible()
 		await expect.element(pageTest.getByRole('button', { name: 'world' })).toBeVisible()
