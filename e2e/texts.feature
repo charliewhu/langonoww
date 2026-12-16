@@ -41,12 +41,37 @@ Feature: Persist uploaded text offline
 			| title  | content                 |
 			| 'hola' | 'hola amigo como estas' |
 
-	Scenario: Clicking word saves it to difficult words
+	Scenario: Clicking a word cycles it through known, difficult and unknown
 		Given I add content 'title' 'new content'
 		When I navigate to '/texts'
 		And I click 'title'
-		Then my difficult words is 0
+		Then my known words is 0
+		And my difficult words is 0
 		When I click 'new'
-		Then my difficult words is 1
+		Then my known words is 1
+		And my difficult words is 0
+		When I click 'new'
+		Then my known words is 0
+		And my difficult words is 1
+		When I click 'new'
+		Then my known words is 0
+		And my difficult words is 0
+
+	Scenario: Unfamiliar words are shown for each text and update as words become known
+		Given I add content 'title' 'new content'
+		When I navigate to '/texts'
+		Then the 'title' row shows '2 unfamiliar · 100%'
+		When I click 'title'
+		Then the stat '2 unfamiliar · 100%' is shown
+		When I click 'new'
+		Then the stat '1 unfamiliar · 50%' is shown
+		When I click 'new'
+		Then the stat '2 unfamiliar · 100%' is shown
+		When I click 'new'
+		Then the stat '2 unfamiliar · 100%' is shown
 		When I click 'content'
-		Then my difficult words is 2
+		Then the stat '1 unfamiliar · 50%' is shown
+		When I complete the text
+		Then the stat '0 unfamiliar · 0%' is shown
+		When I open the texts list
+		Then the 'title' row shows '0 unfamiliar · 0%'

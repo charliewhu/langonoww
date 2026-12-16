@@ -9,12 +9,25 @@
 	let text = $derived(await services.getText(uow, id))
 
 	const buttonStyle = 'rounded px-0.5 my-1'
+	const statusClasses = {
+		unknown: 'bg-success text-success-content',
+		known: '',
+		difficult: 'bg-warning text-warning-content',
+	}
+	const nextStatus = {
+		unknown: services.markWordKnown,
+		known: services.markWordDifficult,
+		difficult: services.markWordUnknown,
+	}
 </script>
 
-<div class="mb-6">
-	{#if !text}
-		<p>Loading...</p>
-	{:else}
+{#if !text}
+	<p>Loading...</p>
+{:else}
+	<p class="mb-2 text-sm text-base-content/60" data-testid="text-stats">
+		{`${text.unfamiliarCount} unfamiliar · ${text.unfamiliarPercentage}%`}
+	</p>
+	<div class="mb-6">
 		{#each text.words as word (word.id)}
 			{#if word.kind === 'newline'}
 				<br />
@@ -23,40 +36,21 @@
 					<div class="tooltip-content delay-200">
 						<div class="">Word status: {word.word!.status}</div>
 					</div>
-					{#if word.word!.status === 'unknown'}
-						<!-- New words -->
-						<button
-							class={`${buttonStyle} bg-success text-success-content`}
-							onclick={() => services.markWordDifficult(uow, word.word!.id)}
-						>
-							{word.name}
-						</button>
-					{:else if word.word!.status === 'difficult'}
-						<!-- Difficult words -->
-						<button
-							class={`${buttonStyle} bg-warning text-warning-content`}
-							onclick={() => services.markWordKnown(uow, word.word!.id)}
-						>
-							{word.name}
-						</button>
-					{:else if word.word!.status === 'known'}
-						<!-- Known words -->
-						<button
-							class={`${buttonStyle}`}
-							onclick={() => services.markWordDifficult(uow, word.word!.id)}
-						>
-							{word.name}
-						</button>
-					{/if}
+					<button
+						class={`${buttonStyle} ${statusClasses[word.word!.status]}`}
+						onclick={() => nextStatus[word.word!.status](uow, word.word!.id)}
+					>
+						{word.name}
+					</button>
 				</div>
 			{:else}
 				<!-- Whitespace and punctuation -->
 				<span>{word.name}</span>
 			{/if}
 		{/each}
-	{/if}
-</div>
+	</div>
 
-<button class="btn btn-block btn-primary" onclick={() => services.completeText(uow, text!.id)}>
-	Complete
-</button>
+	<button class="btn btn-block btn-primary" onclick={() => services.completeText(uow, text!.id)}>
+		Complete
+	</button>
+{/if}

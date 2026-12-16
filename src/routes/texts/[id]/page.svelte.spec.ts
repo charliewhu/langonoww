@@ -61,18 +61,45 @@ describe('text reader', () => {
 		return { uow }
 	}
 
-	it('clicking a word saves it to difficult words', async () => {
+	it('shows unfamiliar count and percentage and updates when a word becomes known', async () => {
+		await renderTextPage('new content')
+
+		await expect.element(pageTest.getByText('2 unfamiliar · 100%')).toBeVisible()
+
+		await pageTest.getByRole('button', { name: 'new' }).click()
+		flushSync()
+
+		await expect.element(pageTest.getByText('1 unfamiliar · 50%')).toBeVisible()
+	})
+
+	it('clicking a word with unknown status marks it as known', async () => {
 		const { uow } = await renderTextPage('new content')
 
 		await pageTest.getByRole('button', { name: 'new' }).click()
 		flushSync()
 
-		// expect difficult-words to be 1
-		const diffWords = await services.getDifficultWordsCount(uow)
-		expect(diffWords).toEqual(1)
+		expect(await services.getKnownWordsCount(uow)).toEqual(1)
+		expect(await services.getDifficultWordsCount(uow)).toEqual(0)
 	})
 
-	it('clicking a difficult word adds it to known words', async () => {
+	it('clicking a known word marks it as difficult', async () => {
+		const { uow } = await renderTextPage('new content', async (uow) => {
+			const text = await services.getText(uow, mockPageParams.id)
+			if (!text) throw new Error('Text not found')
+			await services.markWordKnown(uow, text.words[0].word!.id)
+		})
+
+		expect(await services.getKnownWordsCount(uow)).toEqual(1)
+		expect(await services.getDifficultWordsCount(uow)).toEqual(0)
+
+		await pageTest.getByRole('button', { name: 'new' }).click()
+		flushSync()
+
+		expect(await services.getKnownWordsCount(uow)).toEqual(0)
+		expect(await services.getDifficultWordsCount(uow)).toEqual(1)
+	})
+
+	it('clicking a difficult word marks it as unknown', async () => {
 		const { uow } = await renderTextPage('new content', async (uow) => {
 			const text = await services.getText(uow, mockPageParams.id)
 			if (!text) throw new Error('Text not found')
@@ -85,11 +112,8 @@ describe('text reader', () => {
 		await pageTest.getByRole('button', { name: 'new' }).click()
 		flushSync()
 
-		// expect difficult-words to be 0
 		expect(await services.getDifficultWordsCount(uow)).toEqual(0)
-
-		// known words still should be incremented
-		expect(await services.getKnownWordsCount(uow)).toEqual(1)
+		expect(await services.getKnownWordsCount(uow)).toEqual(0)
 	})
 
 	it('renders multi-line text with punctuation by token kind', async () => {

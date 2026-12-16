@@ -88,6 +88,17 @@ describe('services', () => {
 		expect(c).toEqual(1)
 	})
 
+	it('can mark words as unknown', async () => {
+		const newText = await services.createText(uow, readerId, { title, content })
+		const wordId = newText.words[0].word!.id
+		await services.markWordKnown(uow, wordId)
+
+		await services.markWordUnknown(uow, wordId)
+
+		expect(uow.readers.get('1')?.words[0].status).toEqual('unknown')
+		expect(await services.getKnownWordsCount(uow)).toEqual(0)
+	})
+
 	it('can mark duplicate words as difficult', async () => {
 		// when we have the same word twice in a text
 		const newText = await services.createText(uow, readerId, { title, content: 'repeat repeat' })
@@ -438,12 +449,23 @@ describe('services', () => {
 			await expect(services.markWordKnown(emptyUow, 'missing')).rejects.toThrow('Reader not found')
 		})
 
+		it('markWordUnknown throws when reader is missing', async () => {
+			const emptyUow = new MockUnitOfWork()
+			await expect(services.markWordUnknown(emptyUow, 'missing')).rejects.toThrow(
+				'Reader not found',
+			)
+		})
+
 		it('markWordDifficult throws when word is missing', async () => {
 			await expect(services.markWordDifficult(uow, 'missing')).rejects.toThrow('Word not found')
 		})
 
 		it('markWordKnown throws when word is missing', async () => {
 			await expect(services.markWordKnown(uow, 'missing')).rejects.toThrow('Word not found')
+		})
+
+		it('markWordUnknown throws when word is missing', async () => {
+			await expect(services.markWordUnknown(uow, 'missing')).rejects.toThrow('Word not found')
 		})
 	})
 })

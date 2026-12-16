@@ -20,7 +20,12 @@
 	<ul class="list">
 		{#each reader.texts as row (row.id)}
 			<li class="list-row">
-				<a href={resolve('/texts/[id]', { id: row.id })} class="link link-hover">{row.title}</a>
+				<div>
+					<a href={resolve('/texts/[id]', { id: row.id })} class="link link-hover">{row.title}</a>
+					<p class="text-sm text-base-content/60">
+						{`${row.unfamiliarCount} unfamiliar · ${row.unfamiliarPercentage}%`}
+					</p>
+				</div>
 			</li>
 		{/each}
 	</ul>
