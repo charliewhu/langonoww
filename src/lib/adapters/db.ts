@@ -27,9 +27,11 @@ const store = createStore().setTablesSchema(tablesSchema)
 
 const indexedDbPersister = createIndexedDbPersister(store, 'langonoww')
 
-indexedDbPersister.startAutoPersisting().catch((error) => {
+try {
+	await indexedDbPersister.startAutoPersisting()
+} catch (error) {
 	console.error('Failed to initialize database:', error)
-})
+}
 
 // TODO: remove hack, only 1 user with 1 language for now
 store.setRow('readers', '1', { id: '1' })

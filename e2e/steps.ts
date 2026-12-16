@@ -23,6 +23,60 @@ Given('the application is loaded', async ({ page }) => {
 	}
 })
 
+Given('the application has saved data from an earlier version', async ({ page }) => {
+	await page.route('**/__seed__', (route) =>
+		route.fulfill({
+			contentType: 'text/html',
+			body: '<!doctype html><title>seed</title>',
+		}),
+	)
+	await goto(page, '/__seed__')
+
+	await page.evaluate(async () => {
+		await new Promise<void>((resolve, reject) => {
+			const request = indexedDB.open('langonoww', 3)
+			request.onupgradeneeded = () => {
+				for (const name of ['t', 'v', 'm']) {
+					if (!request.result.objectStoreNames.contains(name)) {
+						request.result.createObjectStore(name, { keyPath: 'k' })
+					}
+				}
+			}
+			request.onerror = () => reject(request.error)
+			request.onsuccess = () => {
+				const db = request.result
+				const tx = db.transaction(['t', 'v'], 'readwrite')
+				const tables = tx.objectStore('t')
+				tables.put({ k: 'readers', v: { '0': { id: '1' } } })
+				tables.put({
+					k: 'texts',
+					v: {
+						'legacy-text': {
+							reader: '1',
+							title: 'legacy title',
+							content: 'legacy content',
+						},
+					},
+				})
+				tables.put({
+					k: 'words',
+					v: {
+						'legacy-word': { reader: '1', name: 'legacy', status: 'known' },
+					},
+				})
+				tables.put({ k: 'text_words', v: {} })
+				tx.oncomplete = () => {
+					db.close()
+					resolve()
+				}
+				tx.onerror = () => reject(tx.error)
+			}
+		})
+	})
+
+	await page.unroute('**/__seed__')
+})
+
 Given('I am offline', async ({ page }) => {
 	await page.context().setOffline(true)
 })
