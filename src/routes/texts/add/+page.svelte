@@ -39,8 +39,7 @@
 				class="textarea h-24 w-full"
 				id="content"
 				placeholder="Lorsque j'avais six ans j'ai vu..."
-				bind:value={content}
-			></textarea>
+				bind:value={content}></textarea>
 		</fieldset>
 		<button type="submit" class="btn btn-block btn-primary">Create</button>
 	</form>
