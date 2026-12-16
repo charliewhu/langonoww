@@ -2,8 +2,8 @@
 	import './layout.css'
 	import favicon from '#lib/assets/favicon.svg'
 	import { resolve } from '$app/paths'
-	import * as services from '#lib/services/index.js'
-	import { uow } from '#lib/services/uow.svelte.js'
+	import * as services from '#lib/services'
+	import { uow } from '#lib/services/uow.svelte'
 
 	let { children } = $props()
 

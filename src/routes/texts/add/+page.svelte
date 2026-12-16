@@ -2,16 +2,16 @@
 	import { goto } from '$app/navigation'
 	import { resolve } from '$app/paths'
 
-	import { uow } from '#lib/services/uow.svelte.js'
-	import * as services from '#lib/services/index.js'
+	import { uow } from '#lib/services/uow.svelte'
+	import * as services from '#lib/services'
 
 	let title = $state('')
 	let content = $state('')
 
 	async function addText(event: Event) {
 		event.preventDefault()
-		services.createText(uow, '1', { title, content })
-		goto(resolve('/texts'))
+		await services.createText(uow, '1', { title, content })
+		await goto(resolve('/texts'))
 	}
 </script>
 

@@ -10,16 +10,15 @@ async function goto(page: Page, url: string) {
 
 async function cacheUrl(page: Page, url: string) {
 	await goto(page, url)
-	await page.evaluate(async () => {
-		await navigator.serviceWorker.ready
-	})
 }
 
-const APP_URLS = ['/', '/texts', '/texts/add', '/words']
+const APP_URLS = ['/texts', '/texts/add', '/words']
 
 Given('the application is loaded', async ({ page }) => {
-	const urls = APP_URLS
-	for (const url of urls) {
+	const serviceWorkerPromise = page.context().waitForEvent('serviceworker')
+	await goto(page, '/')
+	await serviceWorkerPromise
+	for (const url of APP_URLS) {
 		await cacheUrl(page, url)
 	}
 })
@@ -35,10 +34,7 @@ Given('I add content {string} {string}', async ({ page }, arg: string, arg1: str
 	await page.getByLabel('Title').fill(arg)
 	await page.getByLabel('Content').fill(arg1)
 	await page.getByRole('button', { name: 'Create' }).click()
-
-	// ensure item is in indexeddb before navigating off page
-	// would rather wait than complicate production code
-	await page.waitForTimeout(100)
+	await expect(page).toHaveURL(/\/texts$/)
 })
 
 When('I navigate to {string}', async ({ page }, arg: string) => {

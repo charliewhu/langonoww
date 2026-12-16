@@ -4,9 +4,9 @@ import { render } from 'vitest-browser-svelte'
 import { flushSync } from 'svelte'
 
 import Page from './+page.svelte'
-import * as domain from '#lib/domain/index.js'
-import * as services from '#lib/services/index.js'
-import { uow } from '#lib/services/uow.svelte.js'
+import * as domain from '#lib/domain'
+import * as services from '#lib/services'
+import { uow } from '#lib/services/uow.svelte'
 
 const mockPageParams = vi.hoisted(() => {
 	return {

@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest'
-import * as domain from '#lib/domain/index.js'
-import * as services from '#lib/services/index.js'
+import * as domain from '#lib/domain'
+import * as services from '#lib/services'
 import { MockUnitOfWork } from './test-utils'
 
 describe('services', () => {

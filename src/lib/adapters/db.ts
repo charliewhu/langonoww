@@ -47,6 +47,11 @@ if (!initPromise) {
 
 export const waitForDb = initPromise
 
+export async function flushDb() {
+	if (typeof indexedDB === 'undefined') return
+	await indexedDbPersister.save()
+}
+
 // TODO: remove hack, only 1 user with 1 language for now
 store.addRow('readers', { id: '1' })
 
