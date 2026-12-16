@@ -135,4 +135,30 @@ describe('TextWord', () => {
 		).toThrow()
 		expect(() => domain.TextWord.reconstitute({ id: '', name: 'hi', order: 0 })).toThrow()
 	})
+
+	it('derives kind on create and reconstitute', () => {
+		const word = domain.Word.create({ name: 'hello' })
+
+		expect(domain.TextWord.create({ name: 'hello', order: 0, word }).kind).toEqual('word')
+		expect(domain.TextWord.create({ name: ' ', order: 1 }).kind).toEqual('whitespace')
+		expect(domain.TextWord.create({ name: '\n', order: 2 }).kind).toEqual('newline')
+		expect(domain.TextWord.create({ name: ',', order: 3 }).kind).toEqual('punctuation')
+		expect(domain.TextWord.reconstitute({ id: 'tw1', name: '!', order: 4 }).kind).toEqual(
+			'punctuation',
+		)
+	})
+})
+
+describe('tokenize', () => {
+	it('returns typed tokens for words, whitespace, newline and punctuation', () => {
+		expect(domain.tokenize('Hello, world!\nNext')).toEqual([
+			{ kind: 'word', value: 'Hello' },
+			{ kind: 'punctuation', value: ',' },
+			{ kind: 'whitespace', value: ' ' },
+			{ kind: 'word', value: 'world' },
+			{ kind: 'punctuation', value: '!' },
+			{ kind: 'newline', value: '\n' },
+			{ kind: 'word', value: 'Next' },
+		])
+	})
 })

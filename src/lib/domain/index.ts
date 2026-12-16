@@ -1,5 +1,12 @@
 export type WordStatus = 'known' | 'unknown' | 'difficult'
 
+export type TokenKind = 'word' | 'whitespace' | 'newline' | 'punctuation'
+
+export interface Token {
+	readonly kind: TokenKind
+	readonly value: string
+}
+
 const WORD_STATUSES: readonly WordStatus[] = ['known', 'unknown', 'difficult']
 
 function assertNonEmptyString(value: unknown, field: string): asserts value is string {
@@ -76,9 +83,13 @@ export class Reader {
 		assertNonEmptyString(title, 'text title')
 		assertPresentString(content, 'text content')
 
-		const tokens = tokenizeContent(content)
-		const words = tokens.map((raw, index) =>
-			TextWord.create({ name: raw, order: index, word: this.findOrCreateWord(raw) }),
+		const tokens = tokenize(content)
+		const words = tokens.map(({ kind, value }, index) =>
+			TextWord.create({
+				name: value,
+				order: index,
+				word: kind === 'word' ? this.findOrCreateWord(value) : undefined,
+			}),
 		)
 		const newText = Text.create({ id, title, content, words })
 
@@ -109,8 +120,18 @@ export class Reader {
 	}
 }
 
-function tokenizeContent(content: string) {
-	return content.split(/(?=[\s:;,!?."()<>])|(?<=[\s:;,!?."()<>])/).filter(Boolean)
+export function tokenize(content: string): Token[] {
+	return content
+		.split(/(?=[\s:;,!?."()<>])|(?<=[\s:;,!?."()<>])/)
+		.filter(Boolean)
+		.map((value) => ({ kind: classifyToken(value), value }))
+}
+
+function classifyToken(raw: string): TokenKind {
+	if (raw === '\n') return 'newline'
+	if (/^\s+$/.test(raw)) return 'whitespace'
+	if (Word.isWord(raw)) return 'word'
+	return 'punctuation'
 }
 
 export class Text {
@@ -187,6 +208,7 @@ export class TextWord {
 	readonly id: string
 	readonly name: string // raw 'word' element from Text eg 'This' or ','
 	readonly order: number // ordered position in text content
+	readonly kind: TokenKind
 	readonly word: Word | undefined
 
 	private constructor({
@@ -203,6 +225,7 @@ export class TextWord {
 		this.id = id
 		this.name = name
 		this.order = order
+		this.kind = classifyToken(name)
 		this.word = word
 	}
 

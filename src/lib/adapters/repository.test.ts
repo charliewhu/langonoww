@@ -128,6 +128,22 @@ describe('TinybaseRepository', () => {
 		expect(loaded.texts[0].words[0].word).toBe(loaded.words[0])
 	})
 
+	it('derives token kinds from persisted rows', () => {
+		const r = domain.Reader.create(readerId)
+		r.addText({ title, content: 'Hello,\nworld!' })
+		repo.save(r)
+
+		const loaded = repo.get(readerId)
+
+		expect(loaded.texts[0].words.map((w) => [w.name, w.kind])).toEqual([
+			['Hello', 'word'],
+			[',', 'punctuation'],
+			['\n', 'newline'],
+			['world', 'word'],
+			['!', 'punctuation'],
+		])
+	})
+
 	it('throws on invalid persisted rows', () => {
 		store.setRow('texts', 'bad', { reader: readerId, title: '', content })
 

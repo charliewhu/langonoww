@@ -82,4 +82,20 @@ describe('text reader', () => {
 		const knownWords = await services.getKnownWordsCount(uow)
 		expect(knownWords).toEqual(1)
 	})
+
+	it('renders multi-line text with punctuation by token kind', async () => {
+		const multiLineText = await services.createText(uow, '1', {
+			title: 'multi-line',
+			content: 'hello, world\nnext!',
+		})
+		mockPageParams.id = multiLineText.id
+
+		render(Page)
+
+		await expect.element(pageTest.getByRole('button', { name: 'hello' })).toBeVisible()
+		await expect.element(pageTest.getByRole('button', { name: 'world' })).toBeVisible()
+		await expect.element(pageTest.getByRole('button', { name: 'next' })).toBeVisible()
+		expect(document.querySelectorAll('br')).toHaveLength(1)
+		expect(document.querySelector('.\\-ml-0\\.5')).toBeNull()
+	})
 })
