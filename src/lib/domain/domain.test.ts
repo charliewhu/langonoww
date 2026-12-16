@@ -56,6 +56,9 @@ describe('Word', () => {
 
 		word.markAsDifficult()
 		expect(word.status).toEqual('difficult')
+
+		word.markAsUnknown()
+		expect(word.status).toEqual('unknown')
 	})
 
 	it('mark methods are idempotent no-ops', () => {
@@ -68,6 +71,10 @@ describe('Word', () => {
 		word.markAsDifficult()
 		word.markAsDifficult()
 		expect(word.status).toEqual('difficult')
+
+		word.markAsUnknown()
+		word.markAsUnknown()
+		expect(word.status).toEqual('unknown')
 	})
 
 	it('reconstitutes persisted status', () => {
@@ -124,6 +131,39 @@ describe('Text', () => {
 			// @ts-expect-error testing invalid persisted data
 			domain.Text.reconstitute({ id: 't1', title: undefined, content: 'hi', words: [] }),
 		).toThrow()
+	})
+
+	it('counts unfamiliar word occurrences and rounds the percentage', () => {
+		const reader = domain.Reader.create('1')
+		const text = reader.addText({ title: 'title', content: 'Hello, hello world! The cat' })
+		const word = (name: string) => reader.words.find((w) => w.name === name)!
+
+		word('hello').markAsKnown()
+		word('world').markAsDifficult()
+		word('the').markAsKnown()
+
+		// Word occurrences: hello (known) x2, world (difficult), the (known), cat (unknown)
+		expect(text.unfamiliarCount).toEqual(2)
+		expect(text.unfamiliarPercentage).toEqual(40)
+	})
+
+	it('has zero unfamiliar words and percentage for a text with no words', () => {
+		const reader = domain.Reader.create('1')
+		const text = reader.addText({ title: 'title', content: '...!?' })
+
+		expect(text.unfamiliarCount).toEqual(0)
+		expect(text.unfamiliarPercentage).toEqual(0)
+	})
+
+	it('rounds unfamiliar percentage to the nearest whole percent', () => {
+		const reader = domain.Reader.create('1')
+		const text = reader.addText({ title: 'title', content: 'one two three' })
+
+		reader.words.find((w) => w.name === 'one')!.markAsKnown()
+		reader.words.find((w) => w.name === 'two')!.markAsKnown()
+
+		expect(text.unfamiliarCount).toEqual(1)
+		expect(text.unfamiliarPercentage).toEqual(33)
 	})
 })
 

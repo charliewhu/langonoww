@@ -126,6 +126,11 @@ When('I complete the text', async ({ page }) => {
 	await page.getByRole('button', { name: 'Complete' }).click()
 })
 
+When('I open the texts list', async ({ page }) => {
+	await page.getByText('Menu').click()
+	await page.getByRole('link', { name: 'Texts' }).click()
+})
+
 Then('{string} is visible', async ({ page }, arg: string) => {
 	// Step: Then 'hola amigo como estas' is visible
 	// split text to avoid playwright caring about spaces etc
@@ -146,4 +151,13 @@ Then('my difficult words is {int}', async ({ page }, arg: number) => {
 	// Step: Then my difficult words is 0
 	const words = page.getByTestId('difficult-words')
 	await expect(words).toContainText(String(arg))
+})
+
+Then('the {string} row shows {string}', async ({ page }, title: string, stat: string) => {
+	const row = page.getByRole('listitem').filter({ hasText: title })
+	await expect(row).toContainText(stat)
+})
+
+Then('the stat {string} is shown', async ({ page }, stat: string) => {
+	await expect(page.getByTestId('text-stats')).toHaveText(stat)
 })

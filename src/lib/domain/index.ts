@@ -201,6 +201,17 @@ export class Text {
 	get words(): readonly TextWord[] {
 		return Object.freeze([...this.#words])
 	}
+
+	get unfamiliarCount() {
+		return this.#words.filter(({ word }) => word && word.status !== 'known').length
+	}
+
+	get unfamiliarPercentage() {
+		const wordOccurrences = this.#words.filter(({ word }) => word).length
+		if (wordOccurrences === 0) return 0
+
+		return Math.round((this.unfamiliarCount / wordOccurrences) * 100)
+	}
 }
 
 export class TextWord {
@@ -315,5 +326,10 @@ export class Word {
 	markAsDifficult() {
 		if (this.#status === 'difficult') return
 		this.#status = 'difficult'
+	}
+
+	markAsUnknown() {
+		if (this.#status === 'unknown') return
+		this.#status = 'unknown'
 	}
 }

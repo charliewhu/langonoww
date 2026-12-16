@@ -84,6 +84,16 @@ export async function markWordKnown(uow: IUnitOfWork, id: string) {
 	})
 }
 
+export async function markWordUnknown(uow: IUnitOfWork, id: string) {
+	await uow.execute(async (uow) => {
+		const reader = getReader(uow, '1')
+
+		getWord(reader, id).markAsUnknown()
+		uow.readers.save(reader)
+		await uow.commit()
+	})
+}
+
 export async function completeText(uow: IUnitOfWork, id: string) {
 	await uow.execute(async (uow) => {
 		const reader = getReader(uow, '1')
