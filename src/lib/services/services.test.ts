@@ -424,4 +424,26 @@ describe('services', () => {
 		expect(savedReader.words.length).toEqual(3)
 		expect(savedReader.words.map((w) => w.name)).toEqual(['hello', 'world', 'there'])
 	})
+
+	describe('mark word errors', () => {
+		it('markWordDifficult throws when reader is missing', async () => {
+			const emptyUow = new MockUnitOfWork()
+			await expect(services.markWordDifficult(emptyUow, 'missing')).rejects.toThrow(
+				'Reader not found',
+			)
+		})
+
+		it('markWordKnown throws when reader is missing', async () => {
+			const emptyUow = new MockUnitOfWork()
+			await expect(services.markWordKnown(emptyUow, 'missing')).rejects.toThrow('Reader not found')
+		})
+
+		it('markWordDifficult throws when word is missing', async () => {
+			await expect(services.markWordDifficult(uow, 'missing')).rejects.toThrow('Word not found')
+		})
+
+		it('markWordKnown throws when word is missing', async () => {
+			await expect(services.markWordKnown(uow, 'missing')).rejects.toThrow('Word not found')
+		})
+	})
 })
