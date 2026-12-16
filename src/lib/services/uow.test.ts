@@ -17,15 +17,23 @@ describe('tinybase uow', () => {
 		expect(Object.keys(store.getTable('words'))).toHaveLength(0)
 	})
 
-	it.skip('rolls back on error', async () => {
-		//
+	it('rolls back on error', async () => {
+		await expect(
+			uow.execute(async ({ db }) => {
+				db.addRow('words', { reader: '1', name: 'name' })
+				throw new Error('boom')
+			}),
+		).rejects.toThrow('boom')
+
+		// database should be empty
+		expect(Object.keys(store.getTable('words'))).toHaveLength(0)
 	})
 
 	it('commits data', async () => {
 		// 'create' db objects
 		await uow.execute(async (uow) => {
 			uow.db.addRow('words', { reader: '1', name: 'name' })
-			uow.commit()
+			await uow.commit()
 		})
 
 		// database should have rows

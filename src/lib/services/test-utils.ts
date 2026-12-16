@@ -41,12 +41,9 @@ export class MockUnitOfWork {
 	async commit() {
 		this.committed = true
 	}
-
-	async rollback() {}
 }
 
 export interface IUnitOfWork {
 	readers: IRepository<domain.Reader>
-	rollback(): Promise<void>
 	commit(): Promise<void>
 }

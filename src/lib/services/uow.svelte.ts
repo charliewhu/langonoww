@@ -26,29 +26,43 @@ function useTinybaseUow(initialDb: IStore = store) {
 
 	async function execute<T>(work: (uow: ReturnType<typeof useTinybaseUow>) => Promise<T>) {
 		initialDb.startTransaction()
-		const result = await work({
-			db: initialDb,
-			get tables() {
-				return tables
-			},
-			get readers() {
-				return getReaders()
-			},
-			init,
-			execute,
-			commit,
-			rollback,
-		})
-		rollback()
-		return result
+		let committed = false
+
+		const commitOnce = async () => {
+			if (committed) return
+			committed = true
+			initialDb.finishTransaction()
+		}
+
+		const rollback = () => {
+			if (committed) return
+			committed = true
+			initialDb.finishTransaction(() => true)
+		}
+
+		try {
+			const result = await work({
+				db: initialDb,
+				get tables() {
+					return tables
+				},
+				get readers() {
+					return getReaders()
+				},
+				init,
+				execute,
+				commit: commitOnce,
+			})
+			if (!committed) rollback()
+			return result
+		} catch (error) {
+			rollback()
+			throw error
+		}
 	}
 
 	async function commit() {
 		initialDb.finishTransaction()
-	}
-
-	async function rollback() {
-		initialDb.finishTransaction(() => true)
 	}
 
 	return {
@@ -64,7 +78,6 @@ function useTinybaseUow(initialDb: IStore = store) {
 		},
 		execute,
 		commit,
-		rollback,
 	}
 }
 
