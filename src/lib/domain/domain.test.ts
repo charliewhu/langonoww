@@ -58,6 +58,18 @@ describe('Word', () => {
 		expect(word.status).toEqual('difficult')
 	})
 
+	it('mark methods are idempotent no-ops', () => {
+		const word = domain.Word.create({ name: 'hello' })
+
+		word.markAsKnown()
+		word.markAsKnown()
+		expect(word.status).toEqual('known')
+
+		word.markAsDifficult()
+		word.markAsDifficult()
+		expect(word.status).toEqual('difficult')
+	})
+
 	it('reconstitutes persisted status', () => {
 		const word = domain.Word.reconstitute({ id: 'w1', name: 'hello', status: 'known' })
 
