@@ -62,7 +62,7 @@ export async function markWordDifficult(uow: IUnitOfWork, id: string) {
 		const word = reader.words.find((w) => w.id === id)
 		if (!word) return
 
-		word.status = 'difficult'
+		word.markAsDifficult()
 		uow.readers.save(reader)
 		await uow.commit()
 	})
@@ -103,9 +103,9 @@ export async function completeText(uow: IUnitOfWork, id: string) {
 export async function createText(
 	uow: IUnitOfWork,
 	id: string,
-	...payload: ConstructorParameters<typeof domain.Text>
+	payload: Parameters<domain.Reader['addText']>[0],
 ) {
-	if (payload[0].title === '' || payload[0].content === '') {
+	if (payload.title === '' || payload.content === '') {
 		// TODO: use validator
 		throw new Error('Cant be empty')
 	}
@@ -116,7 +116,7 @@ export async function createText(
 			throw new Error(`No item with id: ${id}`)
 		}
 
-		const text = reader.addText(payload[0])
+		const text = reader.addText(payload)
 
 		uow.readers.save(reader)
 		await uow.commit()

@@ -8,7 +8,7 @@ const title = 'Test Title'
 const content = 'Hello world'
 
 function createDomainObjects() {
-	const r = new domain.Reader(readerId)
+	const r = domain.Reader.create(readerId)
 	r.addText({ title, content })
 
 	return r
@@ -96,7 +96,7 @@ describe('TinybaseRepository', () => {
 		r = repo.get(r.id)
 
 		// make changes
-		r.words[0].status = 'known'
+		r.words[0].markAsKnown()
 
 		// save to repo
 		repo.save(r)
@@ -105,5 +105,32 @@ describe('TinybaseRepository', () => {
 		expect(Object.values(store.getTable('words'))[0].status).toEqual('known')
 		// assert correct number of db rows
 		expect(Object.values(store.getTable('words')).length).toEqual(2)
+	})
+
+	it('round-trips domain objects through the store', () => {
+		const r = createDomainObjects()
+		r.words[1].markAsDifficult()
+		repo.save(r)
+
+		const loaded = repo.get(readerId)
+
+		expect(loaded.id).toEqual(r.id)
+		expect(loaded.texts).toHaveLength(1)
+		expect(loaded.texts[0].id).toEqual(r.texts[0].id)
+		expect(loaded.texts[0].title).toEqual(r.texts[0].title)
+		expect(loaded.texts[0].content).toEqual(r.texts[0].content)
+		expect(loaded.texts[0].words.map((w) => ({ id: w.id, name: w.name, order: w.order }))).toEqual(
+			r.texts[0].words.map((w) => ({ id: w.id, name: w.name, order: w.order })),
+		)
+		expect(loaded.words.map((w) => ({ id: w.id, name: w.name, status: w.status }))).toEqual(
+			r.words.map((w) => ({ id: w.id, name: w.name, status: w.status })),
+		)
+		expect(loaded.texts[0].words[0].word).toBe(loaded.words[0])
+	})
+
+	it('throws on invalid persisted rows', () => {
+		store.setRow('texts', 'bad', { reader: readerId, title: '', content })
+
+		expect(() => repo.get(readerId)).toThrow()
 	})
 })

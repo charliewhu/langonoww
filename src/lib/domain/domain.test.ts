@@ -3,7 +3,7 @@ import * as domain from '$lib/domain'
 
 describe('Reader', () => {
 	it('can find or create word', async () => {
-		const reader = new domain.Reader()
+		const reader = domain.Reader.create()
 		// @ts-expect-error testing private method
 		const word = reader.findOrCreateWord('hello')
 
@@ -13,10 +13,114 @@ describe('Reader', () => {
 	})
 
 	it('doesnt create fake word', async () => {
-		const reader = new domain.Reader()
+		const reader = domain.Reader.create()
 		// @ts-expect-error testing private method
 		const word = reader.findOrCreateWord(' ')
 
 		expect(word).not.toBeDefined()
+	})
+
+	it('rejects invalid persisted state', () => {
+		expect(() =>
+			domain.Reader.reconstitute({
+				id: '',
+				texts: [],
+				words: [],
+			}),
+		).toThrow()
+	})
+
+	it('reconstitutes valid state', () => {
+		const reader = domain.Reader.reconstitute({ id: '1', texts: [], words: [] })
+
+		expect(reader.id).toEqual('1')
+		expect(reader.texts).toEqual([])
+		expect(reader.words).toEqual([])
+	})
+})
+
+describe('Word', () => {
+	it('creates an unknown word with a generated id', () => {
+		const word = domain.Word.create({ name: 'Hello' })
+
+		expect(word.id).toBeTruthy()
+		expect(word.name).toEqual('hello')
+		expect(word.status).toEqual('unknown')
+	})
+
+	it('changes status through domain methods', () => {
+		const word = domain.Word.create({ name: 'hello' })
+
+		word.markAsKnown()
+		expect(word.status).toEqual('known')
+
+		word.markAsDifficult()
+		expect(word.status).toEqual('difficult')
+	})
+
+	it('reconstitutes persisted status', () => {
+		const word = domain.Word.reconstitute({ id: 'w1', name: 'hello', status: 'known' })
+
+		expect(word.id).toEqual('w1')
+		expect(word.status).toEqual('known')
+	})
+
+	it('rejects invalid persisted state', () => {
+		expect(() =>
+			// @ts-expect-error testing invalid persisted data
+			domain.Word.reconstitute({ id: 'w1', name: 'hello', status: 'invalid' }),
+		).toThrow()
+		expect(() =>
+			domain.Word.reconstitute({
+				id: '',
+				name: 'hello',
+				status: 'unknown',
+			}),
+		).toThrow()
+		expect(() =>
+			domain.Word.reconstitute({
+				id: 'w1',
+				name: '',
+				status: 'unknown',
+			}),
+		).toThrow()
+	})
+})
+
+describe('Text', () => {
+	it('reconstitutes valid state', () => {
+		const textWord = domain.TextWord.reconstitute({ id: 'tw1', name: 'hi', order: 0 })
+		const text = domain.Text.reconstitute({
+			id: 't1',
+			title: 'title',
+			content: 'hi',
+			words: [textWord],
+		})
+
+		expect(text.words).toHaveLength(1)
+		expect(text.words[0]).toBe(textWord)
+	})
+
+	it('rejects invalid persisted state', () => {
+		expect(() =>
+			domain.Text.reconstitute({ id: 't1', title: 'title', content: 'hi', words: [] }),
+		).not.toThrow()
+		expect(() =>
+			domain.Text.reconstitute({ id: '', title: 'title', content: 'hi', words: [] }),
+		).toThrow()
+		expect(() =>
+			// @ts-expect-error testing invalid persisted data
+			domain.Text.reconstitute({ id: 't1', title: undefined, content: 'hi', words: [] }),
+		).toThrow()
+	})
+})
+
+describe('TextWord', () => {
+	it('rejects invalid persisted state', () => {
+		expect(() =>
+			// @ts-expect-error testing invalid persisted data
+			domain.TextWord.reconstitute({ id: 'tw1', name: 'hi', order: 'nope' }),
+		).toThrow()
+		expect(() => domain.TextWord.reconstitute({ id: '', name: 'hi', order: 0 })).toThrow()
 	})
 })

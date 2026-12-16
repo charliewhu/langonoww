@@ -13,7 +13,7 @@ describe('services', () => {
 
 	beforeEach(() => {
 		uow = new MockUnitOfWork()
-		reader = new domain.Reader(readerId)
+		reader = domain.Reader.create(readerId)
 		uow.readers.save(reader)
 	})
 
@@ -50,7 +50,7 @@ describe('services', () => {
 
 		it('gets known words count', async () => {
 			const newText = await services.createText(uow, readerId, { title, content })
-			newText!.words[0].word!.status = 'known'
+			newText!.words[0].word!.markAsKnown()
 
 			const c = await services.getKnownWordsCount(uow)
 
@@ -69,8 +69,8 @@ describe('services', () => {
 
 	it('gets difficult words count', async () => {
 		const newText = await services.createText(uow, readerId, { title, content })
-		newText!.words[0].word!.status = 'difficult'
-		newText!.words[2].word!.status = 'difficult'
+		newText!.words[0].word!.markAsDifficult()
+		newText!.words[2].word!.markAsDifficult()
 
 		const c = await services.getDifficultWordsCount(uow)
 
@@ -410,7 +410,7 @@ describe('services', () => {
 	it('can mark word as difficult', async () => {
 		const text = await services.createText(uow, readerId, { title, content: 'hello world' })
 
-		text.words[0].word!.status = 'difficult'
+		text.words[0].word!.markAsDifficult()
 
 		expect(text.words[0].word!.status).toEqual('difficult')
 	})

@@ -24,57 +24,55 @@ export class TinybaseRepository {
 		const dbWords = this.db.getTable('words')
 		const dbTextWords = this.db.getTable('text_words')
 
-		// construct domain Reader object
-		const reader = new domain.Reader(id)
-
-		// add nested objects
-		// TODO: performance concerns here?
-		const texts = Object.entries(dbTexts).map(([textId, row]) => {
-			const text = new domain.Text({ id: textId, title: row.title!, content: row.content! })
-
-			// Add text words for this text
-			const textWordsForText = Object.entries(dbTextWords).filter(
-				([, textWordRow]) => textWordRow.text === textId,
+		const wordMap = new Map<string, domain.Word>()
+		for (const [wordId, wordRow] of Object.entries(dbWords)) {
+			wordMap.set(
+				wordId,
+				domain.Word.reconstitute({
+					id: wordId,
+					name: wordRow.name ?? '',
+					status: (wordRow.status ?? '') as domain.WordStatus,
+				}),
 			)
+		}
 
-			textWordsForText.forEach(([textWordId, textWordRow]) => {
-				// Find the corresponding word
-				const wordId = textWordRow.word
-				let word: domain.Word | undefined
-				if (wordId) {
-					const wordRow = dbWords[wordId]
-					if (wordRow) {
-						word = new domain.Word({ id: wordId, name: wordRow.name! })
-						word.status = wordRow.status as 'known' | 'unknown' | 'difficult'
-
-						// only create domain object if word with ID isnt found
-						if (!reader.words.find((w) => w.id === word!.id)) {
-							reader.words.push(word)
-						}
+		const texts = Object.entries(dbTexts).map(([textId, row]) => {
+			const textWords = Object.entries(dbTextWords)
+				.filter(([, textWordRow]) => textWordRow.text === textId)
+				.sort(([, a], [, b]) => (a.order ?? 0) - (b.order ?? 0))
+				.map(([textWordId, textWordRow]) => {
+					const wordId = textWordRow.word
+					let word: domain.Word | undefined
+					if (wordId) {
+						word = wordMap.get(wordId)
+						if (!word) throw new Error(`Word not found: ${wordId}`)
 					}
-				}
-				text.addWord({
-					id: textWordId,
-					name: textWordRow.name!,
-					order: textWordRow.order!,
-					word,
+					return domain.TextWord.reconstitute({
+						id: textWordId,
+						name: textWordRow.name ?? '',
+						order: textWordRow.order as number,
+						word,
+					})
 				})
+
+			return domain.Text.reconstitute({
+				id: textId,
+				title: row.title ?? '',
+				content: row.content ?? '',
+				words: textWords,
 			})
-
-			return text
 		})
 
-		// Add texts to reader
-		texts.forEach((text) => {
-			reader.texts.push(text)
+		return domain.Reader.reconstitute({
+			id,
+			texts,
+			words: Array.from(wordMap.values()),
 		})
-
-		return reader
 	}
 
 	save(reader: domain.Reader) {
 		// Persist reader
-		reader.texts.forEach((t: domain.Text) => {
+		reader.texts.forEach((t) => {
 			// create text
 			this.db.setRow('texts', t.id, { reader: reader.id, title: t.title, content: t.content })
 
@@ -89,7 +87,7 @@ export class TinybaseRepository {
 			})
 		})
 
-		reader.words.forEach((w: domain.Word) => {
+		reader.words.forEach((w) => {
 			this.db.setRow('words', w.id, { reader: reader.id, name: w.name, status: w.status })
 		})
 		// Handle relationships
