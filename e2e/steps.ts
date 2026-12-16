@@ -3,15 +3,19 @@ import { createBdd } from 'playwright-bdd'
 
 const { Given, When, Then } = createBdd()
 
-async function cacheUrl(page: Page, url: string) {
+async function goto(page: Page, url: string) {
 	await page.goto(url)
 	await page.waitForLoadState('networkidle')
+}
+
+async function cacheUrl(page: Page, url: string) {
+	await goto(page, url)
 	await page.evaluate(async () => {
 		await navigator.serviceWorker.ready
 	})
 }
 
-const APP_URLS = ['/', '/texts', '/texts/add']
+const APP_URLS = ['/', '/texts', '/texts/add', '/words']
 
 Given('the application is loaded', async ({ page }) => {
 	const urls = APP_URLS
@@ -27,18 +31,18 @@ Given('I am offline', async ({ page }) => {
 Given('I add content {string} {string}', async ({ page }, arg: string, arg1: string) => {
 	// Step: Given I add content 'hola' 'hola amigo como estas'
 	// From: e2e/sample.feature:31:3
-	await page.goto('/texts/add')
+	await goto(page, '/texts/add')
 	await page.getByLabel('Title').fill(arg)
 	await page.getByLabel('Content').fill(arg1)
 	await page.getByRole('button', { name: 'Create' }).click()
 
 	// ensure item is in indexeddb before navigating off page
 	// would rather wait than complicate production code
-	await page.waitForTimeout(5)
+	await page.waitForTimeout(100)
 })
 
 When('I navigate to {string}', async ({ page }, arg: string) => {
-	await page.goto(arg)
+	await goto(page, arg)
 })
 
 When('I click the {string} button', async ({ page }, buttonText: string) => {
@@ -47,7 +51,7 @@ When('I click the {string} button', async ({ page }, buttonText: string) => {
 
 Then('{string} appears in the list', async ({ page }, arg) => {
 	// Step: Then the 'hola' and 'adios' appear in the document list
-	await page.goto('/texts')
+	await goto(page, '/texts')
 
 	const word = page.getByText(arg, { exact: false })
 	await expect(word).toBeVisible()
