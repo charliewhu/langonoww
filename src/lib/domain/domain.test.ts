@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import * as domain from '#lib/domain/index.js'
+import * as domain from '#lib/domain'
 
 describe('Reader', () => {
 	it('can find or create word', async () => {

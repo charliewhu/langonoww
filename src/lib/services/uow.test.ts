@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest'
-import { store } from '#lib/adapters/db.js'
+import { store } from '#lib/adapters/db'
 import { uow } from './uow.svelte'
 
 describe('tinybase uow', () => {

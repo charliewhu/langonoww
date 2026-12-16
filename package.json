@@ -16,7 +16,7 @@
 		"test:unit:watch": "pnpm run test:unit --watch",
 		"test:int": "vitest run --project integration --project client --browser.headless",
 		"test:int:ui": "vitest --project integration --project client",
-		"test": "npm run test:unit -- --run && npm run test:e2e",
+		"test": "pnpm run test:unit && pnpm run test:int && pnpm run test:e2e",
 		"test:e2e": "pnpm bddgen && playwright test"
 	},
 	"devDependencies": {
@@ -60,6 +60,12 @@
 	"packageManager": "pnpm@10.28.2+sha512.41872f037ad22f7348e3b1debbaf7e867cfd448f2726d9cf74c08f19507c31d2c8e7a11525b983febc2df640b5438dee6023ebb1f84ed43cc2d654d2bc326264",
 	"imports": {
 		"#lib": "./src/lib/index.ts",
+		"#lib/domain": "./src/lib/domain/index.ts",
+		"#lib/services": "./src/lib/services/index.ts",
+		"#lib/services/uow.svelte": "./src/lib/services/uow.svelte.ts",
+		"#lib/adapters/db": "./src/lib/adapters/db.ts",
+		"#lib/adapters/repository": "./src/lib/adapters/repository.ts",
+		"#lib/assets/favicon.svg": "./src/lib/assets/favicon.svg",
 		"#lib/*": "./src/lib/*"
 	}
 }
