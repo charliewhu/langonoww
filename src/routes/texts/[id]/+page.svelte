@@ -14,7 +14,7 @@
 	{#if !text}
 		<p>Loading...</p>
 	{:else}
-		{#each text.words as word}
+		{#each text.words as word (word.id)}
 			{#if word.name == '\n'}
 				<!-- Newline -->
 				<div>{word.name}</div>
@@ -30,16 +30,16 @@
 					{#if word.word.status === 'unknown'}
 						<!-- New words -->
 						<button
-							class={`${buttonStyle} text-success-content bg-success`}
-							onclick={async () => await services.markWordDifficult(uow, word.word!.id)}
+							class={`${buttonStyle} bg-success text-success-content`}
+							onclick={() => services.markWordDifficult(uow, word.word!.id)}
 						>
 							{word.name}
 						</button>
 					{:else if word.word.status === 'difficult'}
 						<!-- Difficult words -->
 						<button
-							class={`${buttonStyle} text-warning-content bg-warning`}
-							onclick={async () => await services.markWordKnown(uow, word.word!.id)}
+							class={`${buttonStyle} bg-warning text-warning-content`}
+							onclick={() => services.markWordKnown(uow, word.word!.id)}
 						>
 							{word.name}
 						</button>
@@ -47,7 +47,7 @@
 						<!-- Known words -->
 						<button
 							class={`${buttonStyle}`}
-							onclick={async () => await services.markWordDifficult(uow, word.word!.id)}
+							onclick={() => services.markWordDifficult(uow, word.word!.id)}
 						>
 							{word.name}
 						</button>

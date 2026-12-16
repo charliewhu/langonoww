@@ -10,8 +10,8 @@ const testDir = defineBddConfig({
 
 export default defineConfig({
 	webServer: process.env.CI
-		? { command: 'npm run build && npm run preview', port: 4173 }
-		: undefined,
+		? { command: 'pnpm build && pnpm preview', port: 4173 }
+		: { command: 'pnpm dev', port: 5173, reuseExistingServer: true },
 	timeout: 2000,
 	testDir,
 	reporter: [['html', { open: 'never' }]],

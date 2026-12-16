@@ -5,4 +5,3 @@ if ('serviceWorker' in navigator) {
 		type: dev ? 'module' : 'classic',
 	})
 }
-

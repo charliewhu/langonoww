@@ -1,5 +1,5 @@
 import { expect, Page } from '@playwright/test'
-import { createBdd, DataTable } from 'playwright-bdd'
+import { createBdd } from 'playwright-bdd'
 
 const { Given, When, Then } = createBdd()
 

@@ -36,7 +36,7 @@ export class Reader {
 		// handle punctuation/spaces
 		if (!Word.isWord(raw)) return undefined
 
-		let normalised = raw.toLowerCase()
+		const normalised = raw.toLowerCase()
 		let word = this.words.find((w) => w.name == normalised)
 
 		if (!word) {
@@ -114,7 +114,7 @@ export class Word {
 	}
 
 	static isWord(raw: string) {
-		return /^[\p{L}’'-]+$/u.test(raw)
+		return /^\p{L}+(?:['’-]\p{L}+)*$/u.test(raw)
 	}
 	markAsKnown() {
 		this.status = 'known'

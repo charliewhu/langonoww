@@ -2,7 +2,6 @@ import { describe, it, expect, beforeEach } from 'vitest'
 import { store } from '$lib/adapters/db'
 import { TinybaseRepository } from './repository'
 import * as domain from '$lib/domain'
-import type { tablesSchema } from '$lib/adapters/db'
 
 const readerId = '1'
 const title = 'Test Title'
@@ -41,7 +40,7 @@ function addDbObjects() {
 }
 
 describe('TinybaseRepository', () => {
-	let repo: TinybaseRepository<[typeof tablesSchema, any]>
+	let repo: TinybaseRepository
 
 	beforeEach(() => {
 		repo = new TinybaseRepository(store)

@@ -7,7 +7,7 @@ export interface IRepository<T> {
 	save(entity: T): void
 }
 
-export class TinybaseRepository<S extends [typeof tablesSchema, NoValuesSchema]> {
+export class TinybaseRepository {
 	private db: Store<[typeof tablesSchema, NoValuesSchema]>
 
 	constructor(db: Store<[typeof tablesSchema, NoValuesSchema]>) {
@@ -34,7 +34,7 @@ export class TinybaseRepository<S extends [typeof tablesSchema, NoValuesSchema]>
 
 			// Add text words for this text
 			const textWordsForText = Object.entries(dbTextWords).filter(
-				([_, textWordRow]) => textWordRow.text === textId,
+				([, textWordRow]) => textWordRow.text === textId,
 			)
 
 			textWordsForText.forEach(([textWordId, textWordRow]) => {

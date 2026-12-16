@@ -1,4 +1,3 @@
-import * as domain from '$lib/domain'
 import { TinybaseRepository } from '$lib/adapters/repository'
 import type { Store } from 'tinybase/with-schemas'
 import { store, type tablesSchema, waitForDb } from '$lib/adapters/db'
@@ -13,7 +12,7 @@ export interface IRepository<T> {
 
 function useTinybaseUow(initialDb: IStore = store) {
 	let db = $state<IStore>(initialDb)
-	let readers = $derived(new TinybaseRepository(db))
+	const readers = $derived(new TinybaseRepository(db))
 
 	$effect.root(() => {
 		$effect(() => {

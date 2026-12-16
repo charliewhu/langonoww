@@ -8,7 +8,7 @@ services:
       - .env
     labels:
       caddy: langonoww.charlieavery.site
-      caddy.reverse_proxy: "{{upstreams 4000}}"
+      caddy.reverse_proxy: '{{upstreams 4000}}'
     networks:
       - web
     restart: unless-stopped

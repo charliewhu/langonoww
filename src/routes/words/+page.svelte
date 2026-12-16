@@ -6,7 +6,7 @@
 </script>
 
 <div>
-	{#each words as word}
+	{#each words as word (word.id)}
 		<p>{word.name} - {word.status}</p>
 	{/each}
 </div>

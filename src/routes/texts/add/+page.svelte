@@ -16,7 +16,7 @@
 </script>
 
 <div class="mb-4">
-	<a href="/texts" class="link text-base-content/50 link-hover">Back to texts</a>
+	<a href={resolve('/texts')} class="link text-base-content/50 link-hover">Back to texts</a>
 </div>
 
 <div>

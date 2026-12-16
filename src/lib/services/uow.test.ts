@@ -3,9 +3,6 @@ import { store } from '$lib/adapters/db'
 import { uow } from './uow.svelte'
 
 describe('tinybase uow', () => {
-	let title = 'title'
-	let content = 'uow content'
-
 	beforeEach(async () => {
 		store.delTables() // ensure empty store
 	})

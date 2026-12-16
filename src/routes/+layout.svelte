@@ -14,9 +14,9 @@
 <svelte:head><link rel="icon" href={favicon} /></svelte:head>
 
 <div class="min-h-screen bg-base-100">
-	<nav class="navbar bg-base-200 z-100">
+	<nav class="navbar z-100 bg-base-200">
 		<div class="flex-1">
-			<a href="/" class="btn text-xl btn-ghost">Langonow</a>
+			<a href={resolve('/')} class="btn text-xl btn-ghost">Langonow</a>
 		</div>
 		<div class="navbar-end">
 			<ul class="menu menu-horizontal px-1">

@@ -39,15 +39,15 @@ describe('services', () => {
 			expect(await services.getDifficultWordsCount(uow)).toEqual(1)
 		})
 	})
-	;(describe('words', async () => {
+	describe('words', () => {
 		it('can retrieve word list', async () => {
-			const newText = await services.createText(uow, readerId, { title, content })
+			await services.createText(uow, readerId, { title, content })
 
 			const words = await services.getWords(uow)
 
 			expect(words).toHaveLength(content.split(' ').length)
 		})
-	}),
+
 		it('gets known words count', async () => {
 			const newText = await services.createText(uow, readerId, { title, content })
 			newText!.words[0].word!.status = 'known'
@@ -55,12 +55,16 @@ describe('services', () => {
 			const c = await services.getKnownWordsCount(uow)
 
 			expect(c).toEqual(1)
-		}))
-	it('does not add punctuation to words', async () => {
-		// eg a single quote shouldnt be added to words
-		// if surrounded by spaces / punctuation
+		})
 
-		expect(1).toEqual(0)
+		it('does not add punctuation to words', async () => {
+			// eg a single quote shouldnt be added to words
+			// if surrounded by spaces / punctuation
+			await services.createText(uow, readerId, { title, content: "hello ' world" })
+
+			const savedReader = uow.readers.get(readerId)
+			expect(savedReader?.words.map((w) => w.name)).toEqual(['hello', 'world'])
+		})
 	})
 
 	it('gets difficult words count', async () => {
