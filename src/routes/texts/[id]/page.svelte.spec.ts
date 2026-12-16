@@ -35,7 +35,7 @@ describe('text reader', () => {
 	beforeEach(async () => {
 		uow.db.delTables() // uow data must be empty
 
-		reader = new domain.Reader('1')
+		reader = domain.Reader.create('1')
 		uow.readers.save(reader)
 
 		text = await services.createText(uow, '1', { title, content })

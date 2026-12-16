@@ -1,35 +1,97 @@
+export type WordStatus = 'known' | 'unknown' | 'difficult'
+
+const WORD_STATUSES: readonly WordStatus[] = ['known', 'unknown', 'difficult']
+
+function assertNonEmptyString(value: unknown, field: string): asserts value is string {
+	if (typeof value !== 'string' || value.trim() === '') {
+		throw new Error(`Invalid ${field}`)
+	}
+}
+
+function assertPresentString(value: unknown, field: string): asserts value is string {
+	if (typeof value !== 'string' || value.length === 0) {
+		throw new Error(`Invalid ${field}`)
+	}
+}
+
+function assertArray(value: unknown, field: string): asserts value is readonly unknown[] {
+	if (!Array.isArray(value)) {
+		throw new Error(`Invalid ${field}`)
+	}
+}
+
+function assertUniqueIds(items: readonly { id: string }[], field: string) {
+	const ids = new Set<string>()
+	for (const item of items) {
+		if (ids.has(item.id)) throw new Error(`Duplicate ${field} id: ${item.id}`)
+		ids.add(item.id)
+	}
+}
+
 export class Reader {
 	readonly id: string
 	#texts: Text[]
 	#words: Word[]
 
-	constructor(id?: string, texts: Text[] = [], words: Word[] = []) {
-		this.id = id ?? crypto.randomUUID()
-		this.#texts = texts
-		this.#words = words
+	private constructor({
+		id,
+		texts,
+		words,
+	}: {
+		id: string
+		texts: readonly Text[]
+		words: readonly Word[]
+	}) {
+		this.id = id
+		this.#texts = [...texts]
+		this.#words = [...words]
 	}
 
-	addText(...text: ConstructorParameters<typeof Text>) {
-		const params = text[0]
+	static create(id: string = crypto.randomUUID()) {
+		assertNonEmptyString(id, 'reader id')
+		return new Reader({ id, texts: [], words: [] })
+	}
 
-		const newText = new Text(params)
-		const parsedWords = newText.parseRawContent()
+	static reconstitute({
+		id,
+		texts,
+		words,
+	}: {
+		id: string
+		texts: readonly Text[]
+		words: readonly Word[]
+	}) {
+		assertNonEmptyString(id, 'reader id')
+		assertArray(texts, 'reader texts')
+		assertArray(words, 'reader words')
+		if (!texts.every((text) => text instanceof Text)) throw new Error('Invalid reader texts')
+		if (!words.every((word) => word instanceof Word)) throw new Error('Invalid reader words')
+		assertUniqueIds(texts, 'text')
+		assertUniqueIds(words, 'word')
 
-		parsedWords.forEach((raw, index) => {
-			const word = this.findOrCreateWord(raw)
-			newText.addWord({ name: raw, order: index, word: word })
-		})
+		return new Reader({ id, texts, words })
+	}
 
-		this.texts.push(newText)
+	addText({ id, title, content }: { id?: string; title: string; content: string }) {
+		assertNonEmptyString(title, 'text title')
+		assertPresentString(content, 'text content')
+
+		const tokens = tokenizeContent(content)
+		const words = tokens.map((raw, index) =>
+			TextWord.create({ name: raw, order: index, word: this.findOrCreateWord(raw) }),
+		)
+		const newText = Text.create({ id, title, content, words })
+
+		this.#texts.push(newText)
 		return newText
 	}
 
-	get texts() {
-		return this.#texts
+	get texts(): readonly Text[] {
+		return Object.freeze([...this.#texts])
 	}
 
-	get words() {
-		return this.#words
+	get words(): readonly Word[] {
+		return Object.freeze([...this.#words])
 	}
 
 	private findOrCreateWord(raw: string) {
@@ -37,49 +99,115 @@ export class Reader {
 		if (!Word.isWord(raw)) return undefined
 
 		const normalised = raw.toLowerCase()
-		let word = this.words.find((w) => w.name == normalised)
+		let word = this.#words.find((w) => w.name == normalised)
 
 		if (!word) {
-			word = new Word({ name: normalised })
-			this.words.push(word)
+			word = Word.create({ name: normalised })
+			this.#words.push(word)
 		}
 		return word
 	}
+}
+
+function tokenizeContent(content: string) {
+	return content.split(/(?=[\s:;,!?."()<>])|(?<=[\s:;,!?."()<>])/).filter(Boolean)
 }
 
 export class Text {
 	readonly id: string
 	readonly title: string
 	readonly content: string
-	readonly words: TextWord[]
+	#words: TextWord[]
 
-	constructor({ id, title, content }: { id?: string; title: string; content: string }) {
-		this.id = id ?? crypto.randomUUID()
+	private constructor({
+		id,
+		title,
+		content,
+		words,
+	}: {
+		id: string
+		title: string
+		content: string
+		words: readonly TextWord[]
+	}) {
+		this.id = id
 		this.title = title
 		this.content = content
-		this.words = []
+		this.#words = [...words]
 	}
 
-	addWord(...word: ConstructorParameters<typeof TextWord>) {
-		const textWord = new TextWord(word[0])
-		this.words.push(textWord)
+	static create({
+		id = crypto.randomUUID(),
+		title,
+		content,
+		words = [],
+	}: {
+		id?: string
+		title: string
+		content: string
+		words?: readonly TextWord[]
+	}) {
+		assertNonEmptyString(id, 'text id')
+		assertNonEmptyString(title, 'text title')
+		assertPresentString(content, 'text content')
+		assertArray(words, 'text words')
+		if (!words.every((word) => word instanceof TextWord)) throw new Error('Invalid text words')
+
+		return new Text({ id, title, content, words })
 	}
 
-	parseRawContent() {
-		const content = this.content.split(/(?=[\s:;,!?."()<>])|(?<=[\s:;,!?."()<>])/).filter(Boolean)
-		return content
+	static reconstitute({
+		id,
+		title,
+		content,
+		words,
+	}: {
+		id: string
+		title: string
+		content: string
+		words: readonly TextWord[]
+	}) {
+		assertNonEmptyString(id, 'text id')
+		assertNonEmptyString(title, 'text title')
+		assertPresentString(content, 'text content')
+		assertArray(words, 'text words')
+		if (!words.every((word) => word instanceof TextWord)) throw new Error('Invalid text words')
+		assertUniqueIds(words, 'text word')
+
+		return new Text({ id, title, content, words })
+	}
+
+	get words(): readonly TextWord[] {
+		return Object.freeze([...this.#words])
 	}
 }
 
-class TextWord {
+export class TextWord {
 	// container to map ordered Words to Text content
 	readonly id: string
 	readonly name: string // raw 'word' element from Text eg 'This' or ','
 	readonly order: number // ordered position in text content
-	word: Word | undefined
+	readonly word: Word | undefined
 
-	constructor({
+	private constructor({
 		id,
+		name,
+		order,
+		word,
+	}: {
+		id: string
+		name: string
+		order: number
+		word?: Word
+	}) {
+		this.id = id
+		this.name = name
+		this.order = order
+		this.word = word
+	}
+
+	static create({
+		id = crypto.randomUUID(),
 		name,
 		order,
 		word,
@@ -89,34 +217,80 @@ class TextWord {
 		order: number
 		word?: Word
 	}) {
-		this.id = id ?? crypto.randomUUID()
-		this.name = name
-		this.order = order
-		this.word = word
+		assertNonEmptyString(id, 'text word id')
+		assertPresentString(name, 'text word name')
+		assertOrder(order, 'text word order')
+
+		return new TextWord({ id, name, order, word })
 	}
 
-	markAsDifficult() {
-		if (!this.word) return
+	static reconstitute({
+		id,
+		name,
+		order,
+		word,
+	}: {
+		id: string
+		name: string
+		order: number
+		word?: Word
+	}) {
+		assertNonEmptyString(id, 'text word id')
+		assertPresentString(name, 'text word name')
+		assertOrder(order, 'text word order')
+		if (word !== undefined && !(word instanceof Word)) throw new Error('Invalid text word')
 
-		this.word.status = 'difficult'
+		return new TextWord({ id, name, order, word })
+	}
+}
+
+function assertOrder(order: unknown, field: string): asserts order is number {
+	if (typeof order !== 'number' || !Number.isInteger(order) || order < 0) {
+		throw new Error(`Invalid ${field}`)
 	}
 }
 
 export class Word {
 	readonly id: string
 	readonly name: string
-	status: 'known' | 'unknown' | 'difficult'
+	#status: WordStatus
 
-	constructor({ id, name }: { id?: string; name: string }) {
-		this.id = id ?? crypto.randomUUID()
+	private constructor({ id, name, status }: { id: string; name: string; status: WordStatus }) {
+		this.id = id
 		this.name = name.toLowerCase()
-		this.status = 'unknown'
+		this.#status = status
+	}
+
+	static create({ id = crypto.randomUUID(), name }: { id?: string; name: string }) {
+		assertNonEmptyString(id, 'word id')
+		assertNonEmptyString(name, 'word name')
+
+		return new Word({ id, name, status: 'unknown' })
+	}
+
+	static reconstitute({ id, name, status }: { id: string; name: string; status: WordStatus }) {
+		assertNonEmptyString(id, 'word id')
+		assertNonEmptyString(name, 'word name')
+		if (!WORD_STATUSES.includes(status)) throw new Error(`Invalid word status: ${status}`)
+
+		return new Word({ id, name, status })
+	}
+
+	get status() {
+		return this.#status
 	}
 
 	static isWord(raw: string) {
 		return /^\p{L}+(?:['’-]\p{L}+)*$/u.test(raw)
 	}
+
 	markAsKnown() {
-		this.status = 'known'
+		if (this.#status === 'known') return
+		this.#status = 'known'
+	}
+
+	markAsDifficult() {
+		if (this.#status === 'difficult') return
+		this.#status = 'difficult'
 	}
 }
