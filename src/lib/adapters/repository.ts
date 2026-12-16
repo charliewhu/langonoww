@@ -1,9 +1,10 @@
 import * as domain from '#lib/domain'
 import type { IRepository } from '#lib/services'
-import type { NoValuesSchema, Store, Tables } from 'tinybase/with-schemas'
+import type { Store, Tables } from 'tinybase/with-schemas'
+import type { TinybaseSchema } from './tinybase'
 import type { tablesSchema } from './db'
 
-type Schema = [typeof tablesSchema, NoValuesSchema]
+type Schema = TinybaseSchema
 export type TablesHandle = { readonly current: Tables<typeof tablesSchema> }
 
 export class TinybaseRepository implements IRepository<domain.Reader> {
@@ -17,10 +18,13 @@ export class TinybaseRepository implements IRepository<domain.Reader> {
 
 	get(id: string) {
 		const {
+			readers: dbReaders = {},
 			texts: dbTexts = {},
 			words: dbWords = {},
 			text_words: dbTextWords = {},
 		} = this.tables.current
+
+		if (!dbReaders[id]) throw new Error('No reader')
 
 		const wordMap = new Map<string, domain.Word>()
 		for (const [wordId, wordRow] of Object.entries(dbWords)) {

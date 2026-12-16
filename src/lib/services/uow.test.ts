@@ -8,9 +8,8 @@ describe('tinybase uow', () => {
 	})
 
 	it('rolls back uncommitted by default', async () => {
-		// 'create' db objects
-		await uow.execute(async ({ db }) => {
-			db.addRow('words', { reader: '1', name: 'name' })
+		await uow.execute(async () => {
+			store.addRow('words', { reader: '1', name: 'name' })
 		})
 
 		// database should be empty
@@ -19,8 +18,8 @@ describe('tinybase uow', () => {
 
 	it('rolls back on error', async () => {
 		await expect(
-			uow.execute(async ({ db }) => {
-				db.addRow('words', { reader: '1', name: 'name' })
+			uow.execute(async () => {
+				store.addRow('words', { reader: '1', name: 'name' })
 				throw new Error('boom')
 			}),
 		).rejects.toThrow('boom')
@@ -30,13 +29,34 @@ describe('tinybase uow', () => {
 	})
 
 	it('commits data', async () => {
-		// 'create' db objects
 		await uow.execute(async (uow) => {
-			uow.db.addRow('words', { reader: '1', name: 'name' })
+			store.addRow('words', { reader: '1', name: 'name' })
 			await uow.commit()
 		})
 
 		// database should have rows
 		expect(Object.keys(store.getTable('words'))).not.toHaveLength(0)
+	})
+
+	it('rolls back when work throws after committing', async () => {
+		await expect(
+			uow.execute(async (uow) => {
+				store.addRow('words', { reader: '1', name: 'name' })
+				await uow.commit()
+				throw new Error('after commit')
+			}),
+		).rejects.toThrow('after commit')
+
+		expect(Object.keys(store.getTable('words'))).toHaveLength(0)
+	})
+
+	it('does not finish a transaction when committing outside execute', async () => {
+		store.startTransaction()
+		store.addRow('words', { reader: '1', name: 'name' })
+
+		await uow.commit()
+		store.finishTransaction(() => true)
+
+		expect(Object.keys(store.getTable('words'))).toHaveLength(0)
 	})
 })

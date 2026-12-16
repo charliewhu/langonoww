@@ -50,8 +50,8 @@ describe('TinybaseRepository', () => {
 		})
 		store.delTables() // ensure empty store
 
-		// Add reader row - key is the ID, no id column in schema
-		store.setRow('readers', readerId, {})
+		// Add reader row - key is the ID
+		store.setRow('readers', readerId, { id: readerId })
 	})
 
 	it('loads database rows and returns domain objects with correct structure', () => {
@@ -152,5 +152,9 @@ describe('TinybaseRepository', () => {
 		store.setRow('texts', 'bad', { reader: readerId, title: '', content })
 
 		expect(() => repo.get(readerId)).toThrow()
+	})
+
+	it('throws when reader does not exist', () => {
+		expect(() => repo.get('missing')).toThrow('No reader')
 	})
 })

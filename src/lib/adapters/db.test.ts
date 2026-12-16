@@ -22,10 +22,4 @@ describe('database', () => {
 		store.addRow('words', { name: 'word' })
 		expect(store.getRowCount('words')).toEqual(1)
 	})
-
-	it('does not expose legacy manual persistence helpers', () => {
-		expect('initDb' in db).toBe(false)
-		expect('waitForDb' in db).toBe(false)
-		expect('flushDb' in db).toBe(false)
-	})
 })

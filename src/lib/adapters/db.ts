@@ -32,6 +32,6 @@ indexedDbPersister.startAutoPersisting().catch((error) => {
 })
 
 // TODO: remove hack, only 1 user with 1 language for now
-store.addRow('readers', { id: '1' })
+store.setRow('readers', '1', { id: '1' })
 
 export { store }

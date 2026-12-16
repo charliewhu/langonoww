@@ -5,6 +5,7 @@ import { flushSync } from 'svelte'
 
 import Page from './+page.svelte'
 import TestProvider from '#lib/test-utils/TestProvider.svelte'
+import { store } from '#lib/adapters/db'
 import * as domain from '#lib/domain'
 import * as services from '#lib/services'
 import { uow } from '#lib/services/uow.svelte'
@@ -35,7 +36,10 @@ describe('text reader', () => {
 
 	beforeEach(async () => {
 		render(TestProvider)
-		uow.db.delTables() // uow data must be empty
+		flushSync()
+
+		store.delTables() // uow data must be empty
+		store.setRow('readers', '1', { id: '1' })
 
 		reader = domain.Reader.create('1')
 		uow.readers.save(reader)
@@ -54,7 +58,7 @@ describe('text reader', () => {
 	it('clicking a word saves it to difficult words', async () => {
 		if (!id) return
 
-		render(TestProvider, { props: { component: Page } })
+		render(Page)
 
 		await pageTest.getByRole('button', { name: content.split(' ')[0] }).click()
 		flushSync()
@@ -71,7 +75,7 @@ describe('text reader', () => {
 		expect(diffWords).toEqual(1)
 		expect(await services.getKnownWordsCount(uow)).toEqual(0)
 
-		render(TestProvider, { props: { component: Page } })
+		render(Page)
 
 		await pageTest.getByRole('button', { name: content.split(' ')[0] }).click()
 		flushSync()
@@ -92,7 +96,7 @@ describe('text reader', () => {
 		})
 		mockPageParams.id = multiLineText.id
 
-		render(TestProvider, { props: { component: Page } })
+		render(Page)
 
 		await expect.element(pageTest.getByRole('button', { name: 'hello' })).toBeVisible()
 		await expect.element(pageTest.getByRole('button', { name: 'world' })).toBeVisible()
