@@ -3,13 +3,14 @@
 	import { resolve } from '$app/paths'
 	import { page } from '$app/state'
 
-	import { DEFAULT_USER_ID, readerIdFor } from '#lib/domain'
+	import { languageScope } from '#lib/app/languageScope'
 	import { getUow } from '#lib/runtime/context'
 	import * as services from '#lib/services'
 
 	const uow = getUow()
-	let lang = $derived(page.params.lang!)
-	let readerId = $derived(readerIdFor(DEFAULT_USER_ID, lang))
+	let scope = $derived(languageScope(page.params.lang))
+	let lang = $derived(scope.lang)
+	let readerId = $derived(scope.readerId)
 
 	let title = $state('')
 	let content = $state('')

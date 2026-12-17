@@ -361,6 +361,70 @@ describe('TinybaseRepository', () => {
 		])
 	})
 
+	it('loads legacy language-less data from a non-default reader id after migration preserving progress', () => {
+		const legacyStore = createStoreWithSchema()
+		legacyStore.setRow('readers', 'legacy-reader', { id: 'legacy-reader' })
+		legacyStore.setRow('texts', 'legacy-text', {
+			reader: 'legacy-reader',
+			title: 'legacy title',
+			content: 'hola amigo hola',
+			firstCompletedAt: 100,
+			lastCompletedAt: 200,
+			completionCount: 2,
+			lastNewlyKnownWordIds: JSON.stringify(['legacy-amigo']),
+		})
+		legacyStore.setRow('words', 'legacy-hola', {
+			reader: 'legacy-reader',
+			name: 'hola',
+			status: 'known',
+			seen: 4,
+		})
+		legacyStore.setRow('words', 'legacy-amigo', {
+			reader: 'legacy-reader',
+			name: 'amigo',
+			status: 'difficult',
+			seen: 3,
+		})
+		legacyStore.setRow('text_words', 'tw1', {
+			text: 'legacy-text',
+			word: 'legacy-hola',
+			name: 'hola',
+			order: 0,
+		})
+		legacyStore.setRow('text_words', 'tw2', {
+			text: 'legacy-text',
+			word: 'legacy-amigo',
+			name: 'amigo',
+			order: 1,
+		})
+		legacyStore.setRow('text_words', 'tw3', {
+			text: 'legacy-text',
+			word: 'legacy-hola',
+			name: 'hola',
+			order: 2,
+		})
+
+		migrateLegacyData(legacyStore)
+		const migratedRepo = new TinybaseRepository(legacyStore, createTestTablesHandle(legacyStore))
+		const loaded = migratedRepo.get(readerId)
+
+		expect(loaded.texts.map((text) => text.title)).toEqual(['legacy title'])
+		expect(loaded.texts[0].completed).toEqual(true)
+		expect(loaded.texts[0].lastNewlyKnownWordIds).toEqual(['legacy-amigo'])
+		expect(
+			loaded.words
+				.map((word) => ({
+					name: word.name,
+					status: word.status,
+					seenCount: word.seenCount,
+				}))
+				.sort((a, b) => a.name.localeCompare(b.name)),
+		).toEqual([
+			{ name: 'amigo', status: 'difficult', seenCount: 3 },
+			{ name: 'hola', status: 'known', seenCount: 4 },
+		])
+	})
+
 	it('throws when reader does not exist', () => {
 		expect(() => repo.get('missing')).toThrow('No reader')
 	})

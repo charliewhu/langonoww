@@ -1,6 +1,5 @@
-import { redirect } from '@sveltejs/kit'
-import { DEFAULT_LANGUAGE_CODE } from '#lib/domain'
+import { redirectToDefaultLanguage } from '#lib/routing/redirect'
 
 export function load() {
-	redirect(307, `/${DEFAULT_LANGUAGE_CODE}/words`)
+	redirectToDefaultLanguage('/words')
 }

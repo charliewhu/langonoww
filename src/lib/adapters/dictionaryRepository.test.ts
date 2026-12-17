@@ -5,48 +5,9 @@ import { createTestTablesHandle } from '#lib/test-utils/uow'
 import { createUow } from '#lib/services/uow'
 import * as domain from '#lib/domain'
 import * as services from '#lib/services'
-import type { SpanishDictionarySeed } from '#lib/dictionary/conversion'
+import { createSpanishDictionarySeed } from '#lib/test-utils/dictionary'
 
-const seed: SpanishDictionarySeed = {
-	version: 1,
-	language: 'es',
-	source: {
-		repository: 'fixture',
-		commit: '0'.repeat(40),
-		attribution: 'fixture',
-		license: 'fixture',
-	},
-	entries: [
-		{
-			headword: 'hola',
-			partOfSpeech: 'interj',
-			frequency: 600,
-			translations: ['hello', 'hi'],
-			forms: ['hola'],
-		},
-		{
-			headword: 'amigo',
-			partOfSpeech: 'n',
-			frequency: 500,
-			translations: ['friend'],
-			forms: ['amigo', 'amigos'],
-		},
-		{
-			headword: 'venir',
-			partOfSpeech: 'v',
-			frequency: 900,
-			translations: ['to come'],
-			forms: ['venir', 'vino'],
-		},
-		{
-			headword: 'vino',
-			partOfSpeech: 'n',
-			frequency: 100,
-			translations: ['wine'],
-			forms: ['vino', 'vinos'],
-		},
-	],
-}
+const seed = createSpanishDictionarySeed()
 
 function createSeededStore() {
 	const store = createStoreWithSchema()

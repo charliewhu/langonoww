@@ -22,7 +22,6 @@ const frequencyCsv = `count,spanish,pos,flags,usage
 50,a,none,NOUSAGE,50:a
 `
 
-// Only forms that occur in the frequency usage data are kept, so the seed stays compact.
 const allFormsCsv = `form,pos,lemma
 amigo,n,amigo
 amigos,n,amigo
@@ -36,6 +35,8 @@ hablo,v,hablar
 hablárselo,v,hablar
 rareza,n,amigo
 "suffix,with,comma",n,amigo
+falta,n,falta
+faltas,n,falta
 `
 
 const esEnData = `_____
@@ -118,7 +119,7 @@ describe('convertSpanishDictionary', () => {
 			partOfSpeech: 'n',
 			frequency: 400,
 			translations: ['friend', 'partner'],
-			forms: ['amigo', 'amigos'],
+			forms: ['amigo', 'amigos', 'rareza', 'suffix,with,comma'],
 		})
 		expect(
 			seed.entries.find((entry) => entry.headword === 'amigo' && entry.partOfSpeech === 'interj'),
@@ -129,14 +130,23 @@ describe('convertSpanishDictionary', () => {
 		])
 	})
 
-	it('joins inflected forms to their lemma entries and drops forms outside frequency usage', () => {
+	it('joins all forms from the forms dataset to selected lemmas and drops forms for unselected lemmas', () => {
 		const seed = convert()
 		const venir = seed.entries.find((entry) => entry.headword === 'venir')!
 		const hablar = seed.entries.find((entry) => entry.headword === 'hablar')!
+		const amigoNoun = seed.entries.find(
+			(entry) => entry.headword === 'amigo' && entry.partOfSpeech === 'n',
+		)!
+		const amigoInterj = seed.entries.find(
+			(entry) => entry.headword === 'amigo' && entry.partOfSpeech === 'interj',
+		)!
 
 		expect(venir.forms).toEqual(['venir', 'vino'])
-		expect(hablar.forms).toEqual(['hablar', 'hablo'])
-		expect(seed.entries.find((entry) => entry.headword === 'amigo')!.forms).not.toContain('rareza')
+		expect(hablar.forms).toEqual(['hablar', 'hablo', 'hablárselo'])
+		expect(amigoNoun.forms).toEqual(['amigo', 'amigos', 'rareza', 'suffix,with,comma'])
+		expect(amigoInterj.forms).toEqual(['amigo'])
+		expect(seed.entries.flatMap((entry) => entry.forms)).not.toContain('falta')
+		expect(seed.entries.flatMap((entry) => entry.forms)).not.toContain('faltas')
 	})
 
 	it('uses the highest frequency for a lemma across its parts of speech', () => {

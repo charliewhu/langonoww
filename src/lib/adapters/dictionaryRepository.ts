@@ -2,15 +2,7 @@ import type { Store } from 'tinybase/with-schemas'
 import * as domain from '#lib/domain'
 import type { IDictionaryRepository } from '#lib/services'
 import type { TinybaseSchema } from './tinybase'
-
-function parseStringArray(raw: unknown, field: string) {
-	if (typeof raw !== 'string' || raw.length === 0) throw new Error(`Invalid ${field}`)
-	const parsed: unknown = JSON.parse(raw)
-	if (!Array.isArray(parsed) || !parsed.every((value) => typeof value === 'string')) {
-		throw new Error(`Invalid ${field}`)
-	}
-	return parsed
-}
+import { parseStringArray } from './parseStringArray'
 
 export class TinybaseDictionaryRepository implements IDictionaryRepository {
 	private db: Store<TinybaseSchema>
@@ -18,7 +10,10 @@ export class TinybaseDictionaryRepository implements IDictionaryRepository {
 
 	constructor(db: Store<TinybaseSchema>) {
 		this.db = db
-		this.db.addTablesListener(() => {
+		this.db.addTableListener('dictionaries', () => {
+			this.cache.clear()
+		})
+		this.db.addTableListener('dictionary_entries', () => {
 			this.cache.clear()
 		})
 	}
@@ -33,15 +28,20 @@ export class TinybaseDictionaryRepository implements IDictionaryRepository {
 
 		const entries = Object.entries(this.db.getTable('dictionary_entries'))
 			.filter(([, entryRow]) => entryRow.dictionary === language.code)
-			.map(([, entryRow]) =>
-				domain.DictionaryEntry.reconstitute({
+			.map(([, entryRow]) => {
+				const translations = parseStringArray(entryRow.translations)
+				if (!translations) throw new Error('Invalid dictionary translations')
+				const forms = parseStringArray(entryRow.forms)
+				if (!forms) throw new Error('Invalid dictionary forms')
+
+				return domain.DictionaryEntry.reconstitute({
 					headword: entryRow.headword ?? '',
 					partOfSpeech: entryRow.partOfSpeech ?? '',
 					frequency: entryRow.frequency ?? 0,
-					translations: parseStringArray(entryRow.translations, 'dictionary translations'),
-					forms: parseStringArray(entryRow.forms, 'dictionary forms'),
-				}),
-			)
+					translations,
+					forms,
+				})
+			})
 
 		const dictionary = domain.Dictionary.reconstitute({ language, entries })
 		this.cache.set(language.code, { version, dictionary })

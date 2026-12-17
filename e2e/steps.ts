@@ -25,7 +25,7 @@ Given('the application is loaded', async ({ page }) => {
 	}
 })
 
-Given('the application has saved data from an earlier version', async ({ page }) => {
+async function seedLegacyDatabase(page: Page, tables: Record<string, Record<string, unknown>>) {
 	await page.route('**/__seed__', (route) =>
 		route.fulfill({
 			contentType: 'text/html',
@@ -34,7 +34,7 @@ Given('the application has saved data from an earlier version', async ({ page })
 	)
 	await goto(page, '/__seed__')
 
-	await page.evaluate(async () => {
+	await page.evaluate(async (seedTables) => {
 		await new Promise<void>((resolve, reject) => {
 			const request = indexedDB.open('langonoww', 3)
 			request.onupgradeneeded = () => {
@@ -48,25 +48,10 @@ Given('the application has saved data from an earlier version', async ({ page })
 			request.onsuccess = () => {
 				const db = request.result
 				const tx = db.transaction(['t', 'v'], 'readwrite')
-				const tables = tx.objectStore('t')
-				tables.put({ k: 'readers', v: { '0': { id: '1' } } })
-				tables.put({
-					k: 'texts',
-					v: {
-						'legacy-text': {
-							reader: '1',
-							title: 'legacy title',
-							content: 'legacy content',
-						},
-					},
-				})
-				tables.put({
-					k: 'words',
-					v: {
-						'legacy-word': { reader: '1', name: 'legacy', status: 'known' },
-					},
-				})
-				tables.put({ k: 'text_words', v: {} })
+				const store = tx.objectStore('t')
+				for (const [tableName, rows] of Object.entries(seedTables)) {
+					store.put({ k: tableName, v: rows })
+				}
 				tx.oncomplete = () => {
 					db.close()
 					resolve()
@@ -74,9 +59,62 @@ Given('the application has saved data from an earlier version', async ({ page })
 				tx.onerror = () => reject(tx.error)
 			}
 		})
-	})
+	}, tables)
 
 	await page.unroute('**/__seed__')
+}
+
+Given('the application has saved data from an earlier version', async ({ page }) => {
+	await seedLegacyDatabase(page, {
+		readers: { '0': { id: '1' } },
+		texts: {
+			'legacy-text': {
+				reader: '1',
+				title: 'legacy title',
+				content: 'legacy content',
+			},
+		},
+		words: {
+			'legacy-word': { reader: '1', name: 'legacy', status: 'known' },
+		},
+		text_words: {},
+	})
+})
+
+Given('the application has saved completed data from an earlier version', async ({ page }) => {
+	const now = Date.now()
+	await seedLegacyDatabase(page, {
+		readers: { '0': { id: '1' } },
+		texts: {
+			'legacy-completed': {
+				reader: '1',
+				title: 'legacy completed',
+				content: 'hola amigo',
+				firstCompletedAt: now,
+				lastCompletedAt: now,
+				completionCount: 1,
+				lastNewlyKnownWordIds: JSON.stringify(['legacy-hola']),
+			},
+		},
+		words: {
+			'legacy-hola': { reader: '1', name: 'hola', status: 'known', seen: 4 },
+			'legacy-amigo': { reader: '1', name: 'amigo', status: 'difficult', seen: 3 },
+		},
+		text_words: {
+			'legacy-tw-1': {
+				text: 'legacy-completed',
+				word: 'legacy-hola',
+				name: 'hola',
+				order: 0,
+			},
+			'legacy-tw-2': {
+				text: 'legacy-completed',
+				word: 'legacy-amigo',
+				name: 'amigo',
+				order: 1,
+			},
+		},
+	})
 })
 
 Given('I am offline', async ({ page }) => {
@@ -113,13 +151,19 @@ When('I click {string}', async ({ page }, arg: string) => {
 	// Step: And when I click 'hola'
 	if (arg === 'Complete') {
 		await page.getByRole('button', { name: arg }).click()
-	} else {
-		// Try to click as text link first (for text titles), then as button (for words)
-		try {
-			await page.getByText(arg).click({ timeout: 1000 })
-		} catch {
-			await page.getByRole('button', { name: arg }).first().click()
-		}
+		return
+	}
+
+	const target = page
+		.getByRole('link', { name: arg, exact: true })
+		.or(page.getByRole('button', { name: arg, exact: true }))
+		.first()
+	await target.waitFor()
+	const isLink = await target.evaluate((element) => element.tagName === 'A')
+	const currentUrl = page.url()
+	await target.click()
+	if (isLink && page.url() === currentUrl) {
+		await page.waitForURL((url) => url.href !== currentUrl)
 	}
 })
 
@@ -218,10 +262,12 @@ When('I directly visit the completion summary for the current text', async ({ pa
 
 Then('I am on the add text page', async ({ page }) => {
 	await expect(page).toHaveURL(/\/es\/texts\/add$/)
+	await expect(page.getByRole('heading', { name: 'Add Text' })).toBeVisible()
 })
 
 Then('I am on the words list', async ({ page }) => {
 	await expect(page).toHaveURL(/\/es\/words$/)
+	await expect(page.getByRole('heading', { name: 'Words' })).toBeVisible()
 })
 
 Then('the link {string} is visible', async ({ page }, linkText: string) => {

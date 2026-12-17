@@ -6,7 +6,7 @@ const seed = seedJson as SpanishDictionarySeed
 
 describe('Spanish dictionary seed artifact', () => {
 	it('declares its language, version, pinned source, attribution and license', () => {
-		expect(seed.version).toEqual(1)
+		expect(seed.version).toEqual(2)
 		expect(seed.language).toEqual('es')
 		expect(seed.source.repository).toEqual('https://github.com/doozan/spanish_data')
 		expect(seed.source.commit).toMatch(/^[0-9a-f]{40}$/)

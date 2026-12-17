@@ -5,7 +5,7 @@ The bundled dictionary is generated from [doozan/spanish_data](https://github.co
 ## Contents
 
 - The top 10,000 Spanish lemmas by frequency from `frequency.csv`, joined with Wiktionary-derived glosses and parts of speech from `es-en.data`.
-- Inflected forms from `es_allforms.csv` joined to their lemma entries, limited to forms that appear in the `frequency.csv` usage data to keep the seed compact.
+- All inflected forms from `es_allforms.csv` that map to a selected lemma, attached to that lemma's entries.
 - A seed `version` and source attribution/license metadata embedded in the artifact.
 
 ## Attribution and licenses

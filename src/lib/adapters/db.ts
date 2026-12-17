@@ -7,11 +7,10 @@ import {
 	Language,
 	readerIdFor,
 } from '#lib/domain'
-import { spanishDictionarySeed } from '#lib/dictionary/seed'
 import type { SpanishDictionarySeed } from '#lib/dictionary/conversion'
+import seedJson from '../dictionary/spanish-en.seed.json'
 
-// The pre-language-aware app stored all reading data under reader id '1'.
-const LEGACY_READER_ID = '1'
+const spanishDictionarySeed = seedJson as SpanishDictionarySeed
 
 export const tablesSchema = {
 	users: {
@@ -89,15 +88,30 @@ export function seedDefaults(store: TinybaseStore) {
 
 export function migrateLegacyData(store: TinybaseStore) {
 	const readerId = readerIdFor(DEFAULT_USER_ID, DEFAULT_LANGUAGE_CODE)
+	const scopedReaderIds = new Set<string>()
+	const legacyReaderIds = new Set<string>()
+
+	for (const [id, row] of Object.entries(store.getTable('readers'))) {
+		if (row.user && row.language) {
+			scopedReaderIds.add(id)
+			if (row.id) scopedReaderIds.add(row.id)
+		} else {
+			legacyReaderIds.add(id)
+			if (row.id) legacyReaderIds.add(row.id)
+		}
+	}
+
+	const isLegacyReader = (id: string | undefined) =>
+		id !== readerId && (legacyReaderIds.has(id ?? '') || !scopedReaderIds.has(id ?? ''))
 
 	for (const [id, row] of Object.entries(store.getTable('texts'))) {
-		if (row.reader === LEGACY_READER_ID) {
+		if (isLegacyReader(row.reader)) {
 			store.setCell('texts', id, 'reader', readerId)
 		}
 	}
 
 	for (const [id, row] of Object.entries(store.getTable('words'))) {
-		if (row.reader === LEGACY_READER_ID) {
+		if (isLegacyReader(row.reader)) {
 			store.setCell('words', id, 'reader', readerId)
 		}
 	}
@@ -169,6 +183,7 @@ export async function openPersistedStore() {
 	}
 
 	initializeStore(store)
+	await persister.save()
 
-	return store
+	return { store, persist: () => persister.save() }
 }

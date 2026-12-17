@@ -1,4 +1,6 @@
-export const SPANISH_DICTIONARY_SEED_VERSION = 1
+import { compareText } from '#lib/compareText'
+
+export const SPANISH_DICTIONARY_SEED_VERSION = 2
 export const SPANISH_DICTIONARY_LEMMA_LIMIT = 10000
 export const SPANISH_DICTIONARY_LANGUAGE = 'es'
 
@@ -27,7 +29,6 @@ export interface SpanishDictionarySeed {
 interface FrequencyRow {
 	readonly headword: string
 	readonly count: number
-	readonly usage: string
 }
 
 function* csvRecords(text: string) {
@@ -75,7 +76,6 @@ function* csvRecords(text: string) {
 function parseFrequency(csv: string) {
 	const rows: FrequencyRow[] = []
 	const frequencies = new Map<string, number>()
-	const usageForms = new Set<string>()
 	let first = true
 
 	for (const record of csvRecords(csv)) {
@@ -89,15 +89,7 @@ function parseFrequency(csv: string) {
 		const headword = record[1]?.toLowerCase()
 		if (!headword || !Number.isFinite(count) || count < 0) continue
 
-		const usage = record[4] ?? ''
-		rows.push({ headword, count, usage })
-
-		for (const entry of usage.split('|')) {
-			const separator = entry.indexOf(':')
-			if (separator === -1) continue
-			const form = entry.slice(separator + 1).toLowerCase()
-			if (form) usageForms.add(form)
-		}
+		rows.push({ headword, count })
 
 		const previous = frequencies.get(headword)
 		if (previous === undefined || count > previous) {
@@ -105,7 +97,7 @@ function parseFrequency(csv: string) {
 		}
 	}
 
-	return { rows, frequencies, usageForms }
+	return { rows, frequencies }
 }
 
 function normalizeGloss(gloss: string) {
@@ -148,10 +140,6 @@ function parseDictionary(data: string) {
 	return dictionary
 }
 
-function compareText(a: string, b: string) {
-	return a < b ? -1 : a > b ? 1 : 0
-}
-
 export function convertSpanishDictionary({
 	frequencyCsv,
 	allFormsCsv,
@@ -166,8 +154,8 @@ export function convertSpanishDictionary({
 	source: SpanishDictionarySource
 	version?: number
 	lemmaLimit?: number
-}): SpanishDictionarySeed {
-	const { rows, frequencies, usageForms } = parseFrequency(frequencyCsv)
+}) {
+	const { rows, frequencies } = parseFrequency(frequencyCsv)
 	const dictionary = parseDictionary(esEnData)
 
 	const candidates = new Set<string>()
@@ -220,7 +208,7 @@ export function convertSpanishDictionary({
 		const form = rawForm?.toLowerCase()
 		const lemma = rawLemma?.toLowerCase()
 		if (!form || !lemma || form === 'form' || lemma === 'lemma') continue
-		if (!selectedSet.has(lemma) || !usageForms.has(form)) continue
+		if (!selectedSet.has(lemma)) continue
 
 		const lemmaEntries = entriesByLemma.get(lemma)
 		if (!lemmaEntries) continue

@@ -7,7 +7,7 @@ import {
 	seedDictionary,
 	type TinybaseStore,
 } from '#lib/adapters/db'
-import type { SpanishDictionarySeed } from '#lib/dictionary/conversion'
+import { createSpanishDictionarySeed } from '#lib/test-utils/dictionary'
 
 const title = 'title'
 const content = 'This: example'
@@ -148,6 +148,69 @@ describe('migrateLegacyData', () => {
 		})
 	})
 
+	it('migrates Texts and Words from any legacy language-less Reader into the Spanish Reader', () => {
+		const store = createStoreWithSchema()
+		store.setRow('readers', 'legacy-reader', { id: 'legacy-reader' })
+		store.setRow('texts', 'legacy-text', {
+			reader: 'legacy-reader',
+			title: 'legacy title',
+			content: 'hola amigo',
+			firstCompletedAt: 100,
+			lastCompletedAt: 200,
+			completionCount: 1,
+			lastNewlyKnownWordIds: JSON.stringify(['legacy-amigo']),
+		})
+		store.setRow('words', 'legacy-hola', {
+			reader: 'legacy-reader',
+			name: 'hola',
+			status: 'known',
+			seen: 4,
+		})
+		store.setRow('words', 'legacy-amigo', {
+			reader: 'legacy-reader',
+			name: 'amigo',
+			status: 'difficult',
+			seen: 3,
+		})
+		store.setRow('text_words', 'legacy-tw-1', {
+			text: 'legacy-text',
+			word: 'legacy-hola',
+			name: 'hola',
+			order: 0,
+		})
+		store.setRow('text_words', 'legacy-tw-2', {
+			text: 'legacy-text',
+			word: 'legacy-amigo',
+			name: 'amigo',
+			order: 1,
+		})
+
+		migrateLegacyData(store)
+
+		expect(store.getTable('users')).toEqual({ '1': { id: '1' } })
+		expect(store.getTable('languages')).toEqual({ es: { code: 'es', name: 'Spanish' } })
+		expect(store.getTable('readers')).toEqual({
+			'1:es': { id: '1:es', user: '1', language: 'es' },
+		})
+		expect(store.getRow('texts', 'legacy-text')).toEqual({
+			reader: '1:es',
+			title: 'legacy title',
+			content: 'hola amigo',
+			firstCompletedAt: 100,
+			lastCompletedAt: 200,
+			completionCount: 1,
+			lastNewlyKnownWordIds: JSON.stringify(['legacy-amigo']),
+		})
+		expect(store.getTable('words')).toEqual({
+			'legacy-hola': { reader: '1:es', name: 'hola', status: 'known', seen: 4 },
+			'legacy-amigo': { reader: '1:es', name: 'amigo', status: 'difficult', seen: 3 },
+		})
+		expect(store.getTable('text_words')).toEqual({
+			'legacy-tw-1': { text: 'legacy-text', word: 'legacy-hola', name: 'hola', order: 0 },
+			'legacy-tw-2': { text: 'legacy-text', word: 'legacy-amigo', name: 'amigo', order: 1 },
+		})
+	})
+
 	it('is idempotent', () => {
 		const store = createLegacyStore()
 
@@ -202,45 +265,6 @@ describe('migrateLegacyData', () => {
 	})
 })
 
-function createDictionarySeed(
-	version = 1,
-	entries: SpanishDictionarySeed['entries'] = [
-		{
-			headword: 'amigo',
-			partOfSpeech: 'n',
-			frequency: 500,
-			translations: ['friend'],
-			forms: ['amigo', 'amigos'],
-		},
-		{
-			headword: 'venir',
-			partOfSpeech: 'v',
-			frequency: 900,
-			translations: ['to come'],
-			forms: ['venir', 'vino'],
-		},
-		{
-			headword: 'vino',
-			partOfSpeech: 'n',
-			frequency: 100,
-			translations: ['wine'],
-			forms: ['vino', 'vinos'],
-		},
-	],
-): SpanishDictionarySeed {
-	return {
-		version,
-		language: 'es',
-		source: {
-			repository: 'fixture',
-			commit: '0'.repeat(40),
-			attribution: 'fixture',
-			license: 'fixture',
-		},
-		entries,
-	}
-}
-
 function snapshotReaderData(store: TinybaseStore) {
 	return {
 		users: store.getTable('users'),
@@ -256,10 +280,10 @@ describe('seedDictionary', () => {
 	it('seeds dictionary entries and seed version into TinyBase', () => {
 		const store = createStoreWithSchema()
 
-		seedDictionary(store, createDictionarySeed())
+		seedDictionary(store, createSpanishDictionarySeed())
 
 		expect(store.getRow('dictionaries', 'es')).toEqual({ language: 'es', version: 1 })
-		expect(store.getRowCount('dictionary_entries')).toEqual(3)
+		expect(store.getRowCount('dictionary_entries')).toEqual(4)
 		expect(store.getRow('dictionary_entries', 'es:amigo:n')).toEqual({
 			dictionary: 'es',
 			headword: 'amigo',
@@ -293,18 +317,18 @@ describe('seedDictionary', () => {
 		})
 		const before = snapshotReaderData(store)
 
-		seedDictionary(store, createDictionarySeed())
-		seedDictionary(store, createDictionarySeed())
+		seedDictionary(store, createSpanishDictionarySeed())
+		seedDictionary(store, createSpanishDictionarySeed())
 
 		expect(snapshotReaderData(store)).toEqual(before)
 	})
 
 	it('does nothing when the seed version already matches', () => {
 		const store = createStoreWithSchema()
-		seedDictionary(store, createDictionarySeed())
+		seedDictionary(store, createSpanishDictionarySeed())
 		store.setCell('dictionary_entries', 'es:amigo:n', 'translations', JSON.stringify(['custom']))
 
-		seedDictionary(store, createDictionarySeed())
+		seedDictionary(store, createSpanishDictionarySeed())
 
 		expect(store.getCell('dictionary_entries', 'es:amigo:n', 'translations')).toEqual(
 			JSON.stringify(['custom']),
@@ -327,7 +351,7 @@ describe('seedDictionary', () => {
 			seen: 3,
 		})
 		const readerBefore = snapshotReaderData(store)
-		seedDictionary(store, createDictionarySeed(1))
+		seedDictionary(store, createSpanishDictionarySeed({ version: 1 }))
 		store.setRow('dictionaries', 'fr', { language: 'fr', version: 9 })
 		store.setRow('dictionary_entries', 'fr:bonjour:interj', {
 			dictionary: 'fr',
@@ -340,15 +364,18 @@ describe('seedDictionary', () => {
 
 		seedDictionary(
 			store,
-			createDictionarySeed(2, [
-				{
-					headword: 'amigo',
-					partOfSpeech: 'n',
-					frequency: 500,
-					translations: ['friend', 'partner'],
-					forms: ['amigo', 'amigos'],
-				},
-			]),
+			createSpanishDictionarySeed({
+				version: 2,
+				entries: [
+					{
+						headword: 'amigo',
+						partOfSpeech: 'n',
+						frequency: 500,
+						translations: ['friend', 'partner'],
+						forms: ['amigo', 'amigos'],
+					},
+				],
+			}),
 		)
 
 		expect(store.getRow('dictionaries', 'es')).toEqual({ language: 'es', version: 2 })
@@ -377,7 +404,7 @@ describe('initializeStore', () => {
 		})
 		expect(store.getRow('texts', 'legacy-text')?.reader).toEqual('1:es')
 		expect(store.getRow('words', 'legacy-hola')?.reader).toEqual('1:es')
-		expect(store.getRow('dictionaries', 'es')).toEqual({ language: 'es', version: 1 })
+		expect(store.getRow('dictionaries', 'es')).toEqual({ language: 'es', version: 2 })
 		expect(store.getRowCount('dictionary_entries')).toBeGreaterThan(10000)
 		expect(
 			JSON.parse(store.getCell('dictionary_entries', 'es:amigo:n', 'forms') ?? '[]'),

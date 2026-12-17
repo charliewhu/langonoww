@@ -1,3 +1,5 @@
+import { compareText } from '#lib/compareText'
+
 export type WordStatus = 'known' | 'unknown' | 'difficult'
 
 export type TokenKind = 'word' | 'whitespace' | 'newline' | 'punctuation'
@@ -75,7 +77,7 @@ export class Language {
 		return Language.create({ code, name })
 	}
 
-	static catalog(): readonly Language[] {
+	static catalog() {
 		return LANGUAGE_CATALOG
 	}
 
@@ -95,10 +97,6 @@ export function readerIdFor(userId: string, languageCode: string) {
 }
 
 export const DEFAULT_READER_ID = readerIdFor(DEFAULT_USER_ID, DEFAULT_LANGUAGE_CODE)
-
-function compareText(a: string, b: string) {
-	return a < b ? -1 : a > b ? 1 : 0
-}
 
 export class DictionaryEntry {
 	readonly headword: string

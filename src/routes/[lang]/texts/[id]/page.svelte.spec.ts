@@ -8,43 +8,15 @@ import TestRuntime from '#lib/test-utils/TestRuntime.svelte'
 import * as services from '#lib/services'
 import type { IUnitOfWork } from '#lib/services'
 import { createStoreWithSchema, seedDefaults, seedDictionary } from '#lib/adapters/db'
-import type { SpanishDictionarySeed } from '#lib/dictionary/conversion'
+import { createSpanishDictionarySeed, dictionaryFixtureEntries } from '#lib/test-utils/dictionary'
 
-const dictionarySeed: SpanishDictionarySeed = {
-	version: 1,
-	language: 'es',
-	source: {
-		repository: 'fixture',
-		commit: '0'.repeat(40),
-		attribution: 'fixture',
-		license: 'fixture',
-	},
+const dictionarySeed = createSpanishDictionarySeed({
 	entries: [
+		dictionaryFixtureEntries.hola,
+		{ ...dictionaryFixtureEntries.amigo, translations: ['friend', 'partner'] },
+		dictionaryFixtureEntries.venir,
 		{
-			headword: 'hola',
-			partOfSpeech: 'interj',
-			frequency: 600,
-			translations: ['hello', 'hi'],
-			forms: ['hola'],
-		},
-		{
-			headword: 'amigo',
-			partOfSpeech: 'n',
-			frequency: 500,
-			translations: ['friend', 'partner'],
-			forms: ['amigo', 'amigos'],
-		},
-		{
-			headword: 'venir',
-			partOfSpeech: 'v',
-			frequency: 900,
-			translations: ['to come'],
-			forms: ['venir', 'vino'],
-		},
-		{
-			headword: 'vino',
-			partOfSpeech: 'n',
-			frequency: 100,
+			...dictionaryFixtureEntries.vino,
 			translations: ['wine', 'wines', 'red', 'grape', 'drink', 'extra'],
 			forms: ['vino'],
 		},
@@ -56,7 +28,7 @@ const dictionarySeed: SpanishDictionarySeed = {
 			forms: ['vino'],
 		},
 	],
-}
+})
 
 function createSeededStore() {
 	const store = createStoreWithSchema()

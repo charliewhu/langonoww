@@ -1,14 +1,16 @@
 <script lang="ts">
 	import { page } from '$app/state'
-	import { DEFAULT_USER_ID, readerIdFor } from '#lib/domain'
+	import { languageScope } from '#lib/app/languageScope'
 	import * as services from '#lib/services'
 	import { getUow } from '#lib/runtime/context'
 
 	const uow = getUow()
-	let lang = $derived(page.params.lang!)
-	let readerId = $derived(readerIdFor(DEFAULT_USER_ID, lang))
+	let scope = $derived(languageScope(page.params.lang))
+	let readerId = $derived(scope.readerId)
 	let words = $derived(await services.getWords(uow, readerId))
 </script>
+
+<h1 class="mb-4 text-3xl font-bold">Words</h1>
 
 <div>
 	{#each words as word (word.id)}

@@ -2,7 +2,7 @@
 	import { resolve } from '$app/paths'
 	import { page } from '$app/state'
 	import type { Snippet } from 'svelte'
-	import { DEFAULT_LANGUAGE_CODE, DEFAULT_USER_ID, Language, readerIdFor } from '#lib/domain'
+	import { languageScope } from '#lib/app/languageScope'
 	import * as services from '#lib/services'
 	import { getUow } from '#lib/runtime/context'
 
@@ -10,9 +10,9 @@
 
 	const uow = getUow()
 
-	let requestedLang = $derived(page.params.lang ?? DEFAULT_LANGUAGE_CODE)
-	let lang = $derived(Language.find(requestedLang) ? requestedLang : DEFAULT_LANGUAGE_CODE)
-	let readerId = $derived(readerIdFor(DEFAULT_USER_ID, lang))
+	let scope = $derived(languageScope(page.params.lang))
+	let lang = $derived(scope.lang)
+	let readerId = $derived(scope.readerId)
 
 	let knownWordsCount = $derived(services.getKnownWordsCount(uow, readerId))
 	let difficultWordsCount = $derived(services.getDifficultWordsCount(uow, readerId))

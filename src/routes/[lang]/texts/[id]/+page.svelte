@@ -2,14 +2,15 @@
 	import { goto } from '$app/navigation'
 	import { resolve } from '$app/paths'
 	import { page } from '$app/state'
-	import { DEFAULT_USER_ID, readerIdFor } from '#lib/domain'
+	import { languageScope } from '#lib/app/languageScope'
 	import * as services from '#lib/services'
 	import { getUow } from '#lib/runtime/context'
 
 	const uow = getUow()
-	let lang = $derived(page.params.lang!)
+	let scope = $derived(languageScope(page.params.lang))
+	let lang = $derived(scope.lang)
 	let id = $derived(page.params.id!)
-	let readerId = $derived(readerIdFor(DEFAULT_USER_ID, lang))
+	let readerId = $derived(scope.readerId)
 
 	let text = $derived(await services.getText(uow, readerId, id))
 
