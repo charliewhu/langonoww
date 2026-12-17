@@ -12,6 +12,7 @@ export const tablesSchema = {
 		firstCompletedAt: { type: 'number' },
 		lastCompletedAt: { type: 'number' },
 		completionCount: { type: 'number', default: 0 },
+		lastNewlyKnownWordIds: { type: 'string' },
 	},
 	text_words: {
 		text: { type: 'string' },

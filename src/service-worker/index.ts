@@ -6,6 +6,8 @@ import { resolve } from '$app/paths'
 // Create a unique cache name for this deployment
 const CACHE = `cache-${version}`
 
+const APP_SHELL = resolve('/')
+
 const ASSETS = [
 	...immutable.map((asset) => resolve(asset.path)), // the app itself
 	...assets.map((asset) => resolve(asset.path)), // everything in `static`
@@ -15,7 +17,7 @@ self.addEventListener('install', (event) => {
 	// Create a new cache and add all files to it
 	async function addFilesToCache() {
 		const cache = await caches.open(CACHE)
-		await cache.addAll(ASSETS)
+		await cache.addAll([...new Set([...ASSETS, APP_SHELL])])
 	}
 
 	event.waitUntil(addFilesToCache())
@@ -66,10 +68,15 @@ self.addEventListener('fetch', (event) => {
 
 			return response
 		} catch (err) {
-			const response = await cache.match(event.request)
+			const cached = await cache.match(event.request)
+			if (cached) {
+				return cached
+			}
 
-			if (response) {
-				return response
+			// SPA navigation fallback: serve the cached app shell for any route.
+			if (event.request.mode === 'navigate') {
+				const shell = await cache.match(APP_SHELL)
+				if (shell) return shell
 			}
 
 			// if there's no cache, then just error out

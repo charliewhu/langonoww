@@ -134,6 +134,13 @@ function classifyToken(raw: string): TokenKind {
 	return 'punctuation'
 }
 
+export interface TextCompletionOutcome {
+	readonly newlyKnownCount: number
+	readonly newlyKnownWords: readonly Word[]
+	readonly remainingDifficultCount: number
+	readonly unfamiliarPercentage: number
+}
+
 export class Text {
 	readonly id: string
 	readonly title: string
@@ -142,6 +149,7 @@ export class Text {
 	#firstCompletedAt: number | undefined
 	#lastCompletedAt: number | undefined
 	#completionCount: number
+	#lastNewlyKnownWordIds: string[]
 
 	private constructor({
 		id,
@@ -151,6 +159,7 @@ export class Text {
 		firstCompletedAt,
 		lastCompletedAt,
 		completionCount = 0,
+		lastNewlyKnownWordIds = [],
 	}: {
 		id: string
 		title: string
@@ -159,12 +168,14 @@ export class Text {
 		firstCompletedAt?: number
 		lastCompletedAt?: number
 		completionCount?: number
+		lastNewlyKnownWordIds?: readonly string[]
 	}) {
 		if (!Number.isInteger(completionCount) || completionCount < 0) {
 			throw new Error('Invalid text completion count')
 		}
 		assertOptionalTimestamp(firstCompletedAt, 'text first completion timestamp')
 		assertOptionalTimestamp(lastCompletedAt, 'text last completion timestamp')
+		assertStringArray(lastNewlyKnownWordIds, 'text newly known word ids')
 
 		this.id = id
 		this.title = title
@@ -173,6 +184,7 @@ export class Text {
 		this.#firstCompletedAt = firstCompletedAt
 		this.#lastCompletedAt = lastCompletedAt
 		this.#completionCount = completionCount
+		this.#lastNewlyKnownWordIds = [...lastNewlyKnownWordIds]
 	}
 
 	static create({
@@ -203,6 +215,7 @@ export class Text {
 		firstCompletedAt,
 		lastCompletedAt,
 		completionCount = 0,
+		lastNewlyKnownWordIds = [],
 	}: {
 		id: string
 		title: string
@@ -211,6 +224,7 @@ export class Text {
 		firstCompletedAt?: number
 		lastCompletedAt?: number
 		completionCount?: number
+		lastNewlyKnownWordIds?: readonly string[]
 	}) {
 		assertNonEmptyString(id, 'text id')
 		assertNonEmptyString(title, 'text title')
@@ -227,6 +241,7 @@ export class Text {
 			firstCompletedAt,
 			lastCompletedAt,
 			completionCount,
+			lastNewlyKnownWordIds,
 		})
 	}
 
@@ -250,6 +265,30 @@ export class Text {
 		return this.#completionCount
 	}
 
+	get lastNewlyKnownWordIds(): readonly string[] {
+		return Object.freeze([...this.#lastNewlyKnownWordIds])
+	}
+
+	get lastCompletionOutcome(): TextCompletionOutcome {
+		const wordsById = new Map<string, Word>()
+		for (const { word } of this.#words) {
+			if (word && !wordsById.has(word.id)) wordsById.set(word.id, word)
+		}
+		const newlyKnownWords = this.#lastNewlyKnownWordIds.flatMap((id) => {
+			const word = wordsById.get(id)
+			return word ? [word] : []
+		})
+
+		return {
+			newlyKnownCount: newlyKnownWords.length,
+			newlyKnownWords: Object.freeze(newlyKnownWords),
+			remainingDifficultCount: Array.from(wordsById.values()).filter(
+				(word) => word.status === 'difficult',
+			).length,
+			unfamiliarPercentage: this.unfamiliarPercentage,
+		}
+	}
+
 	get unfamiliarCount() {
 		return this.#words.filter(({ word }) => word && word.status !== 'known').length
 	}
@@ -261,12 +300,14 @@ export class Text {
 		return Math.round((this.unfamiliarCount / wordOccurrences) * 100)
 	}
 
-	complete() {
+	complete(): TextCompletionOutcome {
 		const occurrences = new Map<Word, number>()
 		for (const { word } of this.#words) {
 			if (!word) continue
 			occurrences.set(word, (occurrences.get(word) ?? 0) + 1)
 		}
+
+		const newlyKnownWords = [...occurrences.keys()].filter((word) => word.status === 'unknown')
 
 		for (const [word, count] of occurrences) {
 			if (word.status === 'unknown') {
@@ -277,10 +318,14 @@ export class Text {
 			}
 		}
 
+		this.#lastNewlyKnownWordIds = newlyKnownWords.map((word) => word.id)
+
 		const now = Date.now()
 		this.#firstCompletedAt ??= now
 		this.#lastCompletedAt = now
 		this.#completionCount += 1
+
+		return this.lastCompletionOutcome
 	}
 }
 
@@ -290,6 +335,15 @@ function assertOptionalTimestamp(
 ): asserts value is number | undefined {
 	if (value === undefined) return
 	if (typeof value !== 'number' || !Number.isFinite(value)) {
+		throw new Error(`Invalid ${field}`)
+	}
+}
+
+function assertStringArray(value: unknown, field: string): asserts value is readonly string[] {
+	if (
+		!Array.isArray(value) ||
+		!value.every((item) => typeof item === 'string' && item.length > 0)
+	) {
 		throw new Error(`Invalid ${field}`)
 	}
 }

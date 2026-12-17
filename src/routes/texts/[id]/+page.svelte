@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { goto } from '$app/navigation'
+	import { resolve } from '$app/paths'
 	import { page } from '$app/state'
 	import * as services from '#lib/services'
 	import { getUow } from '#lib/runtime/context'
@@ -7,6 +9,11 @@
 	let id = $derived(page.params.id!)
 
 	let text = $derived(await services.getText(uow, id))
+
+	async function complete() {
+		await services.completeText(uow, id)
+		await goto(resolve('/texts/[id]/completed', { id }))
+	}
 
 	const buttonStyle = 'rounded px-0.5 my-1'
 	const statusClasses = {
@@ -50,7 +57,5 @@
 		{/each}
 	</div>
 
-	<button class="btn btn-block btn-primary" onclick={() => services.completeText(uow, text!.id)}>
-		Complete
-	</button>
+	<button class="btn btn-block btn-primary" onclick={complete}>Complete</button>
 {/if}

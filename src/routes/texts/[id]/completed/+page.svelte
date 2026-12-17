@@ -1,0 +1,47 @@
+<script lang="ts">
+	import { resolve } from '$app/paths'
+	import { page } from '$app/state'
+	import * as services from '#lib/services'
+	import { getUow } from '#lib/runtime/context'
+
+	const uow = getUow()
+	let id = $derived(page.params.id!)
+
+	let text = $derived(await services.getText(uow, id))
+	let outcome = $derived(await services.getTextCompletionOutcome(uow, id))
+</script>
+
+<div class="mb-4 flex gap-4">
+	<a href={resolve('/texts/[id]', { id })} class="link text-base-content/50 link-hover">
+		Back to text
+	</a>
+	<a href={resolve('/texts')} class="link text-base-content/50 link-hover">Back to texts</a>
+</div>
+
+{#if !text || !outcome}
+	<p>Loading...</p>
+{:else}
+	<h1 class="mb-2 text-3xl font-bold">Text completed</h1>
+	<p class="mb-4 text-base-content/60">{text.title}</p>
+
+	<div class="mb-6 flex flex-col gap-1">
+		<p data-testid="summary-newly-known">{outcome.newlyKnownCount} newly known</p>
+		<p data-testid="summary-remaining-difficult">
+			{outcome.remainingDifficultCount} difficult remaining
+		</p>
+		<p data-testid="summary-unfamiliar">{outcome.unfamiliarPercentage}% unfamiliar</p>
+	</div>
+
+	<section>
+		<h2 class="mb-2 text-xl font-semibold">Newly known words</h2>
+		{#if outcome.newlyKnownWords.length === 0}
+			<p class="text-base-content/60">No newly known words.</p>
+		{:else}
+			<ul class="list">
+				{#each outcome.newlyKnownWords as word (word.id)}
+					<li data-testid="newly-known-word" class="list-row">{word.name}</li>
+				{/each}
+			</ul>
+		{/if}
+	</section>
+{/if}

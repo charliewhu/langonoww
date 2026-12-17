@@ -72,6 +72,8 @@ Feature: Persist uploaded text offline
 		When I click 'content'
 		Then the stat '1 unfamiliar · 50%' is shown
 		When I complete the text
+		Then the completion summary shows 0% unfamiliar
+		When I click the link 'Back to text'
 		Then the stat '0 unfamiliar · 0%' is shown
 		When I open the texts list
 		Then the 'title' row shows '0 unfamiliar · 0%'
@@ -81,6 +83,8 @@ Feature: Persist uploaded text offline
 		When I navigate to '/texts'
 		And I click 'title'
 		And I complete the text
+		Then the completion summary shows 0% unfamiliar
+		When I click the link 'Back to text'
 		Then the stat '0 unfamiliar · 0%' is shown
 		And the 'Complete' button is visible
 		When I open the texts list
@@ -92,9 +96,11 @@ Feature: Persist uploaded text offline
 		When I navigate to '/texts'
 		And I click 'reread'
 		And I complete the text
-		Then the stat '0 unfamiliar · 0%' is shown
-		When I complete the text
-		Then the stat '0 unfamiliar · 0%' is shown
+		Then the completion summary shows 0% unfamiliar
+		When I click the link 'Back to text'
+		And I complete the text
+		Then the completion summary shows 0% unfamiliar
+		And the completion summary shows 0 newly known words
 		When I open the texts list
 		Then the 'reread' row shows a Completed badge dated today
 
@@ -103,8 +109,9 @@ Feature: Persist uploaded text offline
 		When I navigate to '/texts'
 		And I click 'title'
 		And I complete the text
-		Then the stat '0 unfamiliar · 0%' is shown
-		When I click 'new'
+		Then the completion summary shows 0% unfamiliar
+		When I click the link 'Back to text'
+		And I click 'new'
 		Then the stat '1 unfamiliar · 50%' is shown
 		When I open the texts list
 		Then the 'title' row shows a Completed badge dated today
@@ -115,8 +122,92 @@ Feature: Persist uploaded text offline
 		When I navigate to '/texts'
 		And I click 'title'
 		And I complete the text
-		Then the stat '0 unfamiliar · 0%' is shown
+		Then the completion summary shows 0% unfamiliar
 		When I open the texts list
 		Then the 'title' row shows a Completed badge dated today
 		When I reload
 		Then the 'title' row shows a Completed badge dated today
+
+	Scenario: Completing a text navigates to a summary of newly known and remaining difficult words
+		Given I add content 'summary' 'uno dos dos tres, tres tres!'
+		When I navigate to '/texts'
+		And I click 'summary'
+		And I click 'uno'
+		And I click 'dos'
+		And I click 'dos'
+		And I complete the text
+		Then I am on the completion summary for the text
+		And the completion summary shows 1 newly known words
+		And the completion summary shows 1 difficult words remaining
+		And the completion summary shows 33% unfamiliar
+		And the completion summary lists newly known words 'tres'
+
+	Scenario: Completion summary links navigate back to the text and texts list
+		Given I add content 'summary' 'hola amigo'
+		When I navigate to '/texts'
+		And I click 'summary'
+		And I complete the text
+		Then I am on the completion summary for the text
+		When I click the link 'Back to text'
+		Then I am on the text page
+		And the 'Complete' button is visible
+		When I complete the text
+		Then I am on the completion summary for the text
+		When I click the link 'Back to texts'
+		Then I am on the texts list
+		And 'summary' appears in the list
+
+	Scenario: Refreshing the completion summary keeps showing the most recent results
+		Given I add content 'summary' 'hola amigo'
+		When I navigate to '/texts'
+		And I click 'summary'
+		And I click 'amigo'
+		And I click 'amigo'
+		And I complete the text
+		Then the completion summary shows 1 newly known words
+		And the completion summary shows 1 difficult words remaining
+		And the completion summary shows 50% unfamiliar
+		And the completion summary lists newly known words 'hola'
+		When I reload
+		Then I am on the completion summary for the text
+		And the completion summary shows 1 newly known words
+		And the completion summary shows 1 difficult words remaining
+		And the completion summary shows 50% unfamiliar
+		And the completion summary lists newly known words 'hola'
+
+	Scenario: Directly visiting the completion summary renders the most recent results
+		Given I add content 'summary' 'hola amigo'
+		When I navigate to '/texts'
+		And I click 'summary'
+		And I click 'amigo'
+		And I click 'amigo'
+		And I complete the text
+		Then I am on the completion summary for the text
+		And the completion summary shows 1 newly known words
+		And the completion summary shows 1 difficult words remaining
+		And the completion summary shows 50% unfamiliar
+		And the completion summary lists newly known words 'hola'
+		When I open the texts list
+		And I directly visit the completion summary
+		Then I am on the completion summary for the text
+		And the completion summary shows 1 newly known words
+		And the completion summary shows 1 difficult words remaining
+		And the completion summary shows 50% unfamiliar
+		And the completion summary lists newly known words 'hola'
+
+	Scenario: Re-completing a text shows fresh completion summary results
+		Given I add content 'reread' 'hola hola'
+		When I navigate to '/texts'
+		And I click 'reread'
+		And I complete the text
+		Then the completion summary shows 1 newly known words
+		And the completion summary shows 0 difficult words remaining
+		And the completion summary shows 0% unfamiliar
+		And the completion summary lists newly known words 'hola'
+		When I click the link 'Back to text'
+		And I click 'hola'
+		And I complete the text
+		Then the completion summary shows 0 newly known words
+		And the completion summary shows 1 difficult words remaining
+		And the completion summary shows 100% unfamiliar
+		And the completion summary lists no newly known words
