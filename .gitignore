@@ -10,6 +10,9 @@ __screenshots__/*
 # SQLite
 *.db
 
+# Dictionary source data (pinned upstream files, downloaded for conversion only)
+/.spanish-data/
+
 # Output
 .output
 .vercel

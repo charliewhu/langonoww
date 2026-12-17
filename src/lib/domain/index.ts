@@ -96,6 +96,150 @@ export function readerIdFor(userId: string, languageCode: string) {
 
 export const DEFAULT_READER_ID = readerIdFor(DEFAULT_USER_ID, DEFAULT_LANGUAGE_CODE)
 
+function compareText(a: string, b: string) {
+	return a < b ? -1 : a > b ? 1 : 0
+}
+
+export class DictionaryEntry {
+	readonly headword: string
+	readonly partOfSpeech: string
+	readonly frequency: number
+	readonly translations: readonly string[]
+	readonly forms: readonly string[]
+
+	private constructor({
+		headword,
+		partOfSpeech,
+		frequency,
+		translations,
+		forms,
+	}: {
+		headword: string
+		partOfSpeech: string
+		frequency: number
+		translations: readonly string[]
+		forms: readonly string[]
+	}) {
+		this.headword = headword.toLowerCase()
+		this.partOfSpeech = partOfSpeech
+		this.frequency = frequency
+		this.translations = Object.freeze([...translations])
+		this.forms = Object.freeze([...new Set(forms.map((form) => form.toLowerCase()))])
+	}
+
+	static create(input: {
+		headword: string
+		partOfSpeech: string
+		frequency: number
+		translations: readonly string[]
+		forms?: readonly string[]
+	}) {
+		return DictionaryEntry.reconstitute(input)
+	}
+
+	static reconstitute({
+		headword,
+		partOfSpeech,
+		frequency,
+		translations,
+		forms = [],
+	}: {
+		headword: string
+		partOfSpeech: string
+		frequency: number
+		translations: readonly string[]
+		forms?: readonly string[]
+	}) {
+		assertNonEmptyString(headword, 'dictionary headword')
+		assertNonEmptyString(partOfSpeech, 'dictionary part of speech')
+		if (typeof frequency !== 'number' || !Number.isFinite(frequency) || frequency < 0) {
+			throw new Error('Invalid dictionary frequency')
+		}
+		assertArray(translations, 'dictionary translations')
+		assertStringArray(translations, 'dictionary translations')
+		if (translations.length === 0) throw new Error('Invalid dictionary translations')
+		assertStringArray(forms, 'dictionary forms')
+
+		return new DictionaryEntry({ headword, partOfSpeech, frequency, translations, forms })
+	}
+}
+
+export class Dictionary {
+	readonly language: Language
+	readonly entries: readonly DictionaryEntry[]
+
+	private constructor({
+		language,
+		entries,
+	}: {
+		language: Language
+		entries: readonly DictionaryEntry[]
+	}) {
+		this.language = language
+		this.entries = Object.freeze([...entries])
+	}
+
+	static create(input: { language: Language; entries: readonly DictionaryEntry[] }) {
+		return Dictionary.reconstitute(input)
+	}
+
+	static reconstitute({
+		language,
+		entries,
+	}: {
+		language: Language
+		entries: readonly DictionaryEntry[]
+	}) {
+		if (!(language instanceof Language)) throw new Error('Invalid dictionary language')
+		assertArray(entries, 'dictionary entries')
+		if (!entries.every((entry) => entry instanceof DictionaryEntry)) {
+			throw new Error('Invalid dictionary entries')
+		}
+
+		return new Dictionary({ language, entries })
+	}
+
+	lookup(word: string) {
+		const normalised = word.toLowerCase()
+		if (!normalised) return Object.freeze([])
+
+		const matches = this.entries.filter(
+			(entry) => entry.headword === normalised || entry.forms.includes(normalised),
+		)
+		matches.sort(
+			(a, b) =>
+				b.frequency - a.frequency ||
+				compareText(a.headword, b.headword) ||
+				compareText(a.partOfSpeech, b.partOfSpeech),
+		)
+		return Object.freeze(matches)
+	}
+}
+
+export class Translation {
+	readonly text: string
+	readonly partOfSpeech: string
+
+	private constructor({ text, partOfSpeech }: { text: string; partOfSpeech: string }) {
+		this.text = text
+		this.partOfSpeech = partOfSpeech
+	}
+
+	static create(input: { text: string; partOfSpeech: string }) {
+		return Translation.reconstitute(input)
+	}
+
+	static reconstitute({ text, partOfSpeech }: { text: string; partOfSpeech: string }) {
+		assertNonEmptyString(text, 'translation text')
+		assertNonEmptyString(partOfSpeech, 'translation part of speech')
+		return new Translation({ text, partOfSpeech })
+	}
+
+	format() {
+		return `${this.text} (${this.partOfSpeech})`
+	}
+}
+
 export class Reader {
 	readonly id: string
 	readonly user: User

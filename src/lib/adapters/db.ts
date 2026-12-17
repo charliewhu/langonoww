@@ -7,6 +7,8 @@ import {
 	Language,
 	readerIdFor,
 } from '#lib/domain'
+import { spanishDictionarySeed } from '#lib/dictionary/seed'
+import type { SpanishDictionarySeed } from '#lib/dictionary/conversion'
 
 // The pre-language-aware app stored all reading data under reader id '1'.
 const LEGACY_READER_ID = '1'
@@ -44,6 +46,18 @@ export const tablesSchema = {
 		name: { type: 'string' },
 		status: { type: 'string', default: 'unknown' },
 		seen: { type: 'number', default: 0 },
+	},
+	dictionaries: {
+		language: { type: 'string' },
+		version: { type: 'number' },
+	},
+	dictionary_entries: {
+		dictionary: { type: 'string' },
+		headword: { type: 'string' },
+		partOfSpeech: { type: 'string' },
+		frequency: { type: 'number' },
+		translations: { type: 'string' },
+		forms: { type: 'string' },
 	},
 } as const
 
@@ -97,6 +111,52 @@ export function migrateLegacyData(store: TinybaseStore) {
 	seedDefaults(store)
 }
 
+export function seedDictionary(
+	store: TinybaseStore,
+	seed: SpanishDictionarySeed = spanishDictionarySeed,
+) {
+	const existing = store.getRow('dictionaries', seed.language)
+	if (existing.version === seed.version) return false
+
+	store.startTransaction()
+	try {
+		for (const [id, row] of Object.entries(store.getTable('dictionary_entries'))) {
+			if (row.dictionary === seed.language) store.delRow('dictionary_entries', id)
+		}
+
+		for (const entry of seed.entries) {
+			store.setRow(
+				'dictionary_entries',
+				`${seed.language}:${entry.headword}:${entry.partOfSpeech}`,
+				{
+					dictionary: seed.language,
+					headword: entry.headword,
+					partOfSpeech: entry.partOfSpeech,
+					frequency: entry.frequency,
+					translations: JSON.stringify(entry.translations),
+					forms: JSON.stringify(entry.forms),
+				},
+			)
+		}
+
+		store.setRow('dictionaries', seed.language, {
+			language: seed.language,
+			version: seed.version,
+		})
+		store.finishTransaction()
+	} catch (error) {
+		store.finishTransaction(() => true)
+		throw error
+	}
+
+	return true
+}
+
+export function initializeStore(store: TinybaseStore) {
+	migrateLegacyData(store)
+	seedDictionary(store)
+}
+
 export async function openPersistedStore() {
 	const store = createStoreWithSchema()
 	const persister = createIndexedDbPersister(store, 'langonoww')
@@ -108,7 +168,7 @@ export async function openPersistedStore() {
 		throw error
 	}
 
-	migrateLegacyData(store)
+	initializeStore(store)
 
 	return store
 }
