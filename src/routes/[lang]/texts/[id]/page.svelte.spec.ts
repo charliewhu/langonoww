@@ -10,6 +10,7 @@ import type { IUnitOfWork } from '#lib/services'
 
 const mockPageParams = vi.hoisted(() => {
 	return {
+		lang: 'es',
 		id: '1',
 	}
 })
@@ -142,7 +143,7 @@ describe('text reader', () => {
 		const completed = await services.getText(uow, '1:es', mockPageParams.id)
 		expect(completed!.completed).toEqual(true)
 		expect(completed!.completionCount).toEqual(1)
-		expect(mockGoto).toHaveBeenCalledWith(`/texts/${mockPageParams.id}/completed`)
+		expect(mockGoto).toHaveBeenCalledWith(`/es/texts/${mockPageParams.id}/completed`)
 
 		await expect.element(pageTest.getByRole('button', { name: 'Complete' })).toBeVisible()
 		await pageTest.getByRole('button', { name: 'Complete' }).click()

@@ -2,18 +2,20 @@
 	import { goto } from '$app/navigation'
 	import { resolve } from '$app/paths'
 	import { page } from '$app/state'
-	import { DEFAULT_READER_ID } from '#lib/domain'
+	import { DEFAULT_USER_ID, readerIdFor } from '#lib/domain'
 	import * as services from '#lib/services'
 	import { getUow } from '#lib/runtime/context'
 
 	const uow = getUow()
+	let lang = $derived(page.params.lang!)
 	let id = $derived(page.params.id!)
+	let readerId = $derived(readerIdFor(DEFAULT_USER_ID, lang))
 
-	let text = $derived(await services.getText(uow, DEFAULT_READER_ID, id))
+	let text = $derived(await services.getText(uow, readerId, id))
 
 	async function complete() {
-		await services.completeText(uow, DEFAULT_READER_ID, id)
-		await goto(resolve('/texts/[id]/completed', { id }))
+		await services.completeText(uow, readerId, id)
+		await goto(resolve('/[lang]/texts/[id]/completed', { lang, id }))
 	}
 
 	const buttonStyle = 'rounded px-0.5 my-1'
@@ -46,7 +48,7 @@
 					</div>
 					<button
 						class={`${buttonStyle} ${statusClasses[word.word!.status]}`}
-						onclick={() => nextStatus[word.word!.status](uow, DEFAULT_READER_ID, word.word!.id)}
+						onclick={() => nextStatus[word.word!.status](uow, readerId, word.word!.id)}
 					>
 						{word.name}
 					</button>
