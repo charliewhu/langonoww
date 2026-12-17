@@ -8,6 +8,8 @@
 
 <div>
 	{#each words as word (word.id)}
-		<p>{word.name} - {word.status}</p>
+		<p data-testid="word-row">
+			{`${word.name} - ${word.status} - seen ${word.seenCount === 1 ? '1 time' : `${word.seenCount} times`}`}
+		</p>
 	{/each}
 </div>

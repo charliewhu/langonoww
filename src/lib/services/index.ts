@@ -101,9 +101,7 @@ export async function completeText(uow: IUnitOfWork, id: string) {
 		const text = reader.texts.find((t) => t.id === id)
 		if (!text) throw new Error('Cant find text')
 
-		for (const textWord of text.words) {
-			if (textWord.word?.status === 'unknown') textWord.word.markAsKnown()
-		}
+		text.complete()
 
 		uow.readers.save(reader)
 		await uow.commit()

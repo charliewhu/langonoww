@@ -9,3 +9,5 @@ Feature: Persisted data across app versions
 		Then 'legacy title' appears in the list
 		And my known words is 1
 		And my difficult words is 0
+		When I navigate to '/words'
+		Then the word 'legacy' shows 'legacy - known - seen 0 times'

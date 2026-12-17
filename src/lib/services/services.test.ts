@@ -38,6 +38,93 @@ describe('services', () => {
 
 			expect(await services.getDifficultWordsCount(uow)).toEqual(1)
 		})
+
+		it('increments seen counts by occurrence regardless of status', async () => {
+			const newText = await services.createText(uow, readerId, {
+				title,
+				content: 'hola amigo hola, hola!',
+			})
+			const word = (name: string) => uow.readers.get(readerId)!.words.find((w) => w.name === name)!
+
+			await services.markWordDifficult(uow, word('amigo').id)
+			await services.markWordKnown(uow, word('hola').id)
+
+			await services.completeText(uow, newText.id)
+
+			const saved = uow.readers.get(readerId)!
+			expect(saved.words.find((w) => w.name === 'hola')!.seenCount).toEqual(4)
+			expect(saved.words.find((w) => w.name === 'hola')!.status).toEqual('known')
+			expect(saved.words.find((w) => w.name === 'amigo')!.seenCount).toEqual(2)
+			expect(saved.words.find((w) => w.name === 'amigo')!.status).toEqual('difficult')
+		})
+
+		it('re-completing a text increments seen counts again', async () => {
+			const newText = await services.createText(uow, readerId, {
+				title,
+				content: 'repeat repeat',
+			})
+
+			await services.completeText(uow, newText.id)
+			await services.completeText(uow, newText.id)
+
+			expect((await services.getWords(uow))[0].seenCount).toEqual(4)
+		})
+
+		it('excludes non-word tokens from seen increments', async () => {
+			const newText = await services.createText(uow, readerId, {
+				title,
+				content: 'hi, there!\n',
+			})
+
+			await services.completeText(uow, newText.id)
+
+			const words = await services.getWords(uow)
+			expect(words.map((w) => [w.name, w.seenCount])).toEqual([
+				['hi', 1],
+				['there', 1],
+			])
+		})
+	})
+
+	describe('seen counts', () => {
+		it('starts words at zero when adding a text', async () => {
+			await services.createText(uow, readerId, { title, content: 'hello hello' })
+
+			for (const word of await services.getWords(uow)) {
+				expect(word.seenCount).toEqual(0)
+			}
+		})
+
+		it('marking commands follow the seen increment rules', async () => {
+			const newText = await services.createText(uow, readerId, {
+				title,
+				content: 'repeat repeat',
+			})
+			const wordId = newText.words[0].word!.id
+			const seen = async () => (await services.getWords(uow))[0].seenCount
+
+			await services.markWordKnown(uow, wordId)
+			expect(await seen()).toEqual(1)
+
+			await services.markWordKnown(uow, wordId)
+			expect(await seen()).toEqual(1)
+
+			await services.markWordDifficult(uow, wordId)
+			expect(await seen()).toEqual(1)
+
+			await services.markWordKnown(uow, wordId)
+			expect(await seen()).toEqual(1)
+
+			await services.markWordUnknown(uow, wordId)
+			expect(await seen()).toEqual(1)
+
+			await services.markWordDifficult(uow, wordId)
+			expect(await seen()).toEqual(2)
+
+			await services.markWordUnknown(uow, wordId)
+			await services.markWordKnown(uow, wordId)
+			expect(await seen()).toEqual(3)
+		})
 	})
 	describe('words', () => {
 		it('can retrieve word list', async () => {
