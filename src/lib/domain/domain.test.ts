@@ -84,6 +84,88 @@ describe('Word', () => {
 		expect(word.status).toEqual('known')
 	})
 
+	it('starts with a seen count of zero', () => {
+		const word = domain.Word.create({ name: 'hello' })
+
+		expect(word.seenCount).toEqual(0)
+	})
+
+	it('increments seen count when marking unknown as known or difficult', () => {
+		const word = domain.Word.create({ name: 'hello' })
+
+		word.markAsKnown()
+		expect(word.seenCount).toEqual(1)
+
+		word.markAsDifficult()
+		expect(word.seenCount).toEqual(1)
+
+		word.markAsUnknown()
+		expect(word.seenCount).toEqual(1)
+
+		word.markAsDifficult()
+		expect(word.seenCount).toEqual(2)
+	})
+
+	it('does not increment seen count when clearing a word to unknown', () => {
+		const word = domain.Word.create({ name: 'hello' })
+
+		word.markAsKnown()
+		word.markAsUnknown()
+		expect(word.seenCount).toEqual(1)
+	})
+
+	it('does not increment seen count when clicking the existing status', () => {
+		const word = domain.Word.create({ name: 'hello' })
+
+		word.markAsUnknown()
+		expect(word.seenCount).toEqual(0)
+
+		word.markAsKnown()
+		word.markAsKnown()
+		expect(word.seenCount).toEqual(1)
+
+		word.markAsDifficult()
+		word.markAsDifficult()
+		expect(word.seenCount).toEqual(1)
+	})
+
+	it('counts a new sighting when re-marking after clearing to unknown', () => {
+		const word = domain.Word.create({ name: 'hello' })
+
+		word.markAsKnown()
+		word.markAsUnknown()
+		word.markAsKnown()
+		expect(word.seenCount).toEqual(2)
+
+		word.markAsUnknown()
+		word.markAsDifficult()
+		expect(word.seenCount).toEqual(3)
+	})
+
+	it('reconstitutes persisted seen count and defaults legacy rows to zero', () => {
+		const word = domain.Word.reconstitute({
+			id: 'w1',
+			name: 'hello',
+			status: 'known',
+			seenCount: 4,
+		})
+		expect(word.seenCount).toEqual(4)
+
+		const legacy = domain.Word.reconstitute({ id: 'w2', name: 'hola', status: 'known' })
+		expect(legacy.seenCount).toEqual(0)
+	})
+
+	it('rejects negative seen count on reconstitute', () => {
+		expect(() =>
+			domain.Word.reconstitute({
+				id: 'w1',
+				name: 'hello',
+				status: 'known',
+				seenCount: -1,
+			}),
+		).toThrow()
+	})
+
 	it('rejects invalid persisted state', () => {
 		expect(() =>
 			// @ts-expect-error testing invalid persisted data
@@ -164,6 +246,59 @@ describe('Text', () => {
 
 		expect(text.unfamiliarCount).toEqual(1)
 		expect(text.unfamiliarPercentage).toEqual(33)
+	})
+
+	it('does not increment seen counts when adding a text', () => {
+		const reader = domain.Reader.create('1')
+		reader.addText({ title: 'title', content: 'hello hello world!' })
+
+		for (const word of reader.words) {
+			expect(word.seenCount).toEqual(0)
+		}
+	})
+
+	it('completing a text increments seen counts by occurrence regardless of status', () => {
+		const reader = domain.Reader.create('1')
+		const text = reader.addText({ title: 'title', content: 'hola amigo hola, hola!' })
+		const word = (name: string) => reader.words.find((w) => w.name === name)!
+
+		word('amigo').markAsKnown()
+		word('amigo').markAsDifficult()
+
+		text.complete()
+
+		expect(word('hola').status).toEqual('known')
+		expect(word('hola').seenCount).toEqual(3)
+		expect(word('amigo').status).toEqual('difficult')
+		expect(word('amigo').seenCount).toEqual(2)
+		expect(reader.words.map((w) => w.name).sort()).toEqual(['amigo', 'hola'])
+	})
+
+	it('completing a text does not count already known words twice', () => {
+		const reader = domain.Reader.create('1')
+		const text = reader.addText({ title: 'title', content: 'hola hola' })
+		const word = reader.words[0]
+
+		word.markAsKnown()
+		expect(word.seenCount).toEqual(1)
+
+		text.complete()
+
+		expect(word.seenCount).toEqual(3)
+	})
+
+	it('completing a text excludes non-word tokens from seen counts', () => {
+		const reader = domain.Reader.create('1')
+		const text = reader.addText({ title: 'title', content: 'hi, there!\n' })
+
+		text.complete()
+
+		expect(
+			reader.words.map((w) => ({ name: w.name, status: w.status, seen: w.seenCount })),
+		).toEqual([
+			{ name: 'hi', status: 'known', seen: 1 },
+			{ name: 'there', status: 'known', seen: 1 },
+		])
 	})
 })
 

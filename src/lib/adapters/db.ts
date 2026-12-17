@@ -20,6 +20,7 @@ export const tablesSchema = {
 		reader: { type: 'string' },
 		name: { type: 'string' },
 		status: { type: 'string', default: 'unknown' },
+		seen: { type: 'number', default: 0 },
 	},
 } as const
 

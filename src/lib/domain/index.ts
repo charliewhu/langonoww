@@ -212,6 +212,23 @@ export class Text {
 
 		return Math.round((this.unfamiliarCount / wordOccurrences) * 100)
 	}
+
+	complete() {
+		const occurrences = new Map<Word, number>()
+		for (const { word } of this.#words) {
+			if (!word) continue
+			occurrences.set(word, (occurrences.get(word) ?? 0) + 1)
+		}
+
+		for (const [word, count] of occurrences) {
+			if (word.status === 'unknown') {
+				word.markAsKnown()
+				word.recordSeen(count - 1)
+			} else {
+				word.recordSeen(count)
+			}
+		}
+	}
 }
 
 export class TextWord {
@@ -288,11 +305,25 @@ export class Word {
 	readonly id: string
 	readonly name: string
 	#status: WordStatus
+	#seenCount: number
 
-	private constructor({ id, name, status }: { id: string; name: string; status: WordStatus }) {
+	private constructor({
+		id,
+		name,
+		status,
+		seenCount = 0,
+	}: {
+		id: string
+		name: string
+		status: WordStatus
+		seenCount?: number
+	}) {
+		if (!Number.isInteger(seenCount) || seenCount < 0) throw new Error('Invalid word seen count')
+
 		this.id = id
 		this.name = name.toLowerCase()
 		this.#status = status
+		this.#seenCount = seenCount
 	}
 
 	static create({ id = crypto.randomUUID(), name }: { id?: string; name: string }) {
@@ -302,29 +333,50 @@ export class Word {
 		return new Word({ id, name, status: 'unknown' })
 	}
 
-	static reconstitute({ id, name, status }: { id: string; name: string; status: WordStatus }) {
+	static reconstitute({
+		id,
+		name,
+		status,
+		seenCount = 0,
+	}: {
+		id: string
+		name: string
+		status: WordStatus
+		seenCount?: number
+	}) {
 		assertNonEmptyString(id, 'word id')
 		assertNonEmptyString(name, 'word name')
 		if (!WORD_STATUSES.includes(status)) throw new Error(`Invalid word status: ${status}`)
 
-		return new Word({ id, name, status })
+		return new Word({ id, name, status, seenCount })
 	}
 
 	get status() {
 		return this.#status
 	}
 
+	get seenCount() {
+		return this.#seenCount
+	}
+
 	static isWord(raw: string) {
 		return /^\p{L}+(?:['’-]\p{L}+)*$/u.test(raw)
 	}
 
+	recordSeen(count = 1) {
+		if (!Number.isInteger(count) || count < 0) throw new Error('Invalid seen increment')
+		this.#seenCount += count
+	}
+
 	markAsKnown() {
 		if (this.#status === 'known') return
+		if (this.#status === 'unknown') this.recordSeen()
 		this.#status = 'known'
 	}
 
 	markAsDifficult() {
 		if (this.#status === 'difficult') return
+		if (this.#status === 'unknown') this.recordSeen()
 		this.#status = 'difficult'
 	}
 

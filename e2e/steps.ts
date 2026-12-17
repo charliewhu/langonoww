@@ -116,7 +116,7 @@ When('I click {string}', async ({ page }, arg: string) => {
 		try {
 			await page.getByText(arg).click({ timeout: 1000 })
 		} catch {
-			await page.getByRole('button', { name: arg }).click()
+			await page.getByRole('button', { name: arg }).first().click()
 		}
 	}
 })
@@ -129,6 +129,16 @@ When('I complete the text', async ({ page }) => {
 When('I open the texts list', async ({ page }) => {
 	await page.getByText('Menu').click()
 	await page.getByRole('link', { name: 'Texts' }).click()
+})
+
+When('I open the words list', async ({ page }) => {
+	await page.getByText('Menu').click()
+	await page.getByRole('link', { name: 'Words' }).click()
+})
+
+When('I reload', async ({ page }) => {
+	await page.reload()
+	await page.waitForLoadState('networkidle')
 })
 
 Then('{string} is visible', async ({ page }, arg: string) => {
@@ -161,3 +171,19 @@ Then('the {string} row shows {string}', async ({ page }, title: string, stat: st
 Then('the stat {string} is shown', async ({ page }, stat: string) => {
 	await expect(page.getByTestId('text-stats')).toHaveText(stat)
 })
+
+Then('the word {string} shows {string}', async ({ page }, word: string, text: string) => {
+	const row = page.getByTestId('word-row').filter({ hasText: `${word} - ` })
+	await expect(row).toHaveText(text)
+})
+
+Then(
+	'the words list contains only {string} and {string}',
+	async ({ page }, first: string, second: string) => {
+		const rows = page.getByTestId('word-row')
+		await expect(rows).toHaveCount(2)
+		const texts = await rows.allTextContents()
+		const names = texts.map((text) => text.split(' - ')[0]).sort()
+		expect(names).toEqual([first, second].sort())
+	},
+)
