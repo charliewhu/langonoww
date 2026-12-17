@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { resolve } from '$app/paths'
 	import type { Snippet } from 'svelte'
+	import { DEFAULT_READER_ID } from '#lib/domain'
 	import * as services from '#lib/services'
 	import { getUow } from '#lib/runtime/context'
 
@@ -8,8 +9,8 @@
 
 	const uow = getUow()
 
-	let knownWordsCount = $derived(services.getKnownWordsCount(uow))
-	let difficultWordsCount = $derived(services.getDifficultWordsCount(uow))
+	let knownWordsCount = $derived(services.getKnownWordsCount(uow, DEFAULT_READER_ID))
+	let difficultWordsCount = $derived(services.getDifficultWordsCount(uow, DEFAULT_READER_ID))
 </script>
 
 <div class="min-h-screen bg-base-100">

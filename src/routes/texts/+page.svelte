@@ -1,10 +1,11 @@
 <script lang="ts">
 	import { resolve } from '$app/paths'
+	import { DEFAULT_READER_ID } from '#lib/domain'
 	import * as services from '#lib/services'
 	import { getUow } from '#lib/runtime/context'
 
 	const uow = getUow()
-	let reader = $derived(services.getReader(uow, '1'))
+	let reader = $derived(services.getReader(uow, DEFAULT_READER_ID))
 
 	function formatDate(timestamp: number) {
 		return new Date(timestamp).toLocaleDateString()

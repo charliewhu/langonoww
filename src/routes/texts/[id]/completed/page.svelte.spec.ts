@@ -39,7 +39,7 @@ describe('completion summary', () => {
 
 		const setup = async (uow: Parameters<typeof services.createText>[0]) => {
 			try {
-				const text = await services.createText(uow, '1', { title: 'title', content })
+				const text = await services.createText(uow, '1:es', { title: 'title', content })
 				mockPageParams.id = text.id
 				resolveReady()
 			} catch (error) {

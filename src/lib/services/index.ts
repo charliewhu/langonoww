@@ -20,29 +20,25 @@ export function getReader(uow: IUnitOfWork, id: string) {
 	return reader
 }
 
-export async function getText(uow: IUnitOfWork, id: string) {
-	const reader = uow.readers.get('1') // TODO: more than one reader
-	// if (!reader) throw new Error('Reader not found')
+export async function getText(uow: IUnitOfWork, readerId: string, id: string) {
+	const reader = getReader(uow, readerId)
 
-	const text = reader!.texts.find((t) => t.id == id)
-	// if (!text) throw new Error('Text not found')
-
-	return text
+	return reader.texts.find((t) => t.id === id)
 }
 
-export async function getTextCompletionOutcome(uow: IUnitOfWork, id: string) {
-	const text = await getText(uow, id)
+export async function getTextCompletionOutcome(uow: IUnitOfWork, readerId: string, id: string) {
+	const text = await getText(uow, readerId, id)
 	if (!text) throw new Error('Text not found')
 
 	return text.lastCompletionOutcome
 }
 
-export async function getKnownWords(uow: IUnitOfWork) {
-	return (await getWords(uow)).filter((w) => w.status === 'known')
+export async function getKnownWords(uow: IUnitOfWork, readerId: string) {
+	return (await getWords(uow, readerId)).filter((w) => w.status === 'known')
 }
 
-export async function getWords(uow: IUnitOfWork) {
-	const reader = uow.readers.get('1')
+export async function getWords(uow: IUnitOfWork, readerId: string) {
+	const reader = uow.readers.get(readerId)
 	if (!reader) return []
 
 	return reader.words
@@ -50,16 +46,14 @@ export async function getWords(uow: IUnitOfWork) {
 
 // Aggregations / Summaries
 
-export async function getKnownWordsCount(uow: IUnitOfWork) {
-	const words = await getKnownWords(uow)
+export async function getKnownWordsCount(uow: IUnitOfWork, readerId: string) {
+	const words = await getKnownWords(uow, readerId)
 	return words.length
 }
 
-export async function getDifficultWordsCount(uow: IUnitOfWork) {
-	const reader = uow.readers.get('1')
-	if (!reader) return 0
-
-	return reader.words.filter((w) => w.status === 'difficult').length
+export async function getDifficultWordsCount(uow: IUnitOfWork, readerId: string) {
+	const words = await getWords(uow, readerId)
+	return words.filter((w) => w.status === 'difficult').length
 }
 
 // Commands
@@ -71,9 +65,9 @@ function getWord(reader: domain.Reader, id: string) {
 	return word
 }
 
-export async function markWordDifficult(uow: IUnitOfWork, id: string) {
+export async function markWordDifficult(uow: IUnitOfWork, readerId: string, id: string) {
 	await uow.execute(async (uow) => {
-		const reader = getReader(uow, '1')
+		const reader = getReader(uow, readerId)
 
 		getWord(reader, id).markAsDifficult()
 		uow.readers.save(reader)
@@ -81,9 +75,9 @@ export async function markWordDifficult(uow: IUnitOfWork, id: string) {
 	})
 }
 
-export async function markWordKnown(uow: IUnitOfWork, id: string) {
+export async function markWordKnown(uow: IUnitOfWork, readerId: string, id: string) {
 	await uow.execute(async (uow) => {
-		const reader = getReader(uow, '1')
+		const reader = getReader(uow, readerId)
 
 		getWord(reader, id).markAsKnown()
 		uow.readers.save(reader)
@@ -91,9 +85,9 @@ export async function markWordKnown(uow: IUnitOfWork, id: string) {
 	})
 }
 
-export async function markWordUnknown(uow: IUnitOfWork, id: string) {
+export async function markWordUnknown(uow: IUnitOfWork, readerId: string, id: string) {
 	await uow.execute(async (uow) => {
-		const reader = getReader(uow, '1')
+		const reader = getReader(uow, readerId)
 
 		getWord(reader, id).markAsUnknown()
 		uow.readers.save(reader)
@@ -101,9 +95,9 @@ export async function markWordUnknown(uow: IUnitOfWork, id: string) {
 	})
 }
 
-export async function completeText(uow: IUnitOfWork, id: string) {
+export async function completeText(uow: IUnitOfWork, readerId: string, id: string) {
 	return uow.execute(async (uow) => {
-		const reader = getReader(uow, '1')
+		const reader = getReader(uow, readerId)
 
 		const text = reader.texts.find((t) => t.id === id)
 		if (!text) throw new Error('Cant find text')

@@ -2,6 +2,7 @@
 	import { goto } from '$app/navigation'
 	import { resolve } from '$app/paths'
 
+	import { DEFAULT_READER_ID } from '#lib/domain'
 	import { getUow } from '#lib/runtime/context'
 	import * as services from '#lib/services'
 
@@ -12,7 +13,7 @@
 
 	async function addText(event: Event) {
 		event.preventDefault()
-		await services.createText(uow, '1', { title, content })
+		await services.createText(uow, DEFAULT_READER_ID, { title, content })
 		await goto(resolve('/texts'))
 	}
 </script>
