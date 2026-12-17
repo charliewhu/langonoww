@@ -413,6 +413,98 @@ describe('Text', () => {
 			}),
 		).toThrow()
 	})
+
+	it('returns the completion outcome excluding already known, difficult and non-word tokens', () => {
+		const reader = domain.Reader.create('1')
+		const text = reader.addText({ title: 'title', content: 'uno dos dos tres, tres tres!' })
+		const word = (name: string) => reader.words.find((w) => w.name === name)!
+
+		word('uno').markAsKnown()
+		word('dos').markAsDifficult()
+
+		const outcome = text.complete()
+
+		expect(outcome.newlyKnownCount).toEqual(1)
+		expect(outcome.newlyKnownWords.map((w) => w.name)).toEqual(['tres'])
+		expect(outcome.remainingDifficultCount).toEqual(1)
+		expect(outcome.unfamiliarPercentage).toEqual(33)
+		expect(text.lastCompletionOutcome).toEqual(outcome)
+	})
+
+	it('returns fresh outcomes on re-completion with the latest newly known words', () => {
+		const reader = domain.Reader.create('1')
+		const text = reader.addText({ title: 'title', content: 'uno dos' })
+		const word = (name: string) => reader.words.find((w) => w.name === name)!
+
+		word('dos').markAsDifficult()
+		const first = text.complete()
+		expect(first.newlyKnownWords.map((w) => w.name)).toEqual(['uno'])
+		expect(first.remainingDifficultCount).toEqual(1)
+		expect(first.unfamiliarPercentage).toEqual(50)
+
+		word('uno').markAsUnknown()
+		const second = text.complete()
+		expect(second.newlyKnownWords.map((w) => w.name)).toEqual(['uno'])
+		expect(second.newlyKnownCount).toEqual(1)
+		expect(second.remainingDifficultCount).toEqual(1)
+		expect(second.unfamiliarPercentage).toEqual(50)
+		expect(text.lastCompletionOutcome).toEqual(second)
+	})
+
+	it('reports an empty newly known list when every word is already known or difficult', () => {
+		const reader = domain.Reader.create('1')
+		const text = reader.addText({ title: 'title', content: 'uno dos' })
+		const word = (name: string) => reader.words.find((w) => w.name === name)!
+
+		word('uno').markAsKnown()
+		word('dos').markAsDifficult()
+
+		const outcome = text.complete()
+
+		expect(outcome.newlyKnownCount).toEqual(0)
+		expect(outcome.newlyKnownWords).toEqual([])
+		expect(outcome.remainingDifficultCount).toEqual(1)
+		expect(outcome.unfamiliarPercentage).toEqual(50)
+	})
+
+	it('round-trips the most recent newly known word ids through reconstitute', () => {
+		const reader = domain.Reader.create('1')
+		const text = reader.addText({ title: 'title', content: 'old new new' })
+		const word = (name: string) => reader.words.find((w) => w.name === name)!
+		word('old').markAsKnown()
+
+		text.complete()
+
+		const reconstituted = domain.Text.reconstitute({
+			id: text.id,
+			title: text.title,
+			content: text.content,
+			words: text.words,
+			firstCompletedAt: text.firstCompletedAt,
+			lastCompletedAt: text.lastCompletedAt,
+			completionCount: text.completionCount,
+			lastNewlyKnownWordIds: text.lastNewlyKnownWordIds,
+		})
+
+		expect(reconstituted.lastCompletionOutcome.newlyKnownWords.map((w) => w.name)).toEqual(['new'])
+		expect(reconstituted.lastCompletionOutcome.remainingDifficultCount).toEqual(0)
+		expect(reconstituted.lastCompletionOutcome.unfamiliarPercentage).toEqual(0)
+	})
+
+	it('treats legacy texts without newly known word ids as having an empty outcome list', () => {
+		const reader = domain.Reader.create('1')
+		const source = reader.addText({ title: 'title', content: 'hola' })
+		const legacy = domain.Text.reconstitute({
+			id: source.id,
+			title: source.title,
+			content: source.content,
+			words: source.words,
+		})
+
+		expect(legacy.lastNewlyKnownWordIds).toEqual([])
+		expect(legacy.lastCompletionOutcome.newlyKnownWords).toEqual([])
+		expect(legacy.lastCompletionOutcome.newlyKnownCount).toEqual(0)
+	})
 })
 
 describe('TextWord', () => {

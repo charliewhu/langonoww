@@ -219,6 +219,28 @@ describe('TinybaseRepository', () => {
 		expect(legacy.completionCount).toEqual(0)
 		expect(legacy.firstCompletedAt).toBeUndefined()
 		expect(legacy.lastCompletedAt).toBeUndefined()
+		expect(legacy.lastNewlyKnownWordIds).toEqual([])
+		expect(legacy.lastCompletionOutcome.newlyKnownWords).toEqual([])
+	})
+
+	it('round-trips the most recent completion outcome through the store', () => {
+		const r = domain.Reader.create(readerId)
+		const text = r.addText({ title, content: 'uno dos dos tres, tres tres!' })
+		const word = (name: string) => r.words.find((w) => w.name === name)!
+		word('uno').markAsKnown()
+		word('dos').markAsDifficult()
+
+		text.complete()
+		repo.save(r)
+		const loaded = repo.get(readerId)
+		const loadedText = loaded.texts[0]
+		const outcome = loadedText.lastCompletionOutcome
+
+		expect(loadedText.lastNewlyKnownWordIds).toEqual(text.lastNewlyKnownWordIds)
+		expect(outcome.newlyKnownCount).toEqual(1)
+		expect(outcome.newlyKnownWords.map((w) => w.name)).toEqual(['tres'])
+		expect(outcome.remainingDifficultCount).toEqual(1)
+		expect(outcome.unfamiliarPercentage).toEqual(33)
 	})
 
 	it('throws when reader does not exist', () => {

@@ -30,6 +30,13 @@ export async function getText(uow: IUnitOfWork, id: string) {
 	return text
 }
 
+export async function getTextCompletionOutcome(uow: IUnitOfWork, id: string) {
+	const text = await getText(uow, id)
+	if (!text) throw new Error('Text not found')
+
+	return text.lastCompletionOutcome
+}
+
 export async function getKnownWords(uow: IUnitOfWork) {
 	return (await getWords(uow)).filter((w) => w.status === 'known')
 }
@@ -95,16 +102,17 @@ export async function markWordUnknown(uow: IUnitOfWork, id: string) {
 }
 
 export async function completeText(uow: IUnitOfWork, id: string) {
-	await uow.execute(async (uow) => {
+	return uow.execute(async (uow) => {
 		const reader = getReader(uow, '1')
 
 		const text = reader.texts.find((t) => t.id === id)
 		if (!text) throw new Error('Cant find text')
 
-		text.complete()
+		const outcome = text.complete()
 
 		uow.readers.save(reader)
 		await uow.commit()
+		return outcome
 	})
 }
 

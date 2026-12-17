@@ -3,6 +3,8 @@ import { createBdd } from 'playwright-bdd'
 
 const { Given, When, Then } = createBdd()
 
+const lastCompletionSummaryUrls = new WeakMap<Page, string>()
+
 async function goto(page: Page, url: string) {
 	await page.goto(url)
 	await page.waitForLoadState('networkidle')
@@ -131,6 +133,10 @@ When('I open the texts list', async ({ page }) => {
 	await page.getByRole('link', { name: 'Texts' }).click()
 })
 
+When('I click the link {string}', async ({ page }, linkText: string) => {
+	await page.getByRole('link', { name: linkText, exact: true }).click()
+})
+
 When('I open the words list', async ({ page }) => {
 	await page.getByText('Menu').click()
 	await page.getByRole('link', { name: 'Words' }).click()
@@ -139,6 +145,12 @@ When('I open the words list', async ({ page }) => {
 When('I reload', async ({ page }) => {
 	await page.reload()
 	await page.waitForLoadState('networkidle')
+})
+
+When('I directly visit the completion summary', async ({ page }) => {
+	const url = lastCompletionSummaryUrls.get(page)
+	if (!url) throw new Error('No completion summary has been visited yet')
+	await goto(page, url)
 })
 
 Then('{string} is visible', async ({ page }, arg: string) => {
@@ -202,3 +214,45 @@ Then(
 		expect(names).toEqual([first, second].sort())
 	},
 )
+
+Then('I am on the completion summary for the text', async ({ page }) => {
+	await expect(page).toHaveURL(/\/texts\/[^/]+\/completed$/)
+	lastCompletionSummaryUrls.set(page, page.url())
+})
+
+Then('I am on the text page', async ({ page }) => {
+	await expect(page).toHaveURL(/\/texts\/[^/]+$/)
+})
+
+Then('I am on the texts list', async ({ page }) => {
+	await expect(page).toHaveURL(/\/texts$/)
+})
+
+Then('the completion summary shows {int} newly known words', async ({ page }, count: number) => {
+	await expect(page.getByTestId('summary-newly-known')).toHaveText(`${count} newly known`)
+})
+
+Then(
+	'the completion summary shows {int} difficult words remaining',
+	async ({ page }, count: number) => {
+		await expect(page.getByTestId('summary-remaining-difficult')).toHaveText(
+			`${count} difficult remaining`,
+		)
+	},
+)
+
+Then('the completion summary shows {int}% unfamiliar', async ({ page }, percentage: number) => {
+	await expect(page.getByTestId('summary-unfamiliar')).toHaveText(`${percentage}% unfamiliar`)
+})
+
+Then('the completion summary lists newly known words {string}', async ({ page }, words: string) => {
+	const expected = words
+		.split(',')
+		.map((word) => word.trim())
+		.filter(Boolean)
+	await expect(page.getByTestId('newly-known-word')).toHaveText(expected)
+})
+
+Then('the completion summary lists no newly known words', async ({ page }) => {
+	await expect(page.getByTestId('newly-known-word')).toHaveCount(0)
+})
