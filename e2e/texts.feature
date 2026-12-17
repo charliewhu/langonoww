@@ -195,6 +195,17 @@ Feature: Persist uploaded text offline
 		And the completion summary shows 50% unfamiliar
 		And the completion summary lists newly known words 'hola'
 
+	Scenario: Directly visiting the completion summary of a never-completed text says so
+		Given I add content 'draft' 'hola amigo'
+		When I navigate to '/texts'
+		And I click 'draft'
+		Then I am on the text page
+		When I directly visit the completion summary for the current text
+		Then I am on the completion summary for the text
+		And the completion summary shows the text has not been completed yet
+		When I click the link 'Back to text'
+		Then I am on the text page
+
 	Scenario: Re-completing a text shows fresh completion summary results
 		Given I add content 'reread' 'hola hola'
 		When I navigate to '/texts'

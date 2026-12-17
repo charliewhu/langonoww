@@ -176,6 +176,9 @@ export class Text {
 		assertOptionalTimestamp(firstCompletedAt, 'text first completion timestamp')
 		assertOptionalTimestamp(lastCompletedAt, 'text last completion timestamp')
 		assertStringArray(lastNewlyKnownWordIds, 'text newly known word ids')
+		if (completionCount > 0 && (firstCompletedAt === undefined || lastCompletedAt === undefined)) {
+			throw new Error('Completed text must have completion timestamps')
+		}
 
 		this.id = id
 		this.title = title
@@ -310,12 +313,7 @@ export class Text {
 		const newlyKnownWords = [...occurrences.keys()].filter((word) => word.status === 'unknown')
 
 		for (const [word, count] of occurrences) {
-			if (word.status === 'unknown') {
-				word.markAsKnown()
-				word.recordSeen(count - 1)
-			} else {
-				word.recordSeen(count)
-			}
+			word.recordCompletion(count)
 		}
 
 		this.#lastNewlyKnownWordIds = newlyKnownWords.map((word) => word.id)
@@ -480,20 +478,28 @@ export class Word {
 		return /^\p{L}+(?:['’-]\p{L}+)*$/u.test(raw)
 	}
 
-	recordSeen(count = 1) {
+	#recordSeen(count = 1) {
 		if (!Number.isInteger(count) || count < 0) throw new Error('Invalid seen increment')
 		this.#seenCount += count
 	}
 
+	recordCompletion(occurrenceCount: number) {
+		if (!Number.isInteger(occurrenceCount) || occurrenceCount < 1) {
+			throw new Error('Invalid word occurrence count')
+		}
+		if (this.#status === 'unknown') this.#status = 'known'
+		this.#recordSeen(occurrenceCount)
+	}
+
 	markAsKnown() {
 		if (this.#status === 'known') return
-		if (this.#status === 'unknown') this.recordSeen()
+		if (this.#status === 'unknown') this.#recordSeen()
 		this.#status = 'known'
 	}
 
 	markAsDifficult() {
 		if (this.#status === 'difficult') return
-		if (this.#status === 'unknown') this.recordSeen()
+		if (this.#status === 'unknown') this.#recordSeen()
 		this.#status = 'difficult'
 	}
 

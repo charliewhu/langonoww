@@ -8,7 +8,7 @@
 	let id = $derived(page.params.id!)
 
 	let text = $derived(await services.getText(uow, id))
-	let outcome = $derived(await services.getTextCompletionOutcome(uow, id))
+	let outcome = $derived(text?.completed ? text.lastCompletionOutcome : undefined)
 </script>
 
 <div class="mb-4 flex gap-4">
@@ -18,8 +18,12 @@
 	<a href={resolve('/texts')} class="link text-base-content/50 link-hover">Back to texts</a>
 </div>
 
-{#if !text || !outcome}
-	<p>Loading...</p>
+{#if !text}
+	<p>Text not found.</p>
+{:else if !outcome}
+	<h1 class="mb-2 text-3xl font-bold">Text not completed yet</h1>
+	<p class="mb-4 text-base-content/60">{text.title}</p>
+	<p>This text has not been completed yet.</p>
 {:else}
 	<h1 class="mb-2 text-3xl font-bold">Text completed</h1>
 	<p class="mb-4 text-base-content/60">{text.title}</p>

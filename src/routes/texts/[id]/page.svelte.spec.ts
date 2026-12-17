@@ -122,7 +122,7 @@ describe('text reader', () => {
 		expect(await services.getKnownWordsCount(uow)).toEqual(0)
 	})
 
-	it('renders multi-line text with punctuation by token kind', async () => {
+	it('renders multi-line text with punctuation and newlines', async () => {
 		await renderTextPage('hello, world\nnext!')
 
 		await expect.element(pageTest.getByRole('button', { name: 'hello' })).toBeVisible()

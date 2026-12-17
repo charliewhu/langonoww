@@ -6,8 +6,7 @@
 	const uow = getUow()
 	let reader = $derived(services.getReader(uow, '1'))
 
-	function formatDate(timestamp: number | undefined) {
-		if (timestamp === undefined) return ''
+	function formatDate(timestamp: number) {
 		return new Date(timestamp).toLocaleDateString()
 	}
 </script>
@@ -33,7 +32,7 @@
 					{#if row.completed}
 						<p class="mt-1">
 							<span class="badge badge-sm badge-success">
-								{`Completed · ${formatDate(row.lastCompletedAt ?? row.firstCompletedAt)}`}
+								{`Completed · ${formatDate(row.lastCompletedAt!)}`}
 							</span>
 						</p>
 					{/if}

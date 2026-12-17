@@ -287,7 +287,7 @@ describe('Text', () => {
 		expect(word.seenCount).toEqual(3)
 	})
 
-	it('completing a text excludes non-word tokens from seen counts', () => {
+	it('completing a text excludes punctuation and whitespace from seen counts', () => {
 		const reader = domain.Reader.create('1')
 		const text = reader.addText({ title: 'title', content: 'hi, there!\n' })
 
@@ -414,7 +414,41 @@ describe('Text', () => {
 		).toThrow()
 	})
 
-	it('returns the completion outcome excluding already known, difficult and non-word tokens', () => {
+	it('rejects a completed text missing its completion dates', () => {
+		expect(() =>
+			domain.Text.reconstitute({
+				id: 't1',
+				title: 'title',
+				content: 'hi',
+				words: [],
+				completionCount: 1,
+			}),
+		).toThrow()
+
+		expect(() =>
+			domain.Text.reconstitute({
+				id: 't1',
+				title: 'title',
+				content: 'hi',
+				words: [],
+				firstCompletedAt: 100,
+				completionCount: 1,
+			}),
+		).toThrow()
+
+		expect(() =>
+			domain.Text.reconstitute({
+				id: 't1',
+				title: 'title',
+				content: 'hi',
+				words: [],
+				lastCompletedAt: 100,
+				completionCount: 1,
+			}),
+		).toThrow()
+	})
+
+	it('returns the completion outcome excluding already known, difficult and non-word content', () => {
 		const reader = domain.Reader.create('1')
 		const text = reader.addText({ title: 'title', content: 'uno dos dos tres, tres tres!' })
 		const word = (name: string) => reader.words.find((w) => w.name === name)!
@@ -530,7 +564,7 @@ describe('TextWord', () => {
 })
 
 describe('tokenize', () => {
-	it('returns typed tokens for words, whitespace, newline and punctuation', () => {
+	it('classifies content into words, punctuation, whitespace and newlines', () => {
 		expect(domain.tokenize('Hello, world!\nNext')).toEqual([
 			{ kind: 'word', value: 'Hello' },
 			{ kind: 'punctuation', value: ',' },

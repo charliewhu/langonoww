@@ -128,7 +128,7 @@ describe('TinybaseRepository', () => {
 		expect(loaded.texts[0].words[0].word).toBe(loaded.words[0])
 	})
 
-	it('derives token kinds from persisted rows', () => {
+	it('derives content kinds from persisted rows', () => {
 		const r = domain.Reader.create(readerId)
 		r.addText({ title, content: 'Hello,\nworld!' })
 		repo.save(r)
