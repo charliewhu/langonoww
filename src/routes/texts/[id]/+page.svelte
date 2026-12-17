@@ -2,16 +2,17 @@
 	import { goto } from '$app/navigation'
 	import { resolve } from '$app/paths'
 	import { page } from '$app/state'
+	import { DEFAULT_READER_ID } from '#lib/domain'
 	import * as services from '#lib/services'
 	import { getUow } from '#lib/runtime/context'
 
 	const uow = getUow()
 	let id = $derived(page.params.id!)
 
-	let text = $derived(await services.getText(uow, id))
+	let text = $derived(await services.getText(uow, DEFAULT_READER_ID, id))
 
 	async function complete() {
-		await services.completeText(uow, id)
+		await services.completeText(uow, DEFAULT_READER_ID, id)
 		await goto(resolve('/texts/[id]/completed', { id }))
 	}
 
@@ -45,7 +46,7 @@
 					</div>
 					<button
 						class={`${buttonStyle} ${statusClasses[word.word!.status]}`}
-						onclick={() => nextStatus[word.word!.status](uow, word.word!.id)}
+						onclick={() => nextStatus[word.word!.status](uow, DEFAULT_READER_ID, word.word!.id)}
 					>
 						{word.name}
 					</button>

@@ -1,13 +1,14 @@
 <script lang="ts">
 	import { resolve } from '$app/paths'
 	import { page } from '$app/state'
+	import { DEFAULT_READER_ID } from '#lib/domain'
 	import * as services from '#lib/services'
 	import { getUow } from '#lib/runtime/context'
 
 	const uow = getUow()
 	let id = $derived(page.params.id!)
 
-	let text = $derived(await services.getText(uow, id))
+	let text = $derived(await services.getText(uow, DEFAULT_READER_ID, id))
 	let outcome = $derived(text?.completed ? text.lastCompletionOutcome : undefined)
 </script>
 

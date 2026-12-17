@@ -1,4 +1,4 @@
-import { createStoreWithSchema, seedDefaultReader, type TinybaseStore } from '#lib/adapters/db'
+import { createStoreWithSchema, seedDefaults, type TinybaseStore } from '#lib/adapters/db'
 import { createUow } from '#lib/services/uow'
 
 export function createTestTablesHandle(store: TinybaseStore) {
@@ -10,6 +10,6 @@ export function createTestTablesHandle(store: TinybaseStore) {
 }
 
 export function createTestUow(store = createStoreWithSchema()) {
-	seedDefaultReader(store)
+	seedDefaults(store)
 	return { store, uow: createUow(store, createTestTablesHandle(store)) }
 }

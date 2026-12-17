@@ -27,11 +27,11 @@ describe('TinybaseRepository reactive read path', () => {
 	it('reads rows through the native reactive tables handle', () => {
 		const { uow } = renderRuntime()
 
-		const reader = domain.Reader.create('1')
+		const reader = domain.Reader.create()
 		reader.addText({ title: 'Reactive', content: 'hello world' })
 		uow.readers.save(reader)
 
-		const loaded = uow.readers.get('1')
+		const loaded = uow.readers.get('1:es')
 		if (!loaded) throw new Error('Reader not loaded')
 
 		expect(loaded.texts).toHaveLength(1)
@@ -41,7 +41,7 @@ describe('TinybaseRepository reactive read path', () => {
 		loaded.words[0].markAsKnown()
 		uow.readers.save(loaded)
 
-		const updated = uow.readers.get('1')
+		const updated = uow.readers.get('1:es')
 		if (!updated) throw new Error('Reader not loaded')
 		expect(updated.words[0].status).toBe('known')
 	})
@@ -49,8 +49,8 @@ describe('TinybaseRepository reactive read path', () => {
 	it('reads updates made directly to the store through the handle', () => {
 		const { store, uow } = renderRuntime()
 
-		store.setRow('words', 'w1', { reader: '1', name: 'hello', status: 'known' })
-		store.setRow('texts', 't1', { reader: '1', title: 'Direct', content: 'hello' })
+		store.setRow('words', 'w1', { reader: '1:es', name: 'hello', status: 'known' })
+		store.setRow('texts', 't1', { reader: '1:es', title: 'Direct', content: 'hello' })
 		store.setRow('text_words', 'tw1', {
 			text: 't1',
 			word: 'w1',
@@ -58,7 +58,7 @@ describe('TinybaseRepository reactive read path', () => {
 			order: 0,
 		})
 
-		const loaded = uow.readers.get('1')
+		const loaded = uow.readers.get('1:es')
 		if (!loaded) throw new Error('Reader not loaded')
 
 		expect(loaded.texts[0].title).toBe('Direct')

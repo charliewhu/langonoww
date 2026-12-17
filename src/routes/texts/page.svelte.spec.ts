@@ -45,11 +45,11 @@ describe('texts list', () => {
 
 	it('shows each text title with its unfamiliar count and percentage, updating live', async () => {
 		const { uow } = await renderTextsPage(async (uow) => {
-			await services.createText(uow, '1', {
+			await services.createText(uow, '1:es', {
 				title: 'hola',
 				content: 'hola amigo como estas',
 			})
-			await services.createText(uow, '1', { title: 'adios', content: 'adios mi amor' })
+			await services.createText(uow, '1:es', { title: 'adios', content: 'adios mi amor' })
 		})
 
 		await expect.element(pageTest.getByRole('link', { name: 'hola' })).toBeVisible()
@@ -57,8 +57,8 @@ describe('texts list', () => {
 		await expect.element(pageTest.getByText('4 unfamiliar · 100%')).toBeVisible()
 		await expect.element(pageTest.getByText('3 unfamiliar · 100%')).toBeVisible()
 
-		const holaWord = uow.readers.get('1')!.words.find((word) => word.name === 'hola')!
-		await services.markWordKnown(uow, holaWord.id)
+		const holaWord = uow.readers.get('1:es')!.words.find((word) => word.name === 'hola')!
+		await services.markWordKnown(uow, '1:es', holaWord.id)
 		flushSync()
 
 		await expect.element(pageTest.getByText('3 unfamiliar · 75%')).toBeVisible()
@@ -70,7 +70,7 @@ describe('texts list', () => {
 		const lastCompletedAt = Date.parse('2026-01-03T12:00:00.000Z')
 
 		await renderTextsPage(async (uow) => {
-			const reader = domain.Reader.create('1')
+			const reader = domain.Reader.create()
 			const completedSource = reader.addText({
 				id: 'completed',
 				title: 'completed',
@@ -89,7 +89,8 @@ describe('texts list', () => {
 
 			uow.readers.save(
 				domain.Reader.reconstitute({
-					id: '1',
+					user: domain.User.reconstitute({ id: '1' }),
+					language: domain.Language.find('es')!,
 					texts: [completed, incomplete],
 					words: [...reader.words],
 				}),
