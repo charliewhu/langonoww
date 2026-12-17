@@ -1,25 +1,30 @@
 <script lang="ts">
 	import { goto } from '$app/navigation'
 	import { resolve } from '$app/paths'
+	import { page } from '$app/state'
 
-	import { DEFAULT_READER_ID } from '#lib/domain'
+	import { DEFAULT_USER_ID, readerIdFor } from '#lib/domain'
 	import { getUow } from '#lib/runtime/context'
 	import * as services from '#lib/services'
 
 	const uow = getUow()
+	let lang = $derived(page.params.lang!)
+	let readerId = $derived(readerIdFor(DEFAULT_USER_ID, lang))
 
 	let title = $state('')
 	let content = $state('')
 
 	async function addText(event: Event) {
 		event.preventDefault()
-		await services.createText(uow, DEFAULT_READER_ID, { title, content })
-		await goto(resolve('/texts'))
+		await services.createText(uow, readerId, { title, content })
+		await goto(resolve('/[lang]/texts', { lang }))
 	}
 </script>
 
 <div class="mb-4">
-	<a href={resolve('/texts')} class="link text-base-content/50 link-hover">Back to texts</a>
+	<a href={resolve('/[lang]/texts', { lang })} class="link text-base-content/50 link-hover">
+		Back to texts
+	</a>
 </div>
 
 <div>

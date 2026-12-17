@@ -9,7 +9,7 @@ Feature: Words viewer
 
 	Scenario Outline: Upload text <title>
 		Given I add content <title> <content>
-		When I navigate to '/words'
+		When I navigate to '/es/words'
 		Then <content> is visible
 
 		Examples:
@@ -19,12 +19,12 @@ Feature: Words viewer
 
 	Scenario: New words start unseen
 		Given I add content 'fresh' 'hola hola'
-		When I navigate to '/words'
+		When I navigate to '/es/words'
 		Then the word 'hola' shows 'hola - unknown - seen 0 times'
 
 	Scenario: Marking an unknown word known adds one sighting even when repeated in the text
 		Given I add content 'seen' 'hola hola'
-		When I navigate to '/texts'
+		When I navigate to '/es/texts'
 		And I click 'seen'
 		And I click 'hola'
 		And I open the words list
@@ -32,7 +32,7 @@ Feature: Words viewer
 
 	Scenario: Cycling statuses and clearing to unknown do not increment seen counts
 		Given I add content 'cycle' 'hola'
-		When I navigate to '/texts'
+		When I navigate to '/es/texts'
 		And I click 'cycle'
 		And I click 'hola'
 		And I click 'hola'
@@ -42,7 +42,7 @@ Feature: Words viewer
 
 	Scenario: Re-marking a word after clearing to unknown adds a sighting
 		Given I add content 'remark' 'hola'
-		When I navigate to '/texts'
+		When I navigate to '/es/texts'
 		And I click 'remark'
 		And I click 'hola'
 		And I click 'hola'
@@ -53,7 +53,7 @@ Feature: Words viewer
 
 	Scenario: Completing a text adds an occurrence count to each word seen count
 		Given I add content 'reading' 'hola amigo hola, hola!'
-		When I navigate to '/texts'
+		When I navigate to '/es/texts'
 		And I click 'reading'
 		And I click 'amigo'
 		And I click 'amigo'
@@ -65,7 +65,7 @@ Feature: Words viewer
 
 	Scenario: Re-completing a text adds seen counts again and persists across reloads
 		Given I add content 'reread' 'hola hola'
-		When I navigate to '/texts'
+		When I navigate to '/es/texts'
 		And I click 'reread'
 		And I complete the text
 		And I click the link 'Back to text'

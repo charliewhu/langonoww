@@ -9,6 +9,7 @@ import * as services from '#lib/services'
 
 const mockPageParams = vi.hoisted(() => {
 	return {
+		lang: 'es',
 		id: '1',
 	}
 })
@@ -55,7 +56,12 @@ describe('completion summary', () => {
 		await renderSummaryPage('hola amigo')
 
 		await expect.element(pageTest.getByText('This text has not been completed yet.')).toBeVisible()
-		await expect.element(pageTest.getByRole('link', { name: 'Back to text' })).toBeVisible()
+		await expect
+			.element(pageTest.getByRole('link', { name: 'Back to text' }))
+			.toHaveAttribute('href', `/es/texts/${mockPageParams.id}`)
+		await expect
+			.element(pageTest.getByRole('link', { name: 'Back to texts' }))
+			.toHaveAttribute('href', '/es/texts')
 		await expect.element(pageTest.getByText('Text completed')).not.toBeInTheDocument()
 		await expect.element(pageTest.getByTestId('summary-newly-known')).not.toBeInTheDocument()
 	})

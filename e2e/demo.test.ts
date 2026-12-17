@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test'
 
-test('home page has expected h1', async ({ page }) => {
+test('home page redirects to the Spanish texts list', async ({ page }) => {
 	await page.goto('/')
-	await expect(page.locator('h1')).toBeVisible()
+	await expect(page).toHaveURL(/\/es\/texts$/)
+	await expect(page.getByRole('link', { name: 'Add Text' })).toBeVisible()
 })

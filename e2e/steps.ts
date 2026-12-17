@@ -14,7 +14,7 @@ async function cacheUrl(page: Page, url: string) {
 	await goto(page, url)
 }
 
-const APP_URLS = ['/texts', '/texts/add', '/words']
+const APP_URLS = ['/es/texts', '/es/texts/add', '/es/words']
 
 Given('the application is loaded', async ({ page }) => {
 	const serviceWorkerPromise = page.context().waitForEvent('serviceworker')
@@ -86,11 +86,11 @@ Given('I am offline', async ({ page }) => {
 Given('I add content {string} {string}', async ({ page }, arg: string, arg1: string) => {
 	// Step: Given I add content 'hola' 'hola amigo como estas'
 	// From: e2e/sample.feature:31:3
-	await goto(page, '/texts/add')
+	await goto(page, '/es/texts/add')
 	await page.getByLabel('Title').fill(arg)
 	await page.getByLabel('Content').fill(arg1)
 	await page.getByRole('button', { name: 'Create' }).click()
-	await expect(page).toHaveURL(/\/texts$/)
+	await expect(page).toHaveURL(/\/es\/texts$/)
 })
 
 When('I navigate to {string}', async ({ page }, arg: string) => {
@@ -103,7 +103,7 @@ When('I click the {string} button', async ({ page }, buttonText: string) => {
 
 Then('{string} appears in the list', async ({ page }, arg) => {
 	// Step: Then the 'hola' and 'adios' appear in the document list
-	await goto(page, '/texts')
+	await goto(page, '/es/texts')
 
 	const word = page.getByText(arg, { exact: false })
 	await expect(word).toBeVisible()
@@ -128,8 +128,15 @@ When('I complete the text', async ({ page }) => {
 	await page.getByRole('button', { name: 'Complete' }).click()
 })
 
+async function openMenu(page: Page) {
+	const details = page.locator('details')
+	if (!(await details.evaluate((element) => (element as HTMLDetailsElement).open))) {
+		await page.getByText('Menu').click()
+	}
+}
+
 When('I open the texts list', async ({ page }) => {
-	await page.getByText('Menu').click()
+	await openMenu(page)
 	await page.getByRole('link', { name: 'Texts' }).click()
 })
 
@@ -138,7 +145,7 @@ When('I click the link {string}', async ({ page }, linkText: string) => {
 })
 
 When('I open the words list', async ({ page }) => {
-	await page.getByText('Menu').click()
+	await openMenu(page)
 	await page.getByRole('link', { name: 'Words' }).click()
 })
 
@@ -155,6 +162,32 @@ When('I directly visit the completion summary', async ({ page }) => {
 
 When('I directly visit the completion summary for the current text', async ({ page }) => {
 	await goto(page, `${page.url().replace(/\/$/, '')}/completed`)
+})
+
+Then('I am on the add text page', async ({ page }) => {
+	await expect(page).toHaveURL(/\/es\/texts\/add$/)
+})
+
+Then('I am on the words list', async ({ page }) => {
+	await expect(page).toHaveURL(/\/es\/words$/)
+})
+
+Then('the link {string} is visible', async ({ page }, linkText: string) => {
+	await expect(page.getByRole('link', { name: linkText, exact: true })).toBeVisible()
+})
+
+Then('the heading {string} is visible', async ({ page }, heading: string) => {
+	await expect(page.getByRole('heading', { name: heading })).toBeVisible()
+})
+
+Then('the not found page is shown', async ({ page }) => {
+	await expect(page.getByRole('heading', { name: 'Not found' })).toBeVisible()
+	await expect(page.getByText('This page or Language is not available.')).toBeVisible()
+})
+
+When('I visit the legacy version of the current page', async ({ page }) => {
+	const legacyUrl = page.url().replace('/es/', '/')
+	await goto(page, legacyUrl)
 })
 
 Then('{string} is visible', async ({ page }, arg: string) => {
@@ -220,16 +253,16 @@ Then(
 )
 
 Then('I am on the completion summary for the text', async ({ page }) => {
-	await expect(page).toHaveURL(/\/texts\/[^/]+\/completed$/)
+	await expect(page).toHaveURL(/\/es\/texts\/[^/]+\/completed$/)
 	lastCompletionSummaryUrls.set(page, page.url())
 })
 
 Then('I am on the text page', async ({ page }) => {
-	await expect(page).toHaveURL(/\/texts\/[^/]+$/)
+	await expect(page).toHaveURL(/\/es\/texts\/[^/]+$/)
 })
 
 Then('I am on the texts list', async ({ page }) => {
-	await expect(page).toHaveURL(/\/texts$/)
+	await expect(page).toHaveURL(/\/es\/texts$/)
 })
 
 Then('the completion summary shows {int} newly known words', async ({ page }, count: number) => {

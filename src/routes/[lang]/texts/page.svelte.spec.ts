@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { page as pageTest } from 'vitest/browser'
 import { render } from 'vitest-browser-svelte'
 import { flushSync } from 'svelte'
@@ -8,6 +8,23 @@ import TestRuntime from '#lib/test-utils/TestRuntime.svelte'
 import * as services from '#lib/services'
 import type { IUnitOfWork } from '#lib/services'
 import * as domain from '#lib/domain'
+
+const mockPageParams = vi.hoisted(() => {
+	return {
+		lang: 'es',
+	}
+})
+
+vi.mock('$app/state', async () => {
+	const original = await vi.importActual('$app/state')
+
+	return {
+		...original,
+		page: {
+			params: mockPageParams,
+		},
+	}
+})
 
 describe('texts list', () => {
 	afterEach(() => {
@@ -63,6 +80,21 @@ describe('texts list', () => {
 
 		await expect.element(pageTest.getByText('3 unfamiliar · 75%')).toBeVisible()
 		await expect.element(pageTest.getByText('3 unfamiliar · 100%')).toBeVisible()
+	})
+
+	it('links stay within the current Language section', async () => {
+		let textId = ''
+		await renderTextsPage(async (uow) => {
+			const text = await services.createText(uow, '1:es', { title: 'hola', content: 'hola' })
+			textId = text.id
+		})
+
+		await expect
+			.element(pageTest.getByRole('link', { name: 'Add Text' }))
+			.toHaveAttribute('href', '/es/texts/add')
+		await expect
+			.element(pageTest.getByRole('link', { name: 'hola' }))
+			.toHaveAttribute('href', `/es/texts/${textId}`)
 	})
 
 	it('shows a Completed badge with the latest completion date only for completed texts', async () => {

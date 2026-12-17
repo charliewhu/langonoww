@@ -1,24 +1,28 @@
 <script lang="ts">
 	import { resolve } from '$app/paths'
-	import { DEFAULT_READER_ID } from '#lib/domain'
+	import { page } from '$app/state'
+	import { DEFAULT_USER_ID, readerIdFor } from '#lib/domain'
 	import * as services from '#lib/services'
 	import { getUow } from '#lib/runtime/context'
 
 	const uow = getUow()
-	let reader = $derived(services.getReader(uow, DEFAULT_READER_ID))
+	let lang = $derived(page.params.lang!)
+	let readerId = $derived(readerIdFor(DEFAULT_USER_ID, lang))
+	let reader = $derived(services.getReader(uow, readerId))
 
 	function formatDate(timestamp: number) {
 		return new Date(timestamp).toLocaleDateString()
 	}
 </script>
 
-<a href={resolve('/texts/add')} class="link">Add Text</a>
+<a href={resolve('/[lang]/texts/add', { lang })} class="link">Add Text</a>
 
 {#if !reader}
 	<p class="text-center text-base-content/50">Loading texts...</p>
 {:else if !reader.texts}
 	<p class="text-center text-base-content/50">
-		No texts yet. <a href={resolve('/texts/add')} class="link">Add your first text</a>
+		No texts yet.
+		<a href={resolve('/[lang]/texts/add', { lang })} class="link">Add your first text</a>
 		.
 	</p>
 {:else}
@@ -26,7 +30,9 @@
 		{#each reader.texts as row (row.id)}
 			<li class="list-row">
 				<div>
-					<a href={resolve('/texts/[id]', { id: row.id })} class="link link-hover">{row.title}</a>
+					<a href={resolve('/[lang]/texts/[id]', { lang, id: row.id })} class="link link-hover">
+						{row.title}
+					</a>
 					<p class="text-sm text-base-content/60">
 						{`${row.unfamiliarCount} unfamiliar · ${row.unfamiliarPercentage}%`}
 					</p>
