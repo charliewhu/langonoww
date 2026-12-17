@@ -7,6 +7,35 @@ import Page from './+page.svelte'
 import TestRuntime from '#lib/test-utils/TestRuntime.svelte'
 import * as services from '#lib/services'
 import type { IUnitOfWork } from '#lib/services'
+import { createStoreWithSchema, seedDefaultReader, seedDictionary } from '#lib/adapters/db'
+import { createSpanishDictionarySeed, dictionaryFixtureEntries } from '#lib/test-utils/dictionary'
+
+const dictionarySeed = createSpanishDictionarySeed({
+	entries: [
+		dictionaryFixtureEntries.hola,
+		{ ...dictionaryFixtureEntries.amigo, translations: ['friend', 'partner'] },
+		dictionaryFixtureEntries.venir,
+		{
+			...dictionaryFixtureEntries.vino,
+			translations: ['wine', 'wines', 'red', 'grape', 'drink', 'extra'],
+			forms: ['vino'],
+		},
+		{
+			headword: 'vino',
+			partOfSpeech: 'v',
+			frequency: 50,
+			translations: ['to come'],
+			forms: ['vino'],
+		},
+	],
+})
+
+function createSeededStore() {
+	const store = createStoreWithSchema()
+	seedDefaultReader(store)
+	seedDictionary(store, dictionarySeed)
+	return store
+}
 
 const mockPageParams = vi.hoisted(() => {
 	return {
@@ -60,7 +89,8 @@ describe('text reader', () => {
 			}
 		}
 
-		render(TestRuntime, { props: { setup, component: Page } })
+		const store = createSeededStore()
+		render(TestRuntime, { props: { store, setup, component: Page } })
 		await ready
 
 		if (!uow) throw new Error('Runtime not ready')
@@ -120,6 +150,61 @@ describe('text reader', () => {
 
 		expect(await services.getDifficultWordsCount(uow)).toEqual(0)
 		expect(await services.getKnownWordsCount(uow)).toEqual(0)
+	})
+
+	it('shows Word status and Translation lines with part of speech in the Word tooltip', async () => {
+		await renderTextPage('hola')
+
+		await expect.element(pageTest.getByText('Word status: unknown')).toBeVisible()
+		await expect.element(pageTest.getByText('hello (interj)')).toBeVisible()
+		await expect.element(pageTest.getByText('hi (interj)')).toBeVisible()
+	})
+
+	it('orders Translation lines by ranked matches, keeps them distinct and caps them at five', async () => {
+		await renderTextPage('vino')
+
+		await expect.element(pageTest.getByText('Word status: unknown')).toBeVisible()
+		const tooltipText = pageTest.getByRole('tooltip').element().textContent ?? ''
+		const lines = ['to come (v)', 'wine (n)', 'wines (n)', 'red (n)', 'grape (n)']
+		for (const line of lines) {
+			expect(tooltipText).toContain(line)
+		}
+		expect(tooltipText).not.toContain('drink (n)')
+		expect(tooltipText).not.toContain('extra (n)')
+		expect(tooltipText.split('to come (v)')).toHaveLength(2)
+
+		const positions = lines.map((line) => tooltipText.indexOf(line))
+		expect(positions).toEqual([...positions].sort((a, b) => a - b))
+	})
+
+	it('resolves inflected forms to their lemma Translations', async () => {
+		await renderTextPage('amigos')
+
+		await expect.element(pageTest.getByText('friend (n)')).toBeVisible()
+		await expect.element(pageTest.getByText('partner (n)')).toBeVisible()
+	})
+
+	it('shows No translation when a Word has no dictionary match', async () => {
+		await renderTextPage('new')
+
+		await expect.element(pageTest.getByText('Word status: unknown')).toBeVisible()
+		await expect.element(pageTest.getByText('No translation')).toBeVisible()
+	})
+
+	it('keeps showing Translations when a Word is Known or Difficult', async () => {
+		await renderTextPage('hola')
+
+		await pageTest.getByRole('button', { name: 'hola' }).click()
+		flushSync()
+
+		await expect.element(pageTest.getByText('Word status: known')).toBeVisible()
+		await expect.element(pageTest.getByText('hello (interj)')).toBeVisible()
+
+		await pageTest.getByRole('button', { name: 'hola' }).click()
+		flushSync()
+
+		await expect.element(pageTest.getByText('Word status: difficult')).toBeVisible()
+		await expect.element(pageTest.getByText('hello (interj)')).toBeVisible()
 	})
 
 	it('renders multi-line text with punctuation and newlines', async () => {
