@@ -25,8 +25,8 @@ The Reader's relationship to a Word, one of Known, Unknown, or Difficult.
 A Word status meaning the Reader knows the word.
 
 **Unknown**:
-A Word status meaning the Reader has not yet marked the Word as Known or Difficult.
-_Avoid_: Using "unknown" for the Unfamiliar stat
+The default or cleared Word status: the Reader has not currently marked the Word Known or Difficult.
+_Avoid_: Using "unknown" for the Unfamiliar status
 
 **Difficult**:
 A Word status meaning the Reader finds the word hard.
@@ -42,4 +42,14 @@ The number of unfamiliar word occurrences in a Text.
 The unfamiliar count divided by all word occurrences in the Text, rounded to the nearest whole percent; zero when the Text has no word occurrences.
 
 **Complete a Text**:
-Mark every Unknown Word in a Text as Known, leaving Difficult Words unchanged.
+Mark every Unknown Word in a Text as Known, leaving Difficult Words unchanged. A completion records the Text as Completed for the Reader and increments the Seen count of every Word in the Text by the number of its occurrences.
+
+**Completed text**:
+A Text that a Reader has completed at least once. Completion is historical; later Word status changes do not remove it.
+
+**Seen**:
+A Reader encountering a Word, either by marking it Known or Difficult from Unknown (one sighting), or by completing a Text that contains it (one sighting per occurrence). Marking a Word already Known or Difficult, or clearing it to Unknown, is not a sighting.
+_Avoid_: Viewed, encountered as a count
+
+**Seen count**:
+The number of times a Reader has Seen a Word.
