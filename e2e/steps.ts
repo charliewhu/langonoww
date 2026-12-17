@@ -153,6 +153,10 @@ When('I directly visit the completion summary', async ({ page }) => {
 	await goto(page, url)
 })
 
+When('I directly visit the completion summary for the current text', async ({ page }) => {
+	await goto(page, `${page.url().replace(/\/$/, '')}/completed`)
+})
+
 Then('{string} is visible', async ({ page }, arg: string) => {
 	// Step: Then 'hola amigo como estas' is visible
 	// split text to avoid playwright caring about spaces etc
@@ -255,4 +259,8 @@ Then('the completion summary lists newly known words {string}', async ({ page },
 
 Then('the completion summary lists no newly known words', async ({ page }) => {
 	await expect(page.getByTestId('newly-known-word')).toHaveCount(0)
+})
+
+Then('the completion summary shows the text has not been completed yet', async ({ page }) => {
+	await expect(page.getByText('This text has not been completed yet.')).toBeVisible()
 })

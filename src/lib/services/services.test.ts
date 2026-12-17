@@ -70,7 +70,7 @@ describe('services', () => {
 			expect((await services.getWords(uow))[0].seenCount).toEqual(4)
 		})
 
-		it('excludes non-word tokens from seen increments', async () => {
+		it('excludes punctuation and whitespace from seen increments', async () => {
 			const newText = await services.createText(uow, readerId, {
 				title,
 				content: 'hi, there!\n',
