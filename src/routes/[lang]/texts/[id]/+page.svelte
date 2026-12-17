@@ -29,6 +29,18 @@
 		known: services.markWordDifficult,
 		difficult: services.markWordUnknown,
 	}
+	const maxTooltipTranslations = 5
+
+	function translationLinesFor(wordName: string) {
+		const lines: string[] = []
+		for (const translation of services.lookupTranslations(uow, lang, wordName)) {
+			const line = translation.format()
+			if (lines.includes(line)) continue
+			lines.push(line)
+			if (lines.length === maxTooltipTranslations) break
+		}
+		return lines
+	}
 </script>
 
 {#if !text}
@@ -43,8 +55,13 @@
 				<br />
 			{:else if word.kind === 'word'}
 				<div class="tooltip tooltip-bottom">
-					<div class="tooltip-content delay-200">
-						<div class="">Word status: {word.word!.status}</div>
+					<div class="tooltip-content delay-200" role="tooltip">
+						<div>Word status: {word.word!.status}</div>
+						{#each translationLinesFor(word.name) as translation (translation)}
+							<div>{translation}</div>
+						{:else}
+							<div>No translation</div>
+						{/each}
 					</div>
 					<button
 						class={`${buttonStyle} ${statusClasses[word.word!.status]}`}

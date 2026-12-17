@@ -154,6 +154,58 @@ When('I reload', async ({ page }) => {
 	await page.waitForLoadState('networkidle')
 })
 
+function wordButton(page: Page, word: string) {
+	return page.getByRole('button', { name: word, exact: true })
+}
+
+function wordTooltip(page: Page, word: string) {
+	return wordButton(page, word).locator('..').getByRole('tooltip')
+}
+
+When('I hover over the word {string}', async ({ page }, word: string) => {
+	await wordButton(page, word).hover()
+})
+
+When('I focus the word {string} with the keyboard', async ({ page }, word: string) => {
+	await page.evaluate(() => {
+		const active = document.activeElement
+		if (active instanceof HTMLElement) active.blur()
+	})
+	let focused = false
+	for (let attempt = 0; attempt < 30; attempt += 1) {
+		await page.keyboard.press('Tab')
+		const activeText = await page.evaluate(() => document.activeElement?.textContent?.trim())
+		if (activeText === word) {
+			focused = true
+			break
+		}
+	}
+	expect(focused).toBe(true)
+})
+
+Then('the tooltip for {string} is visible', async ({ page }, word: string) => {
+	const tooltip = wordTooltip(page, word)
+	await expect(tooltip).toBeVisible()
+	await expect(tooltip).toHaveCSS('opacity', '1')
+})
+
+Then('the tooltip for {string} shows {string}', async ({ page }, word: string, text: string) => {
+	await expect(wordTooltip(page, word)).toContainText(text)
+})
+
+Then(
+	'the tooltip for {string} lists {string} before {string}',
+	async ({ page }, word: string, first: string, second: string) => {
+		const content = await wordTooltip(page, word).textContent()
+		expect(content).not.toBeNull()
+		const firstIndex = content!.indexOf(first)
+		const secondIndex = content!.indexOf(second)
+		expect(firstIndex).toBeGreaterThanOrEqual(0)
+		expect(secondIndex).toBeGreaterThanOrEqual(0)
+		expect(firstIndex).toBeLessThan(secondIndex)
+	},
+)
+
 When('I directly visit the completion summary', async ({ page }) => {
 	const url = lastCompletionSummaryUrls.get(page)
 	if (!url) throw new Error('No completion summary has been visited yet')
