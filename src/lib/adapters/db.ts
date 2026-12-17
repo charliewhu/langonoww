@@ -9,6 +9,9 @@ export const tablesSchema = {
 		reader: { type: 'string' },
 		title: { type: 'string' },
 		content: { type: 'string' },
+		firstCompletedAt: { type: 'number' },
+		lastCompletedAt: { type: 'number' },
+		completionCount: { type: 'number', default: 0 },
 	},
 	text_words: {
 		text: { type: 'string' },

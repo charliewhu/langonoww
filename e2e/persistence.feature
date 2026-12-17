@@ -7,6 +7,7 @@ Feature: Persisted data across app versions
 		Given the application has saved data from an earlier version
 		When I navigate to '/texts'
 		Then 'legacy title' appears in the list
+		And the 'legacy title' row is not marked Completed
 		And my known words is 1
 		And my difficult words is 0
 		When I navigate to '/words'

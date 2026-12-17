@@ -184,6 +184,43 @@ describe('TinybaseRepository', () => {
 		expect(loaded.words.find((w) => w.id === legacyId)!.seenCount).toEqual(0)
 	})
 
+	it('round-trips completion state through the store', () => {
+		const r = domain.Reader.create(readerId)
+		const text = r.addText({ title, content: 'hola hola' })
+		text.complete()
+		r.words[0].markAsDifficult()
+
+		repo.save(r)
+		const loaded = repo.get(readerId)
+		const loadedText = loaded.texts[0]
+
+		expect(loadedText.completed).toEqual(true)
+		expect(loadedText.completionCount).toEqual(1)
+		expect(loadedText.firstCompletedAt).toEqual(text.firstCompletedAt)
+		expect(loadedText.lastCompletedAt).toEqual(text.lastCompletedAt)
+		expect(loadedText.firstCompletedAt).toEqual(expect.any(Number))
+		expect(loadedText.lastCompletedAt).toEqual(expect.any(Number))
+		expect(loaded.words[0].status).toEqual('difficult')
+		expect(loaded.words[0].seenCount).toEqual(2)
+
+		const row = store.getRow('texts', text.id)
+		expect(row.firstCompletedAt).toEqual(text.firstCompletedAt)
+		expect(row.lastCompletedAt).toEqual(text.lastCompletedAt)
+		expect(row.completionCount).toEqual(1)
+	})
+
+	it('reconstitutes legacy texts without completion data as never completed', () => {
+		addDbObjects(store)
+
+		const loaded = repo.get(readerId)
+		const legacy = loaded.texts[0]
+
+		expect(legacy.completed).toEqual(false)
+		expect(legacy.completionCount).toEqual(0)
+		expect(legacy.firstCompletedAt).toBeUndefined()
+		expect(legacy.lastCompletedAt).toBeUndefined()
+	})
+
 	it('throws when reader does not exist', () => {
 		expect(() => repo.get('missing')).toThrow('No reader')
 	})

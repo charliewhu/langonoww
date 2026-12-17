@@ -5,6 +5,11 @@
 
 	const uow = getUow()
 	let reader = $derived(services.getReader(uow, '1'))
+
+	function formatDate(timestamp: number | undefined) {
+		if (timestamp === undefined) return ''
+		return new Date(timestamp).toLocaleDateString()
+	}
 </script>
 
 <a href={resolve('/texts/add')} class="link">Add Text</a>
@@ -25,6 +30,13 @@
 					<p class="text-sm text-base-content/60">
 						{`${row.unfamiliarCount} unfamiliar · ${row.unfamiliarPercentage}%`}
 					</p>
+					{#if row.completed}
+						<p class="mt-1">
+							<span class="badge badge-sm badge-success">
+								{`Completed · ${formatDate(row.lastCompletedAt ?? row.firstCompletedAt)}`}
+							</span>
+						</p>
+					{/if}
 				</div>
 			</li>
 		{/each}

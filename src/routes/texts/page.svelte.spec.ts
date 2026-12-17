@@ -7,6 +7,7 @@ import Page from './+page.svelte'
 import TestRuntime from '#lib/test-utils/TestRuntime.svelte'
 import * as services from '#lib/services'
 import type { IUnitOfWork } from '#lib/services'
+import * as domain from '#lib/domain'
 
 describe('texts list', () => {
 	afterEach(() => {
@@ -62,5 +63,46 @@ describe('texts list', () => {
 
 		await expect.element(pageTest.getByText('3 unfamiliar · 75%')).toBeVisible()
 		await expect.element(pageTest.getByText('3 unfamiliar · 100%')).toBeVisible()
+	})
+
+	it('shows a Completed badge with the latest completion date only for completed texts', async () => {
+		const firstCompletedAt = Date.parse('2026-01-01T12:00:00.000Z')
+		const lastCompletedAt = Date.parse('2026-01-03T12:00:00.000Z')
+
+		await renderTextsPage(async (uow) => {
+			const reader = domain.Reader.create('1')
+			const completedSource = reader.addText({
+				id: 'completed',
+				title: 'completed',
+				content: 'hola',
+			})
+			const incomplete = reader.addText({ id: 'open', title: 'open', content: 'adios' })
+			const completed = domain.Text.reconstitute({
+				id: completedSource.id,
+				title: completedSource.title,
+				content: completedSource.content,
+				words: completedSource.words,
+				firstCompletedAt,
+				lastCompletedAt,
+				completionCount: 2,
+			})
+
+			uow.readers.save(
+				domain.Reader.reconstitute({
+					id: '1',
+					texts: [completed, incomplete],
+					words: [...reader.words],
+				}),
+			)
+		})
+
+		const completedRow = pageTest.getByRole('listitem').filter({ hasText: 'completed' })
+		await expect
+			.element(
+				completedRow.getByText(`Completed · ${new Date(lastCompletedAt).toLocaleDateString()}`),
+			)
+			.toBeVisible()
+		const openRow = pageTest.getByRole('listitem').filter({ hasText: 'open' })
+		await expect.element(openRow.getByText('Completed', { exact: false })).not.toBeInTheDocument()
 	})
 })
