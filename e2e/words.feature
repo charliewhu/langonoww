@@ -68,6 +68,7 @@ Feature: Words viewer
 		When I navigate to '/texts'
 		And I click 'reread'
 		And I complete the text
+		And I click the link 'Back to text'
 		And I complete the text
 		And I open the words list
 		Then the word 'hola' shows 'hola - known - seen 4 times'

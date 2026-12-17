@@ -7,6 +7,19 @@ import type { tablesSchema } from './db'
 type Schema = TinybaseSchema
 export type TablesHandle = { readonly current: Tables<typeof tablesSchema> }
 
+function parseWordIds(raw: unknown): string[] {
+	if (typeof raw !== 'string' || raw.length === 0) return []
+	try {
+		const parsed: unknown = JSON.parse(raw)
+		if (Array.isArray(parsed) && parsed.every((id) => typeof id === 'string')) {
+			return parsed
+		}
+	} catch {
+		// malformed legacy value: treat as no recorded words
+	}
+	return []
+}
+
 export class TinybaseRepository implements IRepository<domain.Reader> {
 	private db: Store<Schema>
 	private tables: TablesHandle
@@ -66,6 +79,7 @@ export class TinybaseRepository implements IRepository<domain.Reader> {
 				firstCompletedAt: row.firstCompletedAt,
 				lastCompletedAt: row.lastCompletedAt,
 				completionCount: row.completionCount ?? 0,
+				lastNewlyKnownWordIds: parseWordIds(row.lastNewlyKnownWordIds),
 			})
 		})
 
@@ -87,6 +101,7 @@ export class TinybaseRepository implements IRepository<domain.Reader> {
 				firstCompletedAt: t.firstCompletedAt,
 				lastCompletedAt: t.lastCompletedAt,
 				completionCount: t.completionCount,
+				lastNewlyKnownWordIds: JSON.stringify(t.lastNewlyKnownWordIds),
 			})
 
 			t.words.forEach((w) => {

@@ -14,6 +14,12 @@ const mockPageParams = vi.hoisted(() => {
 	}
 })
 
+const mockGoto = vi.hoisted(() => vi.fn(async () => {}))
+
+vi.mock('$app/navigation', () => ({
+	goto: mockGoto,
+}))
+
 vi.mock('$app/state', async () => {
 	const original = await vi.importActual('$app/state')
 
@@ -127,6 +133,7 @@ describe('text reader', () => {
 	})
 
 	it('keeps Complete available on a completed text and re-completes it', async () => {
+		mockGoto.mockClear()
 		const { uow } = await renderTextPage('hola hola')
 
 		await pageTest.getByRole('button', { name: 'Complete' }).click()
@@ -135,6 +142,7 @@ describe('text reader', () => {
 		const completed = await services.getText(uow, mockPageParams.id)
 		expect(completed!.completed).toEqual(true)
 		expect(completed!.completionCount).toEqual(1)
+		expect(mockGoto).toHaveBeenCalledWith(`/texts/${mockPageParams.id}/completed`)
 
 		await expect.element(pageTest.getByRole('button', { name: 'Complete' })).toBeVisible()
 		await pageTest.getByRole('button', { name: 'Complete' }).click()

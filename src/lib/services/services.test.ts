@@ -133,6 +133,56 @@ describe('services', () => {
 		it('throws when completing a missing text', async () => {
 			await expect(services.completeText(uow, 'missing')).rejects.toThrow('Cant find text')
 		})
+
+		it('returns the completion outcome and persists it for the getter', async () => {
+			const newText = await services.createText(uow, readerId, {
+				title,
+				content: 'uno dos dos tres, tres tres!',
+			})
+			const word = (name: string) => uow.readers.get(readerId)!.words.find((w) => w.name === name)!
+			await services.markWordKnown(uow, word('uno').id)
+			await services.markWordDifficult(uow, word('dos').id)
+
+			const outcome = await services.completeText(uow, newText.id)
+
+			expect(outcome.newlyKnownCount).toEqual(1)
+			expect(outcome.newlyKnownWords.map((w) => w.name)).toEqual(['tres'])
+			expect(outcome.remainingDifficultCount).toEqual(1)
+			expect(outcome.unfamiliarPercentage).toEqual(33)
+
+			const persisted = await services.getTextCompletionOutcome(uow, newText.id)
+			expect(persisted.newlyKnownCount).toEqual(1)
+			expect(persisted.newlyKnownWords.map((w) => w.name)).toEqual(['tres'])
+			expect(persisted.remainingDifficultCount).toEqual(1)
+			expect(persisted.unfamiliarPercentage).toEqual(33)
+		})
+
+		it('returns fresh outcomes when re-completing a text', async () => {
+			const newText = await services.createText(uow, readerId, {
+				title,
+				content: 'hola amigo',
+			})
+			const word = (name: string) => uow.readers.get(readerId)!.words.find((w) => w.name === name)!
+			await services.markWordDifficult(uow, word('amigo').id)
+
+			const first = await services.completeText(uow, newText.id)
+			expect(first.newlyKnownWords.map((w) => w.name)).toEqual(['hola'])
+
+			await services.markWordUnknown(uow, word('hola').id)
+			await services.completeText(uow, newText.id)
+			const second = await services.getTextCompletionOutcome(uow, newText.id)
+
+			expect(second.newlyKnownCount).toEqual(1)
+			expect(second.newlyKnownWords.map((w) => w.name)).toEqual(['hola'])
+			expect(second.remainingDifficultCount).toEqual(1)
+			expect(second.unfamiliarPercentage).toEqual(50)
+		})
+
+		it('throws when getting the completion outcome for a missing text', async () => {
+			await expect(services.getTextCompletionOutcome(uow, 'missing')).rejects.toThrow(
+				'Text not found',
+			)
+		})
 	})
 
 	describe('seen counts', () => {
