@@ -5,8 +5,13 @@ export interface IRepository<T> {
 	save(entity: T): void
 }
 
+export interface IDictionaryRepository {
+	get(language: domain.Language): domain.Dictionary | undefined
+}
+
 export interface IUnitOfWork {
 	readers: IRepository<domain.Reader>
+	dictionaries: IDictionaryRepository
 	execute<T>(work: (uow: IUnitOfWork) => Promise<T>): Promise<T>
 	commit(): Promise<void>
 }
@@ -42,6 +47,26 @@ export async function getWords(uow: IUnitOfWork, readerId: string) {
 	if (!reader) return []
 
 	return reader.words
+}
+
+export function getDictionary(uow: IUnitOfWork, languageCode: string) {
+	const language = domain.Language.find(languageCode)
+	if (!language) return undefined
+	return uow.dictionaries.get(language)
+}
+
+export function lookupDictionaryEntries(uow: IUnitOfWork, languageCode: string, word: string) {
+	const dictionary = getDictionary(uow, languageCode)
+	if (!dictionary) return []
+	return dictionary.lookup(word)
+}
+
+export function lookupTranslations(uow: IUnitOfWork, languageCode: string, word: string) {
+	return lookupDictionaryEntries(uow, languageCode, word).flatMap((entry) =>
+		entry.translations.map((text) =>
+			domain.Translation.create({ text, partOfSpeech: entry.partOfSpeech }),
+		),
+	)
 }
 
 // Aggregations / Summaries
