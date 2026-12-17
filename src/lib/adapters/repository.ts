@@ -63,6 +63,9 @@ export class TinybaseRepository implements IRepository<domain.Reader> {
 				title: row.title ?? '',
 				content: row.content ?? '',
 				words: textWords,
+				firstCompletedAt: row.firstCompletedAt,
+				lastCompletedAt: row.lastCompletedAt,
+				completionCount: row.completionCount ?? 0,
 			})
 		})
 
@@ -77,7 +80,14 @@ export class TinybaseRepository implements IRepository<domain.Reader> {
 		// Persist reader
 		reader.texts.forEach((t) => {
 			// create text
-			this.db.setRow('texts', t.id, { reader: reader.id, title: t.title, content: t.content })
+			this.db.setRow('texts', t.id, {
+				reader: reader.id,
+				title: t.title,
+				content: t.content,
+				firstCompletedAt: t.firstCompletedAt,
+				lastCompletedAt: t.lastCompletedAt,
+				completionCount: t.completionCount,
+			})
 
 			t.words.forEach((w) => {
 				// save text_word

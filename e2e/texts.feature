@@ -75,3 +75,48 @@ Feature: Persist uploaded text offline
 		Then the stat '0 unfamiliar · 0%' is shown
 		When I open the texts list
 		Then the 'title' row shows '0 unfamiliar · 0%'
+
+	Scenario: Completing a text records completion and shows a Completed badge with the latest date
+		Given I add content 'title' 'new content'
+		When I navigate to '/texts'
+		And I click 'title'
+		And I complete the text
+		Then the stat '0 unfamiliar · 0%' is shown
+		And the 'Complete' button is visible
+		When I open the texts list
+		Then the 'title' row shows a Completed badge dated today
+		And the 'title' row shows '0 unfamiliar · 0%'
+
+	Scenario: Re-completing a text updates completion while keeping it Completed
+		Given I add content 'reread' 'hola hola'
+		When I navigate to '/texts'
+		And I click 'reread'
+		And I complete the text
+		Then the stat '0 unfamiliar · 0%' is shown
+		When I complete the text
+		Then the stat '0 unfamiliar · 0%' is shown
+		When I open the texts list
+		Then the 'reread' row shows a Completed badge dated today
+
+	Scenario: Completed text stays completed after its words change and unfamiliar stats update
+		Given I add content 'title' 'new content'
+		When I navigate to '/texts'
+		And I click 'title'
+		And I complete the text
+		Then the stat '0 unfamiliar · 0%' is shown
+		When I click 'new'
+		Then the stat '1 unfamiliar · 50%' is shown
+		When I open the texts list
+		Then the 'title' row shows a Completed badge dated today
+		And the 'title' row shows '1 unfamiliar · 50%'
+
+	Scenario: Completion data persists across reloads
+		Given I add content 'title' 'new content'
+		When I navigate to '/texts'
+		And I click 'title'
+		And I complete the text
+		Then the stat '0 unfamiliar · 0%' is shown
+		When I open the texts list
+		Then the 'title' row shows a Completed badge dated today
+		When I reload
+		Then the 'title' row shows a Completed badge dated today

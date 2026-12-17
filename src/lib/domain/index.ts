@@ -139,22 +139,40 @@ export class Text {
 	readonly title: string
 	readonly content: string
 	#words: TextWord[]
+	#firstCompletedAt: number | undefined
+	#lastCompletedAt: number | undefined
+	#completionCount: number
 
 	private constructor({
 		id,
 		title,
 		content,
 		words,
+		firstCompletedAt,
+		lastCompletedAt,
+		completionCount = 0,
 	}: {
 		id: string
 		title: string
 		content: string
 		words: readonly TextWord[]
+		firstCompletedAt?: number
+		lastCompletedAt?: number
+		completionCount?: number
 	}) {
+		if (!Number.isInteger(completionCount) || completionCount < 0) {
+			throw new Error('Invalid text completion count')
+		}
+		assertOptionalTimestamp(firstCompletedAt, 'text first completion timestamp')
+		assertOptionalTimestamp(lastCompletedAt, 'text last completion timestamp')
+
 		this.id = id
 		this.title = title
 		this.content = content
 		this.#words = [...words]
+		this.#firstCompletedAt = firstCompletedAt
+		this.#lastCompletedAt = lastCompletedAt
+		this.#completionCount = completionCount
 	}
 
 	static create({
@@ -182,11 +200,17 @@ export class Text {
 		title,
 		content,
 		words,
+		firstCompletedAt,
+		lastCompletedAt,
+		completionCount = 0,
 	}: {
 		id: string
 		title: string
 		content: string
 		words: readonly TextWord[]
+		firstCompletedAt?: number
+		lastCompletedAt?: number
+		completionCount?: number
 	}) {
 		assertNonEmptyString(id, 'text id')
 		assertNonEmptyString(title, 'text title')
@@ -195,11 +219,35 @@ export class Text {
 		if (!words.every((word) => word instanceof TextWord)) throw new Error('Invalid text words')
 		assertUniqueIds(words, 'text word')
 
-		return new Text({ id, title, content, words })
+		return new Text({
+			id,
+			title,
+			content,
+			words,
+			firstCompletedAt,
+			lastCompletedAt,
+			completionCount,
+		})
 	}
 
 	get words(): readonly TextWord[] {
 		return Object.freeze([...this.#words])
+	}
+
+	get completed() {
+		return this.#completionCount > 0
+	}
+
+	get firstCompletedAt() {
+		return this.#firstCompletedAt
+	}
+
+	get lastCompletedAt() {
+		return this.#lastCompletedAt
+	}
+
+	get completionCount() {
+		return this.#completionCount
 	}
 
 	get unfamiliarCount() {
@@ -228,6 +276,21 @@ export class Text {
 				word.recordSeen(count)
 			}
 		}
+
+		const now = Date.now()
+		this.#firstCompletedAt ??= now
+		this.#lastCompletedAt = now
+		this.#completionCount += 1
+	}
+}
+
+function assertOptionalTimestamp(
+	value: unknown,
+	field: string,
+): asserts value is number | undefined {
+	if (value === undefined) return
+	if (typeof value !== 'number' || !Number.isFinite(value)) {
+		throw new Error(`Invalid ${field}`)
 	}
 }
 
