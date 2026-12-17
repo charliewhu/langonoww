@@ -3,6 +3,7 @@ db/*
 /test-results
 /playwright-report
 /.features-gen
+.vitest/
 **/__screenshots__/*
 __screenshots__/*
 
