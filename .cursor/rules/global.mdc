@@ -6,19 +6,17 @@ alwaysApply: true
 
 Guidelines for working on this project:
 
-- Adhere to test driven development bu always writing the failing test first
+- Follow test-driven development for all implementation work: write the failing test first, then the smallest change to make it pass. See `.cursor/rules/testing.mdc`.
 - Write the code you wish you had (eg pretend functions, interfaces etc already exist)
 - Use a clean architecture where possible to enable easy testing
 - Always use typescript
 - Always use svelte 5 and the modern features
 - Always use pnpm as the package manager
 - Do NOT write explicit return types for functions (unless there is a VERY good reason)
-- Do NOT add unit tests unless explicitly asked to
-- The only project specific commands you are allowed to run are:
-  - `pnpm check` to check for type errors
-  - `pnpm format` to format the code
-  - `pnpm lint` to lint the code
-  - `pnpm test` to test your work
+- Commands:
+  - Use `pnpm` for project workflows: any script defined in `package.json` (e.g. `pnpm install`, `pnpm check`, `pnpm format`, `pnpm lint`, `pnpm test`, `pnpm test:unit`, `pnpm test:int`, `pnpm test:e2e`, `pnpm dev`, `pnpm build`, `pnpm preview`) and `pnpm exec` for local binaries.
+  - Use `git` for the workflows the task needs: inspect status/diff/log, create or switch branches and worktrees, stage and commit changes, and merge.
+  - Use `gh` (including `gh api`) for the workflows the task needs: read, create, and update issues, pull requests, and repository/API data.
 - Always use daisyui and raw tailwind css (tailwind v4 to be clear) unless there is something you need to do that tailwind doesn't support
 - Be extremely concise. Sacrifice grammar for the sake of concision.
 

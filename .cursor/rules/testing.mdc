@@ -5,25 +5,51 @@ alwaysApply: false
 ---
 
 ## Guidelines
-- Always write the test first
+
+- Always write the failing test first. TDD applies to all implementation work, including domain, service, adapter, route, and UI changes.
+- Write tests against public behaviour and interfaces, not implementation details.
+- Choose the test level that matches the seam under test. These rules align with the Vitest projects in `vite.config.ts`.
+- Use the vocabulary defined in `GLOSSARY.md` in test names and fixtures (Reader, Text, Word, Known, Unknown, Difficult, Unfamiliar word, Complete a Text, Seen count).
+
+## Test file conventions
+
+`vite.config.ts` is the authoritative source for Vitest project names, include/exclude globs, runner settings, and excludes. The levels below describe intent; file naming aligns with the projects there.
+
+### Client interaction tests: `*.spec.ts`
+
+- Test client interaction behaviour in a browser, e.g. a pressed button causes the UI to change or a page list renders its rows and reacts to state.
+- Written using Vitest, `vitest/browser`, and `vitest-browser-svelte`.
+- Page specs live next to routes, e.g. `src/routes/texts/page.svelte.spec.ts` or `src/routes/texts/[id]/completed/page.svelte.spec.ts`.
+- Interaction with the UI is tested. Minimal setup/teardown may use implementation details where needed.
+
+### Browser integration tests: `*.svelte.test.ts`
+
+- Test cross-cutting behaviour in a browser, e.g. reactive state containers, runtime providers, stores, and repositories interacting with reactive browser storage.
+- Written using `vitest-browser-svelte`.
+
+### Node tests: `*.test.ts`
+
+- Test pure domain logic and service/repository tests using fakes or in-memory stores, e.g. `src/lib/domain/domain.test.ts`, `src/lib/services/services.test.ts`, `src/lib/adapters/repository.test.ts`.
+- No browser or DOM dependency; use `#lib/test-utils/uow` (or `#lib/*` package imports) fakes where a service/repository seam needs a Unit of Work or store.
 
 ## e2e tests
-- Belong in the 'e2e/' folder and should be written using a BDD style.
-- Assume NO KNOWLEDGE of any implementation and should be written exclusively using the user interface.
-- Should be written in terms of behaviours with as little reference to low-level details as possible.
-- Steps are written using playwright.
 
-## client tests
-- Belong in files marked **/*.svelte.spec.ts
-- test client interaction behaviour eg a pressed button causes the ui to change.
-- Are written using vitest, vitest/browser, vitest-browser-svelte.
-- Interaction with the ui is tested.
-- Can be minimally set up / torn down using implmentation details where needed.
+- Belong in the `e2e/` folder and are written using a BDD style (`.feature` files with Playwright steps).
+- Assume no knowledge of the implementation and interact exclusively through the user interface.
+- Write scenarios in terms of Reader-visible behaviour with as little reference to low-level details as possible.
+- Each scenario sets up its own data through visible UI steps and starts from a clean, independent state. Do not depend on test order or hidden state shared between scenarios (e.g. module-level caches, WeakMaps, or data left over from an earlier scenario).
 
-## integration tests
-- Belong in files marked **/*.svelte.test.ts.
-- Test cross-cutting behaviour eg state containers and respository interaction.
+### Behaviour-only examples
 
-## unit tests
-- Belong in **/*.test.ts files.
-- Test pure functions with no dependencies.
+- Assert visible feedback rather than URL shape or regexes:
+  - Prefer: `await expect(page.getByRole('heading', { name: 'Completion summary' })).toBeVisible()` or assert the visible `0% unfamiliar` summary.
+  - Avoid: `await expect(page).toHaveURL(/\/texts\/[^/]+\/completed$/)` as the only assertion that navigation happened.
+- Select by accessible role and name rather than positional or `.first()` lookups:
+  - Prefer: `page.getByRole('button', { name: 'Complete' })`, `page.getByRole('link', { name: 'Back to text' })`, or `page.getByRole('listitem').filter({ hasText: title })`.
+  - Avoid: `page.getByText('Complete').first().click()` or fallback chains that hide ambiguous accessible names.
+- Avoid hidden cross-scenario state:
+  - Prefer: each scenario creates its own Text and Words (e.g. "Given I add content 'summary' 'hola amigo'") and finds the links, rows, and words it needs from visible content.
+  - Avoid: storing a URL or id in module state for a later scenario, or relying on a previous scenario's Text or Word status.
+- Direct-visit and refresh coverage is still allowed and encouraged where the behaviour matters:
+  - Reloading a page should keep showing the same visible results (e.g. a Completed badge or completion summary).
+  - Directly visiting a page URL is fine for deep-link or persistence scenarios; after visiting, assert the visible content and feedback rather than the URL form.
