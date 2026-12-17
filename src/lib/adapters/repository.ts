@@ -34,6 +34,7 @@ export class TinybaseRepository implements IRepository<domain.Reader> {
 					id: wordId,
 					name: wordRow.name ?? '',
 					status: (wordRow.status ?? '') as domain.WordStatus,
+					seenCount: wordRow.seen ?? 0,
 				}),
 			)
 		}
@@ -90,7 +91,12 @@ export class TinybaseRepository implements IRepository<domain.Reader> {
 		})
 
 		reader.words.forEach((w) => {
-			this.db.setRow('words', w.id, { reader: reader.id, name: w.name, status: w.status })
+			this.db.setRow('words', w.id, {
+				reader: reader.id,
+				name: w.name,
+				status: w.status,
+				seen: w.seenCount,
+			})
 		})
 		// Handle relationships
 	}

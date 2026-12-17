@@ -150,6 +150,40 @@ describe('TinybaseRepository', () => {
 		expect(() => repo.get(readerId)).toThrow()
 	})
 
+	it('round-trips seen counts through the store', () => {
+		const r = domain.Reader.create(readerId)
+		const text = r.addText({ title, content: 'hola amigo hola, hola!' })
+		const hola = r.words.find((w) => w.name === 'hola')!
+		const amigo = r.words.find((w) => w.name === 'amigo')!
+		hola.markAsKnown()
+		amigo.markAsDifficult()
+		text.complete()
+
+		repo.save(r)
+		const loaded = repo.get(readerId)
+
+		expect(loaded.words.map((w) => [w.name, w.seenCount])).toEqual([
+			['hola', 4],
+			['amigo', 2],
+		])
+		expect(Object.values(store.getTable('words')).map((row) => row.seen)).toEqual([4, 2])
+	})
+
+	it('reconstitutes legacy words without a seen count as zero', () => {
+		addDbObjects(store)
+		const words = store.getTable('words')
+		const legacyId = Object.keys(words)[0]
+		store.setRow('words', legacyId, {
+			reader: readerId,
+			name: words[legacyId].name,
+			status: words[legacyId].status,
+		})
+
+		const loaded = repo.get(readerId)
+
+		expect(loaded.words.find((w) => w.id === legacyId)!.seenCount).toEqual(0)
+	})
+
 	it('throws when reader does not exist', () => {
 		expect(() => repo.get('missing')).toThrow('No reader')
 	})

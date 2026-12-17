@@ -2,7 +2,12 @@ import * as domain from '#lib/domain'
 import type { IRepository, IUnitOfWork } from '#lib/services'
 
 function cloneWord(word: domain.Word) {
-	return domain.Word.reconstitute({ id: word.id, name: word.name, status: word.status })
+	return domain.Word.reconstitute({
+		id: word.id,
+		name: word.name,
+		status: word.status,
+		seenCount: word.seenCount,
+	})
 }
 
 function cloneReader(reader: domain.Reader) {
