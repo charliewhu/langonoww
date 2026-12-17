@@ -17,7 +17,8 @@
 		"test:int": "vitest run --project integration --project client --browser.headless",
 		"test:int:ui": "vitest --project integration --project client",
 		"test": "pnpm run test:unit && pnpm run test:int && pnpm run test:e2e",
-		"test:e2e": "pnpm bddgen && playwright test"
+		"test:e2e": "pnpm bddgen && playwright test",
+		"dictionary:build": "node scripts/build-spanish-dictionary.ts"
 	},
 	"devDependencies": {
 		"@eslint/compat": "^2.1.1",
@@ -65,10 +66,14 @@
 		"#lib/services": "./src/lib/services/index.ts",
 		"#lib/services/uow": "./src/lib/services/uow.ts",
 		"#lib/adapters/db": "./src/lib/adapters/db.ts",
+		"#lib/adapters/dictionaryRepository": "./src/lib/adapters/dictionaryRepository.ts",
 		"#lib/adapters/repository": "./src/lib/adapters/repository.ts",
 		"#lib/adapters/tinybase": "./src/lib/adapters/tinybase.ts",
+		"#lib/compareText": "./src/lib/compareText.ts",
+		"#lib/dictionary/conversion": "./src/lib/dictionary/conversion.ts",
 		"#lib/runtime/context": "./src/lib/runtime/context.ts",
 		"#lib/runtime/runtime": "./src/lib/runtime/runtime.ts",
+		"#lib/test-utils/dictionary": "./src/lib/test-utils/dictionary.ts",
 		"#lib/test-utils/uow": "./src/lib/test-utils/uow.ts",
 		"#lib/assets/favicon.svg": "./src/lib/assets/favicon.svg",
 		"#lib/*": "./src/lib/*"
