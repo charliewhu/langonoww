@@ -13,27 +13,24 @@ alwaysApply: false
 
 ## Test file conventions
 
-### Client interaction tests: `**/*.spec.ts`
+`vite.config.ts` is the authoritative source for Vitest project names, include/exclude globs, runner settings, and excludes. The levels below describe intent; file naming aligns with the projects there.
 
-- Run in the Vitest `client` project (browser, Chromium).
-- Test client interaction behaviour, e.g. a pressed button causes the UI to change or a page list renders its rows and reacts to state.
+### Client interaction tests: `*.spec.ts`
+
+- Test client interaction behaviour in a browser, e.g. a pressed button causes the UI to change or a page list renders its rows and reacts to state.
 - Written using Vitest, `vitest/browser`, and `vitest-browser-svelte`.
 - Page specs live next to routes, e.g. `src/routes/texts/page.svelte.spec.ts` or `src/routes/texts/[id]/completed/page.svelte.spec.ts`.
 - Interaction with the UI is tested. Minimal setup/teardown may use implementation details where needed.
-- `src/lib/server/**` is excluded from this project.
 
-### Browser integration tests: `**/*.svelte.test.ts`
+### Browser integration tests: `*.svelte.test.ts`
 
-- Run in the Vitest `integration` project (browser, Chromium).
-- Test cross-cutting behaviour, e.g. reactive state containers, runtime providers, stores, and repositories interacting with reactive browser storage.
+- Test cross-cutting behaviour in a browser, e.g. reactive state containers, runtime providers, stores, and repositories interacting with reactive browser storage.
 - Written using `vitest-browser-svelte`.
-- `src/lib/server/**` is excluded from this project.
 
-### Node tests: `**/*.test.ts`
+### Node tests: `*.test.ts`
 
-- Run in the Vitest `unit` project (Node environment).
 - Test pure domain logic and service/repository tests using fakes or in-memory stores, e.g. `src/lib/domain/domain.test.ts`, `src/lib/services/services.test.ts`, `src/lib/adapters/repository.test.ts`.
-- No browser or DOM dependency; use `#lib/test-utils` fakes where a service/repository seam needs a Unit of Work or store.
+- No browser or DOM dependency; use `#lib/test-utils/uow` (or `#lib/*` package imports) fakes where a service/repository seam needs a Unit of Work or store.
 
 ## e2e tests
 

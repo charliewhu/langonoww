@@ -28,4 +28,4 @@ pnpm install
 
 ## Untracked files
 
-Vitest may create `.vitest/` (browser test attachments and cache). It is untracked — do not add or commit it.
+Vitest may create `.vitest/` (browser test attachments and cache). It is gitignored — never add, commit, or force-add it.
