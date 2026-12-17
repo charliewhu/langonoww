@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest'
+import { describe, it, expect, beforeEach, vi } from 'vitest'
 import * as domain from '#lib/domain'
 import * as services from '#lib/services'
 import { MockUnitOfWork } from './test-utils'
@@ -83,6 +83,55 @@ describe('services', () => {
 				['hi', 1],
 				['there', 1],
 			])
+		})
+
+		it('records completion state and persists it', async () => {
+			vi.useFakeTimers()
+			try {
+				vi.setSystemTime(new Date('2026-02-01T09:00:00.000Z'))
+				const newText = await services.createText(uow, readerId, {
+					title,
+					content: 'hola',
+				})
+
+				await services.completeText(uow, newText.id)
+
+				const loaded = await services.getText(uow, newText.id)
+				expect(loaded!.completed).toEqual(true)
+				expect(loaded!.completionCount).toEqual(1)
+				expect(loaded!.firstCompletedAt).toEqual(Date.parse('2026-02-01T09:00:00.000Z'))
+				expect(loaded!.lastCompletedAt).toEqual(Date.parse('2026-02-01T09:00:00.000Z'))
+			} finally {
+				vi.useRealTimers()
+			}
+		})
+
+		it('keeps first completion timestamp, updates last and increments count on re-completion', async () => {
+			vi.useFakeTimers()
+			try {
+				vi.setSystemTime(new Date('2026-02-01T09:00:00.000Z'))
+				const newText = await services.createText(uow, readerId, {
+					title,
+					content: 'repeat repeat',
+				})
+
+				await services.completeText(uow, newText.id)
+				vi.setSystemTime(new Date('2026-02-05T18:00:00.000Z'))
+				await services.completeText(uow, newText.id)
+
+				const loaded = await services.getText(uow, newText.id)
+				expect(loaded!.completed).toEqual(true)
+				expect(loaded!.firstCompletedAt).toEqual(Date.parse('2026-02-01T09:00:00.000Z'))
+				expect(loaded!.lastCompletedAt).toEqual(Date.parse('2026-02-05T18:00:00.000Z'))
+				expect(loaded!.completionCount).toEqual(2)
+				expect((await services.getWords(uow))[0].seenCount).toEqual(4)
+			} finally {
+				vi.useRealTimers()
+			}
+		})
+
+		it('throws when completing a missing text', async () => {
+			await expect(services.completeText(uow, 'missing')).rejects.toThrow('Cant find text')
 		})
 	})
 

@@ -125,4 +125,23 @@ describe('text reader', () => {
 		expect(document.querySelectorAll('br')).toHaveLength(1)
 		expect(document.querySelector('.\\-ml-0\\.5')).toBeNull()
 	})
+
+	it('keeps Complete available on a completed text and re-completes it', async () => {
+		const { uow } = await renderTextPage('hola hola')
+
+		await pageTest.getByRole('button', { name: 'Complete' }).click()
+		flushSync()
+
+		const completed = await services.getText(uow, mockPageParams.id)
+		expect(completed!.completed).toEqual(true)
+		expect(completed!.completionCount).toEqual(1)
+
+		await expect.element(pageTest.getByRole('button', { name: 'Complete' })).toBeVisible()
+		await pageTest.getByRole('button', { name: 'Complete' }).click()
+		flushSync()
+
+		const reCompleted = await services.getText(uow, mockPageParams.id)
+		expect(reCompleted!.completed).toEqual(true)
+		expect(reCompleted!.completionCount).toEqual(2)
+	})
 })

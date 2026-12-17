@@ -19,6 +19,9 @@ function cloneReader(reader: domain.Reader) {
 			id: text.id,
 			title: text.title,
 			content: text.content,
+			firstCompletedAt: text.firstCompletedAt,
+			lastCompletedAt: text.lastCompletedAt,
+			completionCount: text.completionCount,
 			words: text.words.map((textWord) => {
 				const sourceWord = textWord.word
 				const word = sourceWord

@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import * as domain from '#lib/domain'
 
 describe('Reader', () => {
@@ -299,6 +299,119 @@ describe('Text', () => {
 			{ name: 'hi', status: 'known', seen: 1 },
 			{ name: 'there', status: 'known', seen: 1 },
 		])
+	})
+
+	it('starts a new text as not completed', () => {
+		const reader = domain.Reader.create('1')
+		const text = reader.addText({ title: 'title', content: 'hello' })
+
+		expect(text.completed).toEqual(false)
+		expect(text.completionCount).toEqual(0)
+		expect(text.firstCompletedAt).toBeUndefined()
+		expect(text.lastCompletedAt).toBeUndefined()
+	})
+
+	it('records first completion timestamp, last completion timestamp and count 1', () => {
+		vi.useFakeTimers()
+		try {
+			vi.setSystemTime(new Date('2026-01-01T10:00:00.000Z'))
+			const reader = domain.Reader.create('1')
+			const text = reader.addText({ title: 'title', content: 'hello' })
+
+			text.complete()
+
+			expect(text.completed).toEqual(true)
+			expect(text.firstCompletedAt).toEqual(Date.parse('2026-01-01T10:00:00.000Z'))
+			expect(text.lastCompletedAt).toEqual(Date.parse('2026-01-01T10:00:00.000Z'))
+			expect(text.completionCount).toEqual(1)
+		} finally {
+			vi.useRealTimers()
+		}
+	})
+
+	it('keeps first timestamp, updates last timestamp and increments count on re-completion', () => {
+		vi.useFakeTimers()
+		try {
+			vi.setSystemTime(new Date('2026-01-01T10:00:00.000Z'))
+			const reader = domain.Reader.create('1')
+			const text = reader.addText({ title: 'title', content: 'hola hola' })
+			const word = reader.words[0]
+
+			text.complete()
+			vi.setSystemTime(new Date('2026-01-03T15:30:00.000Z'))
+			text.complete()
+
+			expect(text.firstCompletedAt).toEqual(Date.parse('2026-01-01T10:00:00.000Z'))
+			expect(text.lastCompletedAt).toEqual(Date.parse('2026-01-03T15:30:00.000Z'))
+			expect(text.completionCount).toEqual(2)
+			expect(word.seenCount).toEqual(4)
+		} finally {
+			vi.useRealTimers()
+		}
+	})
+
+	it('stays completed after word status changes and reflects current unfamiliar stats', () => {
+		const reader = domain.Reader.create('1')
+		const text = reader.addText({ title: 'title', content: 'new content' })
+		const word = (name: string) => reader.words.find((w) => w.name === name)!
+
+		text.complete()
+		expect(text.completed).toEqual(true)
+		expect(text.unfamiliarCount).toEqual(0)
+		expect(text.unfamiliarPercentage).toEqual(0)
+
+		word('new').markAsDifficult()
+		expect(text.completed).toEqual(true)
+		expect(text.completionCount).toEqual(1)
+		expect(text.unfamiliarCount).toEqual(1)
+		expect(text.unfamiliarPercentage).toEqual(50)
+
+		word('content').markAsUnknown()
+		expect(text.completed).toEqual(true)
+		expect(text.unfamiliarCount).toEqual(2)
+		expect(text.unfamiliarPercentage).toEqual(100)
+	})
+
+	it('reconstitutes completion state and treats legacy texts as never completed', () => {
+		const textWord = domain.TextWord.reconstitute({ id: 'tw1', name: 'hi', order: 0 })
+		const completed = domain.Text.reconstitute({
+			id: 't1',
+			title: 'title',
+			content: 'hi',
+			words: [textWord],
+			firstCompletedAt: 100,
+			lastCompletedAt: 200,
+			completionCount: 2,
+		})
+
+		expect(completed.completed).toEqual(true)
+		expect(completed.firstCompletedAt).toEqual(100)
+		expect(completed.lastCompletedAt).toEqual(200)
+		expect(completed.completionCount).toEqual(2)
+
+		const legacy = domain.Text.reconstitute({
+			id: 't2',
+			title: 'title',
+			content: 'hi',
+			words: [],
+		})
+
+		expect(legacy.completed).toEqual(false)
+		expect(legacy.firstCompletedAt).toBeUndefined()
+		expect(legacy.lastCompletedAt).toBeUndefined()
+		expect(legacy.completionCount).toEqual(0)
+	})
+
+	it('rejects invalid completion state', () => {
+		expect(() =>
+			domain.Text.reconstitute({
+				id: 't1',
+				title: 'title',
+				content: 'hi',
+				words: [],
+				completionCount: -1,
+			}),
+		).toThrow()
 	})
 })
 

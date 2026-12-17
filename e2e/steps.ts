@@ -168,6 +168,21 @@ Then('the {string} row shows {string}', async ({ page }, title: string, stat: st
 	await expect(row).toContainText(stat)
 })
 
+Then('the {string} row shows a Completed badge dated today', async ({ page }, title: string) => {
+	const row = page.getByRole('listitem').filter({ hasText: title })
+	const today = await page.evaluate(() => new Date().toLocaleDateString())
+	await expect(row).toContainText(`Completed · ${today}`)
+})
+
+Then('the {string} row is not marked Completed', async ({ page }, title: string) => {
+	const row = page.getByRole('listitem').filter({ hasText: title })
+	await expect(row).not.toContainText('Completed')
+})
+
+Then('the {string} button is visible', async ({ page }, buttonText: string) => {
+	await expect(page.getByRole('button', { name: buttonText })).toBeVisible()
+})
+
 Then('the stat {string} is shown', async ({ page }, stat: string) => {
 	await expect(page.getByTestId('text-stats')).toHaveText(stat)
 })
