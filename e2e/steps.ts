@@ -14,7 +14,7 @@ async function cacheUrl(page: Page, url: string) {
 	await goto(page, url)
 }
 
-const APP_URLS = ['/texts', '/texts/add', '/words']
+const APP_URLS = ['/es/texts', '/es/texts/add', '/es/words']
 
 Given('the application is loaded', async ({ page }) => {
 	const serviceWorkerPromise = page.context().waitForEvent('serviceworker')
@@ -25,7 +25,7 @@ Given('the application is loaded', async ({ page }) => {
 	}
 })
 
-Given('the application has saved data from an earlier version', async ({ page }) => {
+async function seedLegacyDatabase(page: Page, tables: Record<string, Record<string, unknown>>) {
 	await page.route('**/__seed__', (route) =>
 		route.fulfill({
 			contentType: 'text/html',
@@ -34,7 +34,7 @@ Given('the application has saved data from an earlier version', async ({ page })
 	)
 	await goto(page, '/__seed__')
 
-	await page.evaluate(async () => {
+	await page.evaluate(async (seedTables) => {
 		await new Promise<void>((resolve, reject) => {
 			const request = indexedDB.open('langonoww', 3)
 			request.onupgradeneeded = () => {
@@ -48,25 +48,10 @@ Given('the application has saved data from an earlier version', async ({ page })
 			request.onsuccess = () => {
 				const db = request.result
 				const tx = db.transaction(['t', 'v'], 'readwrite')
-				const tables = tx.objectStore('t')
-				tables.put({ k: 'readers', v: { '0': { id: '1' } } })
-				tables.put({
-					k: 'texts',
-					v: {
-						'legacy-text': {
-							reader: '1',
-							title: 'legacy title',
-							content: 'legacy content',
-						},
-					},
-				})
-				tables.put({
-					k: 'words',
-					v: {
-						'legacy-word': { reader: '1', name: 'legacy', status: 'known' },
-					},
-				})
-				tables.put({ k: 'text_words', v: {} })
+				const store = tx.objectStore('t')
+				for (const [tableName, rows] of Object.entries(seedTables)) {
+					store.put({ k: tableName, v: rows })
+				}
 				tx.oncomplete = () => {
 					db.close()
 					resolve()
@@ -74,9 +59,62 @@ Given('the application has saved data from an earlier version', async ({ page })
 				tx.onerror = () => reject(tx.error)
 			}
 		})
-	})
+	}, tables)
 
 	await page.unroute('**/__seed__')
+}
+
+Given('the application has saved data from an earlier version', async ({ page }) => {
+	await seedLegacyDatabase(page, {
+		readers: { '0': { id: '1' } },
+		texts: {
+			'legacy-text': {
+				reader: '1',
+				title: 'legacy title',
+				content: 'legacy content',
+			},
+		},
+		words: {
+			'legacy-word': { reader: '1', name: 'legacy', status: 'known' },
+		},
+		text_words: {},
+	})
+})
+
+Given('the application has saved completed data from an earlier version', async ({ page }) => {
+	const now = Date.now()
+	await seedLegacyDatabase(page, {
+		readers: { '0': { id: '1' } },
+		texts: {
+			'legacy-completed': {
+				reader: '1',
+				title: 'legacy completed',
+				content: 'hola amigo',
+				firstCompletedAt: now,
+				lastCompletedAt: now,
+				completionCount: 1,
+				lastNewlyKnownWordIds: JSON.stringify(['legacy-hola']),
+			},
+		},
+		words: {
+			'legacy-hola': { reader: '1', name: 'hola', status: 'known', seen: 4 },
+			'legacy-amigo': { reader: '1', name: 'amigo', status: 'difficult', seen: 3 },
+		},
+		text_words: {
+			'legacy-tw-1': {
+				text: 'legacy-completed',
+				word: 'legacy-hola',
+				name: 'hola',
+				order: 0,
+			},
+			'legacy-tw-2': {
+				text: 'legacy-completed',
+				word: 'legacy-amigo',
+				name: 'amigo',
+				order: 1,
+			},
+		},
+	})
 })
 
 Given('I am offline', async ({ page }) => {
@@ -86,11 +124,11 @@ Given('I am offline', async ({ page }) => {
 Given('I add content {string} {string}', async ({ page }, arg: string, arg1: string) => {
 	// Step: Given I add content 'hola' 'hola amigo como estas'
 	// From: e2e/sample.feature:31:3
-	await goto(page, '/texts/add')
+	await goto(page, '/es/texts/add')
 	await page.getByLabel('Title').fill(arg)
 	await page.getByLabel('Content').fill(arg1)
 	await page.getByRole('button', { name: 'Create' }).click()
-	await expect(page).toHaveURL(/\/texts$/)
+	await expect(page).toHaveURL(/\/es\/texts$/)
 })
 
 When('I navigate to {string}', async ({ page }, arg: string) => {
@@ -103,7 +141,7 @@ When('I click the {string} button', async ({ page }, buttonText: string) => {
 
 Then('{string} appears in the list', async ({ page }, arg) => {
 	// Step: Then the 'hola' and 'adios' appear in the document list
-	await goto(page, '/texts')
+	await goto(page, '/es/texts')
 
 	const word = page.getByText(arg, { exact: false })
 	await expect(word).toBeVisible()
@@ -113,13 +151,19 @@ When('I click {string}', async ({ page }, arg: string) => {
 	// Step: And when I click 'hola'
 	if (arg === 'Complete') {
 		await page.getByRole('button', { name: arg }).click()
-	} else {
-		// Try to click as text link first (for text titles), then as button (for words)
-		try {
-			await page.getByText(arg).click({ timeout: 1000 })
-		} catch {
-			await page.getByRole('button', { name: arg }).first().click()
-		}
+		return
+	}
+
+	const target = page
+		.getByRole('link', { name: arg, exact: true })
+		.or(page.getByRole('button', { name: arg, exact: true }))
+		.first()
+	await target.waitFor()
+	const isLink = await target.evaluate((element) => element.tagName === 'A')
+	const currentUrl = page.url()
+	await target.click()
+	if (isLink && page.url() === currentUrl) {
+		await page.waitForURL((url) => url.href !== currentUrl)
 	}
 })
 
@@ -128,8 +172,15 @@ When('I complete the text', async ({ page }) => {
 	await page.getByRole('button', { name: 'Complete' }).click()
 })
 
+async function openMenu(page: Page) {
+	const details = page.locator('details')
+	if (!(await details.evaluate((element) => (element as HTMLDetailsElement).open))) {
+		await page.getByText('Menu').click()
+	}
+}
+
 When('I open the texts list', async ({ page }) => {
-	await page.getByText('Menu').click()
+	await openMenu(page)
 	await page.getByRole('link', { name: 'Texts' }).click()
 })
 
@@ -138,7 +189,7 @@ When('I click the link {string}', async ({ page }, linkText: string) => {
 })
 
 When('I open the words list', async ({ page }) => {
-	await page.getByText('Menu').click()
+	await openMenu(page)
 	await page.getByRole('link', { name: 'Words' }).click()
 })
 
@@ -146,6 +197,58 @@ When('I reload', async ({ page }) => {
 	await page.reload()
 	await page.waitForLoadState('networkidle')
 })
+
+function wordButton(page: Page, word: string) {
+	return page.getByRole('button', { name: word, exact: true })
+}
+
+function wordTooltip(page: Page, word: string) {
+	return wordButton(page, word).locator('..').getByRole('tooltip')
+}
+
+When('I hover over the word {string}', async ({ page }, word: string) => {
+	await wordButton(page, word).hover()
+})
+
+When('I focus the word {string} with the keyboard', async ({ page }, word: string) => {
+	await page.evaluate(() => {
+		const active = document.activeElement
+		if (active instanceof HTMLElement) active.blur()
+	})
+	let focused = false
+	for (let attempt = 0; attempt < 30; attempt += 1) {
+		await page.keyboard.press('Tab')
+		const activeText = await page.evaluate(() => document.activeElement?.textContent?.trim())
+		if (activeText === word) {
+			focused = true
+			break
+		}
+	}
+	expect(focused).toBe(true)
+})
+
+Then('the tooltip for {string} is visible', async ({ page }, word: string) => {
+	const tooltip = wordTooltip(page, word)
+	await expect(tooltip).toBeVisible()
+	await expect(tooltip).toHaveCSS('opacity', '1')
+})
+
+Then('the tooltip for {string} shows {string}', async ({ page }, word: string, text: string) => {
+	await expect(wordTooltip(page, word)).toContainText(text)
+})
+
+Then(
+	'the tooltip for {string} lists {string} before {string}',
+	async ({ page }, word: string, first: string, second: string) => {
+		const content = await wordTooltip(page, word).textContent()
+		expect(content).not.toBeNull()
+		const firstIndex = content!.indexOf(first)
+		const secondIndex = content!.indexOf(second)
+		expect(firstIndex).toBeGreaterThanOrEqual(0)
+		expect(secondIndex).toBeGreaterThanOrEqual(0)
+		expect(firstIndex).toBeLessThan(secondIndex)
+	},
+)
 
 When('I directly visit the completion summary', async ({ page }) => {
 	const url = lastCompletionSummaryUrls.get(page)
@@ -155,6 +258,34 @@ When('I directly visit the completion summary', async ({ page }) => {
 
 When('I directly visit the completion summary for the current text', async ({ page }) => {
 	await goto(page, `${page.url().replace(/\/$/, '')}/completed`)
+})
+
+Then('I am on the add text page', async ({ page }) => {
+	await expect(page).toHaveURL(/\/es\/texts\/add$/)
+	await expect(page.getByRole('heading', { name: 'Add Text' })).toBeVisible()
+})
+
+Then('I am on the words list', async ({ page }) => {
+	await expect(page).toHaveURL(/\/es\/words$/)
+	await expect(page.getByRole('heading', { name: 'Words' })).toBeVisible()
+})
+
+Then('the link {string} is visible', async ({ page }, linkText: string) => {
+	await expect(page.getByRole('link', { name: linkText, exact: true })).toBeVisible()
+})
+
+Then('the heading {string} is visible', async ({ page }, heading: string) => {
+	await expect(page.getByRole('heading', { name: heading })).toBeVisible()
+})
+
+Then('the not found page is shown', async ({ page }) => {
+	await expect(page.getByRole('heading', { name: 'Not found' })).toBeVisible()
+	await expect(page.getByText('This page or Language is not available.')).toBeVisible()
+})
+
+When('I visit the legacy version of the current page', async ({ page }) => {
+	const legacyUrl = page.url().replace('/es/', '/')
+	await goto(page, legacyUrl)
 })
 
 Then('{string} is visible', async ({ page }, arg: string) => {
@@ -220,16 +351,16 @@ Then(
 )
 
 Then('I am on the completion summary for the text', async ({ page }) => {
-	await expect(page).toHaveURL(/\/texts\/[^/]+\/completed$/)
+	await expect(page).toHaveURL(/\/es\/texts\/[^/]+\/completed$/)
 	lastCompletionSummaryUrls.set(page, page.url())
 })
 
 Then('I am on the text page', async ({ page }) => {
-	await expect(page).toHaveURL(/\/texts\/[^/]+$/)
+	await expect(page).toHaveURL(/\/es\/texts\/[^/]+$/)
 })
 
 Then('I am on the texts list', async ({ page }) => {
-	await expect(page).toHaveURL(/\/texts$/)
+	await expect(page).toHaveURL(/\/es\/texts$/)
 })
 
 Then('the completion summary shows {int} newly known words', async ({ page }, count: number) => {

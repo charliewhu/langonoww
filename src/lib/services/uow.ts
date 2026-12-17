@@ -4,7 +4,11 @@ import { TinybaseRepository, type TablesHandle } from '#lib/adapters/repository'
 import type { TinybaseSchema } from '#lib/adapters/tinybase'
 import type { IUnitOfWork } from '#lib/services'
 
-export function createUow(initialDb: Store<TinybaseSchema>, tables: TablesHandle) {
+export function createUow(
+	initialDb: Store<TinybaseSchema>,
+	tables: TablesHandle,
+	persist?: () => Promise<unknown>,
+) {
 	const readers = new TinybaseRepository(initialDb, tables)
 	const dictionaries = new TinybaseDictionaryRepository(initialDb)
 	let activeTransaction: { committed: boolean } | undefined
@@ -19,20 +23,23 @@ export function createUow(initialDb: Store<TinybaseSchema>, tables: TablesHandle
 		const transaction = { committed: false }
 		activeTransaction = transaction
 
+		let result: T
 		try {
-			const result = await work(unitOfWork)
+			result = await work(unitOfWork)
 			if (transaction.committed) {
 				initialDb.finishTransaction()
 			} else {
 				initialDb.finishTransaction(() => true)
 			}
-			return result
 		} catch (error) {
 			initialDb.finishTransaction(() => true)
 			throw error
 		} finally {
 			if (activeTransaction === transaction) activeTransaction = undefined
 		}
+
+		if (transaction.committed) await persist?.()
+		return result
 	}
 
 	const unitOfWork: IUnitOfWork = {

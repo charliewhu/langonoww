@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { untrack, type Component as SvelteComponent } from 'svelte'
 	import type { Store } from 'tinybase/with-schemas'
-	import { createStoreWithSchema, seedDefaultReader } from '#lib/adapters/db'
+	import { createStoreWithSchema, seedDefaults } from '#lib/adapters/db'
 	import type { TinybaseSchema } from '#lib/adapters/tinybase'
 	import { createRuntime } from '#lib/runtime/runtime'
 	import { setUow } from '#lib/runtime/context'
@@ -18,7 +18,7 @@
 	} = $props()
 
 	const ready = untrack(() => {
-		seedDefaultReader(store)
+		seedDefaults(store)
 		const { uow } = createRuntime(store)
 		setUow(uow)
 		return setup ? Promise.resolve(setup(uow)) : undefined

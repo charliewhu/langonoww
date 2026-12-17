@@ -5,9 +5,17 @@
 	import { createRuntime } from './runtime'
 	import { setUow } from './context'
 
-	let { store, children }: { store: Store<TinybaseSchema>; children: Snippet } = $props()
+	let {
+		store,
+		persist,
+		children,
+	}: {
+		store: Store<TinybaseSchema>
+		persist?: () => Promise<unknown>
+		children: Snippet
+	} = $props()
 
-	const runtime = untrack(() => createRuntime(store))
+	const runtime = untrack(() => createRuntime(store, persist))
 	setUow(runtime.uow)
 </script>
 

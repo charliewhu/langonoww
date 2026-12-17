@@ -1,21 +1,30 @@
 <script lang="ts">
 	import { resolve } from '$app/paths'
 	import { page } from '$app/state'
+	import { languageScope } from '#lib/app/languageScope'
 	import * as services from '#lib/services'
 	import { getUow } from '#lib/runtime/context'
 
 	const uow = getUow()
+	let scope = $derived(languageScope(page.params.lang))
+	let lang = $derived(scope.lang)
 	let id = $derived(page.params.id!)
+	let readerId = $derived(scope.readerId)
 
-	let text = $derived(await services.getText(uow, id))
+	let text = $derived(await services.getText(uow, readerId, id))
 	let outcome = $derived(text?.completed ? text.lastCompletionOutcome : undefined)
 </script>
 
 <div class="mb-4 flex gap-4">
-	<a href={resolve('/texts/[id]', { id })} class="link text-base-content/50 link-hover">
+	<a
+		href={resolve('/[lang]/texts/[id]', { lang, id })}
+		class="link text-base-content/50 link-hover"
+	>
 		Back to text
 	</a>
-	<a href={resolve('/texts')} class="link text-base-content/50 link-hover">Back to texts</a>
+	<a href={resolve('/[lang]/texts', { lang })} class="link text-base-content/50 link-hover">
+		Back to texts
+	</a>
 </div>
 
 {#if !text}

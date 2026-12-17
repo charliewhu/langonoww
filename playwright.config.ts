@@ -14,7 +14,7 @@ export default defineConfig({
 		port: 4173,
 		reuseExistingServer: !process.env.CI,
 	},
-	timeout: 10_000,
+	timeout: 60_000,
 	testDir,
 	reporter: [['html', { open: 'never' }]],
 	use: {

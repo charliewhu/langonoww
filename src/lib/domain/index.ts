@@ -37,7 +37,26 @@ function assertUniqueIds(items: readonly { id: string }[], field: string) {
 	}
 }
 
+export const DEFAULT_USER_ID = '1'
 export const DEFAULT_LANGUAGE_CODE = 'es'
+
+export class User {
+	readonly id: string
+
+	private constructor(id: string) {
+		this.id = id
+	}
+
+	static create(id: string = crypto.randomUUID()) {
+		assertNonEmptyString(id, 'user id')
+		return new User(id)
+	}
+
+	static reconstitute({ id }: { id: string }) {
+		assertNonEmptyString(id, 'user id')
+		return new User(id)
+	}
+}
 
 export class Language {
 	readonly code: string
@@ -69,6 +88,15 @@ export class Language {
 
 const SPANISH_LANGUAGE = Language.reconstitute({ code: DEFAULT_LANGUAGE_CODE, name: 'Spanish' })
 const LANGUAGE_CATALOG = Object.freeze([SPANISH_LANGUAGE])
+const DEFAULT_USER = User.reconstitute({ id: DEFAULT_USER_ID })
+
+export function readerIdFor(userId: string, languageCode: string) {
+	assertNonEmptyString(userId, 'user id')
+	assertNonEmptyString(languageCode, 'language code')
+	return `${userId}:${languageCode}`
+}
+
+export const DEFAULT_READER_ID = readerIdFor(DEFAULT_USER_ID, DEFAULT_LANGUAGE_CODE)
 
 export class DictionaryEntry {
 	readonly headword: string
@@ -212,38 +240,55 @@ export class Translation {
 
 export class Reader {
 	readonly id: string
+	readonly user: User
+	readonly language: Language
 	#texts: Text[]
 	#words: Word[]
 
 	private constructor({
-		id,
+		user,
+		language,
 		texts,
 		words,
 	}: {
-		id: string
+		user: User
+		language: Language
 		texts: readonly Text[]
 		words: readonly Word[]
 	}) {
-		this.id = id
+		this.user = user
+		this.language = language
+		this.id = readerIdFor(user.id, language.code)
 		this.#texts = [...texts]
 		this.#words = [...words]
 	}
 
-	static create(id: string = crypto.randomUUID()) {
-		assertNonEmptyString(id, 'reader id')
-		return new Reader({ id, texts: [], words: [] })
+	static create({
+		user = DEFAULT_USER,
+		language = SPANISH_LANGUAGE,
+	}: {
+		user?: User
+		language?: Language
+	} = {}) {
+		if (!(user instanceof User)) throw new Error('Invalid reader user')
+		if (!(language instanceof Language)) throw new Error('Invalid reader language')
+
+		return new Reader({ user, language, texts: [], words: [] })
 	}
 
 	static reconstitute({
-		id,
+		user,
+		language,
 		texts,
 		words,
 	}: {
-		id: string
+		user: User
+		language: Language
 		texts: readonly Text[]
 		words: readonly Word[]
 	}) {
-		assertNonEmptyString(id, 'reader id')
+		if (!(user instanceof User)) throw new Error('Invalid reader user')
+		if (!(language instanceof Language)) throw new Error('Invalid reader language')
 		assertArray(texts, 'reader texts')
 		assertArray(words, 'reader words')
 		if (!texts.every((text) => text instanceof Text)) throw new Error('Invalid reader texts')
@@ -251,7 +296,7 @@ export class Reader {
 		assertUniqueIds(texts, 'text')
 		assertUniqueIds(words, 'word')
 
-		return new Reader({ id, texts, words })
+		return new Reader({ user, language, texts, words })
 	}
 
 	addText({ id, title, content }: { id?: string; title: string; content: string }) {

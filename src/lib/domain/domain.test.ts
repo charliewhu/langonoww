@@ -1,6 +1,47 @@
 import { describe, it, expect, vi } from 'vitest'
 import * as domain from '#lib/domain'
 
+describe('User', () => {
+	it('creates and reconstitutes a User', () => {
+		const created = domain.User.create()
+		expect(created.id).toBeTruthy()
+
+		const seeded = domain.User.reconstitute({ id: '1' })
+		expect(seeded.id).toEqual('1')
+	})
+
+	it('rejects an invalid User id', () => {
+		expect(() => domain.User.reconstitute({ id: '' })).toThrow()
+	})
+})
+
+describe('Language', () => {
+	it('exposes the seeded Spanish catalog entry', () => {
+		expect(
+			domain.Language.catalog().map((language) => ({
+				code: language.code,
+				name: language.name,
+			})),
+		).toEqual([{ code: 'es', name: 'Spanish' }])
+		expect(domain.Language.find('es')?.name).toEqual('Spanish')
+		expect(domain.Language.find('fr')).toBeUndefined()
+	})
+
+	it('creates and reconstitutes a Language', () => {
+		const created = domain.Language.create({ code: 'fr', name: 'French' })
+		expect(created.code).toEqual('fr')
+		expect(created.name).toEqual('French')
+
+		const reconstituted = domain.Language.reconstitute({ code: 'fr', name: 'French' })
+		expect(reconstituted.code).toEqual('fr')
+	})
+
+	it('rejects invalid Language state', () => {
+		expect(() => domain.Language.reconstitute({ code: '', name: 'French' })).toThrow()
+		expect(() => domain.Language.reconstitute({ code: 'fr', name: '' })).toThrow()
+	})
+})
+
 describe('Reader', () => {
 	it('can find or create word', async () => {
 		const reader = domain.Reader.create()
@@ -20,10 +61,69 @@ describe('Reader', () => {
 		expect(word).not.toBeDefined()
 	})
 
+	it('keys the default Reader by the seeded User and Spanish Language', () => {
+		const reader = domain.Reader.create()
+
+		expect(reader.id).toEqual('1:es')
+		expect(reader.user.id).toEqual('1')
+		expect(reader.language.code).toEqual('es')
+		expect(domain.DEFAULT_READER_ID).toEqual('1:es')
+	})
+
+	it('keys Readers by User and Language', () => {
+		const reader = domain.Reader.create({
+			user: domain.User.reconstitute({ id: '42' }),
+			language: domain.Language.find('es')!,
+		})
+
+		expect(reader.id).toEqual('42:es')
+	})
+
+	it('isolates Words for the same surface word across Languages', () => {
+		const spanish = domain.Reader.create()
+		const french = domain.Reader.create({
+			language: domain.Language.create({ code: 'fr', name: 'French' }),
+		})
+
+		const spanishText = spanish.addText({ title: 'es', content: 'hola hola' })
+		const frenchText = french.addText({ title: 'fr', content: 'hola' })
+		const spanishWord = spanish.words[0]
+		const frenchWord = french.words[0]
+
+		expect(spanishWord.id).not.toEqual(frenchWord.id)
+
+		spanishText.complete()
+		expect(spanishWord.status).toEqual('known')
+		expect(spanishWord.seenCount).toEqual(2)
+		expect(frenchWord.status).toEqual('unknown')
+		expect(frenchWord.seenCount).toEqual(0)
+
+		frenchWord.markAsDifficult()
+		expect(frenchWord.status).toEqual('difficult')
+		expect(frenchWord.seenCount).toEqual(1)
+		expect(spanishWord.status).toEqual('known')
+		expect(spanishWord.seenCount).toEqual(2)
+
+		spanishText.complete()
+		expect(spanishWord.seenCount).toEqual(4)
+		expect(frenchWord.seenCount).toEqual(1)
+		expect(spanishText.words[0].word).toBe(spanishWord)
+		expect(frenchText.words[0].word).toBe(frenchWord)
+	})
+
 	it('rejects invalid persisted state', () => {
 		expect(() =>
 			domain.Reader.reconstitute({
-				id: '',
+				user: null as unknown as domain.User,
+				language: domain.Language.find('es')!,
+				texts: [],
+				words: [],
+			}),
+		).toThrow()
+		expect(() =>
+			domain.Reader.reconstitute({
+				user: domain.User.reconstitute({ id: '1' }),
+				language: null as unknown as domain.Language,
 				texts: [],
 				words: [],
 			}),
@@ -31,9 +131,14 @@ describe('Reader', () => {
 	})
 
 	it('reconstitutes valid state', () => {
-		const reader = domain.Reader.reconstitute({ id: '1', texts: [], words: [] })
+		const reader = domain.Reader.reconstitute({
+			user: domain.User.reconstitute({ id: '1' }),
+			language: domain.Language.find('es')!,
+			texts: [],
+			words: [],
+		})
 
-		expect(reader.id).toEqual('1')
+		expect(reader.id).toEqual('1:es')
 		expect(reader.texts).toEqual([])
 		expect(reader.words).toEqual([])
 	})
@@ -216,7 +321,7 @@ describe('Text', () => {
 	})
 
 	it('counts unfamiliar word occurrences and rounds the percentage', () => {
-		const reader = domain.Reader.create('1')
+		const reader = domain.Reader.create()
 		const text = reader.addText({ title: 'title', content: 'Hello, hello world! The cat' })
 		const word = (name: string) => reader.words.find((w) => w.name === name)!
 
@@ -230,7 +335,7 @@ describe('Text', () => {
 	})
 
 	it('has zero unfamiliar words and percentage for a text with no words', () => {
-		const reader = domain.Reader.create('1')
+		const reader = domain.Reader.create()
 		const text = reader.addText({ title: 'title', content: '...!?' })
 
 		expect(text.unfamiliarCount).toEqual(0)
@@ -238,7 +343,7 @@ describe('Text', () => {
 	})
 
 	it('rounds unfamiliar percentage to the nearest whole percent', () => {
-		const reader = domain.Reader.create('1')
+		const reader = domain.Reader.create()
 		const text = reader.addText({ title: 'title', content: 'one two three' })
 
 		reader.words.find((w) => w.name === 'one')!.markAsKnown()
@@ -249,7 +354,7 @@ describe('Text', () => {
 	})
 
 	it('does not increment seen counts when adding a text', () => {
-		const reader = domain.Reader.create('1')
+		const reader = domain.Reader.create()
 		reader.addText({ title: 'title', content: 'hello hello world!' })
 
 		for (const word of reader.words) {
@@ -258,7 +363,7 @@ describe('Text', () => {
 	})
 
 	it('completing a text increments seen counts by occurrence regardless of status', () => {
-		const reader = domain.Reader.create('1')
+		const reader = domain.Reader.create()
 		const text = reader.addText({ title: 'title', content: 'hola amigo hola, hola!' })
 		const word = (name: string) => reader.words.find((w) => w.name === name)!
 
@@ -275,7 +380,7 @@ describe('Text', () => {
 	})
 
 	it('completing a text does not count already known words twice', () => {
-		const reader = domain.Reader.create('1')
+		const reader = domain.Reader.create()
 		const text = reader.addText({ title: 'title', content: 'hola hola' })
 		const word = reader.words[0]
 
@@ -288,7 +393,7 @@ describe('Text', () => {
 	})
 
 	it('completing a text excludes punctuation and whitespace from seen counts', () => {
-		const reader = domain.Reader.create('1')
+		const reader = domain.Reader.create()
 		const text = reader.addText({ title: 'title', content: 'hi, there!\n' })
 
 		text.complete()
@@ -302,7 +407,7 @@ describe('Text', () => {
 	})
 
 	it('starts a new text as not completed', () => {
-		const reader = domain.Reader.create('1')
+		const reader = domain.Reader.create()
 		const text = reader.addText({ title: 'title', content: 'hello' })
 
 		expect(text.completed).toEqual(false)
@@ -315,7 +420,7 @@ describe('Text', () => {
 		vi.useFakeTimers()
 		try {
 			vi.setSystemTime(new Date('2026-01-01T10:00:00.000Z'))
-			const reader = domain.Reader.create('1')
+			const reader = domain.Reader.create()
 			const text = reader.addText({ title: 'title', content: 'hello' })
 
 			text.complete()
@@ -333,7 +438,7 @@ describe('Text', () => {
 		vi.useFakeTimers()
 		try {
 			vi.setSystemTime(new Date('2026-01-01T10:00:00.000Z'))
-			const reader = domain.Reader.create('1')
+			const reader = domain.Reader.create()
 			const text = reader.addText({ title: 'title', content: 'hola hola' })
 			const word = reader.words[0]
 
@@ -351,7 +456,7 @@ describe('Text', () => {
 	})
 
 	it('stays completed after word status changes and reflects current unfamiliar stats', () => {
-		const reader = domain.Reader.create('1')
+		const reader = domain.Reader.create()
 		const text = reader.addText({ title: 'title', content: 'new content' })
 		const word = (name: string) => reader.words.find((w) => w.name === name)!
 
@@ -449,7 +554,7 @@ describe('Text', () => {
 	})
 
 	it('returns the completion outcome excluding already known, difficult and non-word content', () => {
-		const reader = domain.Reader.create('1')
+		const reader = domain.Reader.create()
 		const text = reader.addText({ title: 'title', content: 'uno dos dos tres, tres tres!' })
 		const word = (name: string) => reader.words.find((w) => w.name === name)!
 
@@ -466,7 +571,7 @@ describe('Text', () => {
 	})
 
 	it('returns fresh outcomes on re-completion with the latest newly known words', () => {
-		const reader = domain.Reader.create('1')
+		const reader = domain.Reader.create()
 		const text = reader.addText({ title: 'title', content: 'uno dos' })
 		const word = (name: string) => reader.words.find((w) => w.name === name)!
 
@@ -486,7 +591,7 @@ describe('Text', () => {
 	})
 
 	it('reports an empty newly known list when every word is already known or difficult', () => {
-		const reader = domain.Reader.create('1')
+		const reader = domain.Reader.create()
 		const text = reader.addText({ title: 'title', content: 'uno dos' })
 		const word = (name: string) => reader.words.find((w) => w.name === name)!
 
@@ -502,7 +607,7 @@ describe('Text', () => {
 	})
 
 	it('round-trips the most recent newly known word ids through reconstitute', () => {
-		const reader = domain.Reader.create('1')
+		const reader = domain.Reader.create()
 		const text = reader.addText({ title: 'title', content: 'old new new' })
 		const word = (name: string) => reader.words.find((w) => w.name === name)!
 		word('old').markAsKnown()
@@ -526,7 +631,7 @@ describe('Text', () => {
 	})
 
 	it('treats legacy texts without newly known word ids as having an empty outcome list', () => {
-		const reader = domain.Reader.create('1')
+		const reader = domain.Reader.create()
 		const source = reader.addText({ title: 'title', content: 'hola' })
 		const legacy = domain.Text.reconstitute({
 			id: source.id,

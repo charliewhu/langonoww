@@ -14,8 +14,8 @@
 
 {#await storePromise}
 	<p class="p-4 text-center text-base-content/50">Loading...</p>
-{:then store}
-	<RuntimeProvider {store}>
+{:then { store, persist }}
+	<RuntimeProvider {store} {persist}>
 		<AppShell>
 			{@render children()}
 		</AppShell>

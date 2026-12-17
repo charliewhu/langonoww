@@ -1,7 +1,9 @@
 import { describe, it, expect } from 'vitest'
 import {
 	createStoreWithSchema,
-	seedDefaultReader,
+	initializeStore,
+	migrateLegacyData,
+	seedDefaults,
 	seedDictionary,
 	type TinybaseStore,
 } from '#lib/adapters/db'
@@ -10,8 +12,49 @@ import { createSpanishDictionarySeed } from '#lib/test-utils/dictionary'
 const title = 'title'
 const content = 'This: example'
 
-function snapshotReaderData(store: TinybaseStore) {
+function createLegacyStore() {
+	const store = createStoreWithSchema()
+	store.setRow('readers', '0', { id: '1' })
+	store.setRow('texts', 'legacy-text', {
+		reader: '1',
+		title: 'legacy title',
+		content: 'legacy content hola amigo hola',
+		firstCompletedAt: 100,
+		lastCompletedAt: 200,
+		completionCount: 2,
+		lastNewlyKnownWordIds: JSON.stringify(['legacy-amigo']),
+	})
+	store.setRow('words', 'legacy-hola', {
+		reader: '1',
+		name: 'hola',
+		status: 'known',
+		seen: 4,
+	})
+	store.setRow('words', 'legacy-amigo', {
+		reader: '1',
+		name: 'amigo',
+		status: 'difficult',
+		seen: 3,
+	})
+	store.setRow('text_words', 'legacy-tw-1', {
+		text: 'legacy-text',
+		word: 'legacy-hola',
+		name: 'hola',
+		order: 0,
+	})
+	store.setRow('text_words', 'legacy-tw-2', {
+		text: 'legacy-text',
+		word: 'legacy-amigo',
+		name: 'amigo',
+		order: 1,
+	})
+	return store
+}
+
+function snapshotTables(store: TinybaseStore) {
 	return {
+		users: store.getTable('users'),
+		languages: store.getTable('languages'),
 		readers: store.getTable('readers'),
 		texts: store.getTable('texts'),
 		text_words: store.getTable('text_words'),
@@ -37,6 +80,202 @@ describe('database', () => {
 	})
 })
 
+describe('seedDefaults', () => {
+	it('seeds the single User, Spanish Language, and default Spanish Reader', () => {
+		const store = createStoreWithSchema()
+
+		seedDefaults(store)
+
+		expect(store.getTable('users')).toEqual({ '1': { id: '1' } })
+		expect(store.getTable('languages')).toEqual({ es: { code: 'es', name: 'Spanish' } })
+		expect(store.getTable('readers')).toEqual({
+			'1:es': { id: '1:es', user: '1', language: 'es' },
+		})
+	})
+
+	it('is idempotent and does not overwrite existing data', () => {
+		const store = createStoreWithSchema()
+		seedDefaults(store)
+		store.setRow('texts', 'existing', {
+			reader: '1:es',
+			title,
+			content,
+			completionCount: 0,
+		})
+
+		seedDefaults(store)
+
+		expect(store.getRow('texts', 'existing')).toEqual({
+			reader: '1:es',
+			title,
+			content,
+			completionCount: 0,
+		})
+		expect(store.getTable('users')).toEqual({ '1': { id: '1' } })
+		expect(store.getTable('readers')).toEqual({
+			'1:es': { id: '1:es', user: '1', language: 'es' },
+		})
+	})
+})
+
+describe('migrateLegacyData', () => {
+	it('moves language-less Texts and Words into the Spanish Reader preserving all data', () => {
+		const store = createLegacyStore()
+
+		migrateLegacyData(store)
+
+		expect(store.getTable('users')).toEqual({ '1': { id: '1' } })
+		expect(store.getTable('languages')).toEqual({ es: { code: 'es', name: 'Spanish' } })
+		expect(store.getTable('readers')).toEqual({
+			'1:es': { id: '1:es', user: '1', language: 'es' },
+		})
+		expect(store.getRow('texts', 'legacy-text')).toEqual({
+			reader: '1:es',
+			title: 'legacy title',
+			content: 'legacy content hola amigo hola',
+			firstCompletedAt: 100,
+			lastCompletedAt: 200,
+			completionCount: 2,
+			lastNewlyKnownWordIds: JSON.stringify(['legacy-amigo']),
+		})
+		expect(store.getTable('words')).toEqual({
+			'legacy-hola': { reader: '1:es', name: 'hola', status: 'known', seen: 4 },
+			'legacy-amigo': { reader: '1:es', name: 'amigo', status: 'difficult', seen: 3 },
+		})
+		expect(store.getTable('text_words')).toEqual({
+			'legacy-tw-1': { text: 'legacy-text', word: 'legacy-hola', name: 'hola', order: 0 },
+			'legacy-tw-2': { text: 'legacy-text', word: 'legacy-amigo', name: 'amigo', order: 1 },
+		})
+	})
+
+	it('migrates Texts and Words from any legacy language-less Reader into the Spanish Reader', () => {
+		const store = createStoreWithSchema()
+		store.setRow('readers', 'legacy-reader', { id: 'legacy-reader' })
+		store.setRow('texts', 'legacy-text', {
+			reader: 'legacy-reader',
+			title: 'legacy title',
+			content: 'hola amigo',
+			firstCompletedAt: 100,
+			lastCompletedAt: 200,
+			completionCount: 1,
+			lastNewlyKnownWordIds: JSON.stringify(['legacy-amigo']),
+		})
+		store.setRow('words', 'legacy-hola', {
+			reader: 'legacy-reader',
+			name: 'hola',
+			status: 'known',
+			seen: 4,
+		})
+		store.setRow('words', 'legacy-amigo', {
+			reader: 'legacy-reader',
+			name: 'amigo',
+			status: 'difficult',
+			seen: 3,
+		})
+		store.setRow('text_words', 'legacy-tw-1', {
+			text: 'legacy-text',
+			word: 'legacy-hola',
+			name: 'hola',
+			order: 0,
+		})
+		store.setRow('text_words', 'legacy-tw-2', {
+			text: 'legacy-text',
+			word: 'legacy-amigo',
+			name: 'amigo',
+			order: 1,
+		})
+
+		migrateLegacyData(store)
+
+		expect(store.getTable('users')).toEqual({ '1': { id: '1' } })
+		expect(store.getTable('languages')).toEqual({ es: { code: 'es', name: 'Spanish' } })
+		expect(store.getTable('readers')).toEqual({
+			'1:es': { id: '1:es', user: '1', language: 'es' },
+		})
+		expect(store.getRow('texts', 'legacy-text')).toEqual({
+			reader: '1:es',
+			title: 'legacy title',
+			content: 'hola amigo',
+			firstCompletedAt: 100,
+			lastCompletedAt: 200,
+			completionCount: 1,
+			lastNewlyKnownWordIds: JSON.stringify(['legacy-amigo']),
+		})
+		expect(store.getTable('words')).toEqual({
+			'legacy-hola': { reader: '1:es', name: 'hola', status: 'known', seen: 4 },
+			'legacy-amigo': { reader: '1:es', name: 'amigo', status: 'difficult', seen: 3 },
+		})
+		expect(store.getTable('text_words')).toEqual({
+			'legacy-tw-1': { text: 'legacy-text', word: 'legacy-hola', name: 'hola', order: 0 },
+			'legacy-tw-2': { text: 'legacy-text', word: 'legacy-amigo', name: 'amigo', order: 1 },
+		})
+	})
+
+	it('is idempotent', () => {
+		const store = createLegacyStore()
+
+		migrateLegacyData(store)
+		const afterFirstRun = snapshotTables(store)
+		migrateLegacyData(store)
+
+		expect(snapshotTables(store)).toEqual(afterFirstRun)
+	})
+
+	it('leaves data already scoped to another Reader untouched', () => {
+		const store = createStoreWithSchema()
+		store.setRow('languages', 'fr', { code: 'fr', name: 'French' })
+		store.setRow('readers', '1:fr', { id: '1:fr', user: '1', language: 'fr' })
+		store.setRow('texts', 'fr-text', {
+			reader: '1:fr',
+			title: 'titre',
+			content: 'bonjour',
+			completionCount: 0,
+		})
+		store.setRow('words', 'fr-word', {
+			reader: '1:fr',
+			name: 'bonjour',
+			status: 'known',
+			seen: 0,
+		})
+
+		migrateLegacyData(store)
+
+		expect(store.getRow('readers', '1:fr')).toEqual({
+			id: '1:fr',
+			user: '1',
+			language: 'fr',
+		})
+		expect(store.getRow('texts', 'fr-text')).toEqual({
+			reader: '1:fr',
+			title: 'titre',
+			content: 'bonjour',
+			completionCount: 0,
+		})
+		expect(store.getRow('words', 'fr-word')).toEqual({
+			reader: '1:fr',
+			name: 'bonjour',
+			status: 'known',
+			seen: 0,
+		})
+		expect(store.getRow('readers', '1:es')).toEqual({
+			id: '1:es',
+			user: '1',
+			language: 'es',
+		})
+	})
+})
+
+function snapshotReaderData(store: TinybaseStore) {
+	return {
+		users: store.getTable('users'),
+		languages: store.getTable('languages'),
+		readers: store.getTable('readers'),
+		texts: store.getTable('texts'),
+		text_words: store.getTable('text_words'),
+		words: store.getTable('words'),
+	}
+}
+
 describe('seedDictionary', () => {
 	it('seeds dictionary entries and seed version into TinyBase', () => {
 		const store = createStoreWithSchema()
@@ -55,6 +294,35 @@ describe('seedDictionary', () => {
 		})
 	})
 
+	it('leaves User, Reader, Language, Text and Word data untouched', () => {
+		const store = createStoreWithSchema()
+		seedDefaults(store)
+		store.setRow('texts', 'text-1', {
+			reader: '1:es',
+			title: 'Hola',
+			content: 'hola amigo',
+			completionCount: 0,
+		})
+		store.setRow('words', 'word-1', {
+			reader: '1:es',
+			name: 'hola',
+			status: 'known',
+			seen: 3,
+		})
+		store.setRow('text_words', 'tw-1', {
+			text: 'text-1',
+			word: 'word-1',
+			name: 'hola',
+			order: 0,
+		})
+		const before = snapshotReaderData(store)
+
+		seedDictionary(store, createSpanishDictionarySeed())
+		seedDictionary(store, createSpanishDictionarySeed())
+
+		expect(snapshotReaderData(store)).toEqual(before)
+	})
+
 	it('does nothing when the seed version already matches', () => {
 		const store = createStoreWithSchema()
 		seedDictionary(store, createSpanishDictionarySeed())
@@ -69,14 +337,20 @@ describe('seedDictionary', () => {
 
 	it('replaces seed-owned rows on version change without touching reader data or other dictionaries', () => {
 		const store = createStoreWithSchema()
-		seedDefaultReader(store)
+		seedDefaults(store)
 		store.setRow('texts', 'text-1', {
-			reader: '1',
+			reader: '1:es',
 			title: 'Hola',
 			content: 'hola amigo',
 			completionCount: 0,
 		})
-		const before = snapshotReaderData(store)
+		store.setRow('words', 'word-1', {
+			reader: '1:es',
+			name: 'hola',
+			status: 'known',
+			seen: 3,
+		})
+		const readerBefore = snapshotReaderData(store)
 		seedDictionary(store, createSpanishDictionarySeed({ version: 1 }))
 		store.setRow('dictionaries', 'fr', { language: 'fr', version: 9 })
 		store.setRow('dictionary_entries', 'fr:bonjour:interj', {
@@ -108,7 +382,32 @@ describe('seedDictionary', () => {
 		expect(store.getRowIds('dictionary_entries').filter((id) => id.startsWith('es:'))).toEqual([
 			'es:amigo:n',
 		])
+		expect(store.getCell('dictionary_entries', 'es:amigo:n', 'translations')).toEqual(
+			JSON.stringify(['friend', 'partner']),
+		)
 		expect(store.getRow('dictionaries', 'fr')).toEqual({ language: 'fr', version: 9 })
-		expect(snapshotReaderData(store)).toEqual(before)
+		expect(store.getRow('dictionary_entries', 'fr:bonjour:interj')).toBeDefined()
+		expect(snapshotReaderData(store)).toEqual(readerBefore)
+	})
+})
+
+describe('initializeStore', () => {
+	it('migrates legacy reader data and seeds the bundled Spanish Dictionary on open', () => {
+		const store = createLegacyStore()
+
+		initializeStore(store)
+
+		expect(store.getRow('readers', '1:es')).toEqual({
+			id: '1:es',
+			user: '1',
+			language: 'es',
+		})
+		expect(store.getRow('texts', 'legacy-text')?.reader).toEqual('1:es')
+		expect(store.getRow('words', 'legacy-hola')?.reader).toEqual('1:es')
+		expect(store.getRow('dictionaries', 'es')).toEqual({ language: 'es', version: 2 })
+		expect(store.getRowCount('dictionary_entries')).toBeGreaterThan(10000)
+		expect(
+			JSON.parse(store.getCell('dictionary_entries', 'es:amigo:n', 'forms') ?? '[]'),
+		).toContain('amigos')
 	})
 })

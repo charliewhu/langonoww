@@ -1,11 +1,32 @@
 # Langonoww
 
-A reading companion where a Reader tracks which words they know while working through Texts.
+A reading companion where a User tracks which words they know while working through Texts in each Language they are learning.
 
 ## Language
 
+**User**:
+A person using Langonoww. A User has one Reader per Language they read.
+_Avoid_: Account
+
+**Language**:
+A language offered by the app, identified by a code such as `es`, that owns its Dictionaries.
+_Avoid_: Using "language" as the Reading aggregate, locale
+
 **Reader**:
-A person who adds Texts and tracks their vocabulary.
+A User's reading activity in one Language; the aggregate root containing that User's Texts and Words for that Language.
+_Avoid_: Using "reader" to mean the User, user-language, profile
+
+**Dictionary**:
+A translation resource owned by a Language, mapping words in that Language to translations in another language.
+
+**Dictionary entry**:
+One headword and part of speech in a Dictionary, holding its translations and the word forms that resolve to it.
+
+**Translation**:
+A translation of a Dictionary entry into the gloss language, shown as a short sense such as `friend (noun)`.
+_Avoid_: Gloss, definition
+
+## Reading
 
 **Text**:
 A piece of reading content made up of word occurrences and non-word content such as punctuation and whitespace.

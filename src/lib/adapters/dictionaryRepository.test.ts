@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { createStoreWithSchema, seedDefaultReader, seedDictionary } from '#lib/adapters/db'
+import { createStoreWithSchema, seedDefaults, seedDictionary } from '#lib/adapters/db'
 import { TinybaseDictionaryRepository } from './dictionaryRepository'
 import { createTestTablesHandle } from '#lib/test-utils/uow'
 import { createUow } from '#lib/services/uow'
@@ -11,7 +11,7 @@ const seed = createSpanishDictionarySeed()
 
 function createSeededStore() {
 	const store = createStoreWithSchema()
-	seedDefaultReader(store)
+	seedDefaults(store)
 	seedDictionary(store, seed)
 	return store
 }
@@ -33,7 +33,7 @@ describe('TinybaseDictionaryRepository', () => {
 
 	it('returns undefined when the Language has no seeded Dictionary', () => {
 		const store = createStoreWithSchema()
-		seedDefaultReader(store)
+		seedDefaults(store)
 		const repo = new TinybaseDictionaryRepository(store)
 
 		expect(repo.get(domain.Language.find('es')!)).toBeUndefined()

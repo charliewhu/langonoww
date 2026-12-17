@@ -39,7 +39,12 @@ function cloneReader(reader: domain.Reader) {
 		}),
 	)
 
-	return domain.Reader.reconstitute({ id: reader.id, texts, words })
+	return domain.Reader.reconstitute({
+		user: reader.user,
+		language: reader.language,
+		texts,
+		words,
+	})
 }
 
 export class MockRepository<T> implements IRepository<T> {
