@@ -1,4 +1,4 @@
-import { compareText } from '#lib/compareText'
+import { compareText } from '#lib/domain'
 
 export const SPANISH_DICTIONARY_SEED_VERSION = 2
 export const SPANISH_DICTIONARY_LEMMA_LIMIT = 10000

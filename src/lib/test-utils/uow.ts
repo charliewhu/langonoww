@@ -5,7 +5,7 @@ import {
 	seedDefaults,
 } from '#lib/adapters/db'
 import { TinybaseRepository } from '#lib/adapters/repository'
-import { createUow } from '#lib/services/uow'
+import { createUow } from '#lib/adapters/uow'
 
 export function createTestUow(
 	store = createStoreWithSchema(),

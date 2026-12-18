@@ -13,17 +13,6 @@ describe('MockUnitOfWork', () => {
 		return { uow, reader }
 	}
 
-	it('rolls back uncommitted work by default', async () => {
-		const { uow, reader } = setup()
-
-		await uow.execute(async (uow) => {
-			reader.addText({ title: 'title', content: 'hello world' })
-			uow.readers.save(reader)
-		})
-
-		expect(uow.readers.get('1:es')?.texts).toHaveLength(0)
-	})
-
 	it('rolls back when work throws', async () => {
 		const { uow, reader } = setup()
 
@@ -31,7 +20,6 @@ describe('MockUnitOfWork', () => {
 			uow.execute(async (uow) => {
 				reader.addText({ title: 'title', content: 'hello world' })
 				uow.readers.save(reader)
-				await uow.commit()
 				throw new Error('boom')
 			}),
 		).rejects.toThrow('boom')
@@ -39,13 +27,12 @@ describe('MockUnitOfWork', () => {
 		expect(uow.readers.get('1:es')?.texts).toHaveLength(0)
 	})
 
-	it('keeps committed work', async () => {
+	it('keeps work automatically when work resolves', async () => {
 		const { uow, reader } = setup()
 
 		await uow.execute(async (uow) => {
 			reader.addText({ title: 'title', content: 'hello world' })
 			uow.readers.save(reader)
-			await uow.commit()
 		})
 
 		expect(uow.readers.get('1:es')?.texts).toHaveLength(1)

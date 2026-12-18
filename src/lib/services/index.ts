@@ -1,20 +1,7 @@
 import * as domain from '#lib/domain'
+import type { IUnitOfWork } from './ports'
 
-export interface IRepository<T> {
-	get(id: string): T | undefined
-	save(entity: T): void
-}
-
-export interface IDictionaryRepository {
-	get(language: domain.Language): domain.Dictionary | undefined
-}
-
-export interface IUnitOfWork {
-	readers: IRepository<domain.Reader>
-	dictionaries: IDictionaryRepository
-	execute<T>(work: (uow: IUnitOfWork) => Promise<T>): Promise<T>
-	commit(): Promise<void>
-}
+export type { IDictionaryRepository, IReaderRepository, IRepository, IUnitOfWork } from './ports'
 
 export interface TextCompletionSummary {
 	readonly newlyKnownCount: number
@@ -130,7 +117,6 @@ export async function markWordDifficult(uow: IUnitOfWork, readerId: string, id: 
 
 		getWord(reader, id).markAsDifficult()
 		uow.readers.save(reader)
-		await uow.commit()
 	})
 }
 
@@ -140,7 +126,6 @@ export async function markWordKnown(uow: IUnitOfWork, readerId: string, id: stri
 
 		getWord(reader, id).markAsKnown()
 		uow.readers.save(reader)
-		await uow.commit()
 	})
 }
 
@@ -150,7 +135,6 @@ export async function markWordUnknown(uow: IUnitOfWork, readerId: string, id: st
 
 		getWord(reader, id).markAsUnknown()
 		uow.readers.save(reader)
-		await uow.commit()
 	})
 }
 
@@ -165,7 +149,6 @@ export async function completeText(uow: IUnitOfWork, readerId: string, id: strin
 		const summary = buildTextCompletionSummary(text)
 
 		uow.readers.save(reader)
-		await uow.commit()
 		return summary
 	})
 }
@@ -191,7 +174,6 @@ export async function createText(
 		const text = reader.addText(payload)
 
 		uow.readers.save(reader)
-		await uow.commit()
 		return text
 	})
 

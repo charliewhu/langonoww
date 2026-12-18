@@ -17,13 +17,13 @@ describe('tinybase uow', () => {
 		;({ store, uow } = createTestUow())
 	})
 
-	it('rolls back uncommitted by default', async () => {
+	it('commits work automatically when it resolves', async () => {
 		await uow.execute(async () => {
 			store.addRow('words', { reader: '1:es', name: 'name' })
 		})
 
-		// database should be empty
-		expect(Object.keys(store.getTable('words'))).toHaveLength(0)
+		// database should have rows
+		expect(Object.keys(store.getTable('words'))).not.toHaveLength(0)
 	})
 
 	it('rolls back on error', async () => {
@@ -38,39 +38,7 @@ describe('tinybase uow', () => {
 		expect(Object.keys(store.getTable('words'))).toHaveLength(0)
 	})
 
-	it('commits data', async () => {
-		await uow.execute(async (uow) => {
-			store.addRow('words', { reader: '1:es', name: 'name' })
-			await uow.commit()
-		})
-
-		// database should have rows
-		expect(Object.keys(store.getTable('words'))).not.toHaveLength(0)
-	})
-
-	it('rolls back when work throws after committing', async () => {
-		await expect(
-			uow.execute(async (uow) => {
-				store.addRow('words', { reader: '1:es', name: 'name' })
-				await uow.commit()
-				throw new Error('after commit')
-			}),
-		).rejects.toThrow('after commit')
-
-		expect(Object.keys(store.getTable('words'))).toHaveLength(0)
-	})
-
-	it('does not finish a transaction when committing outside execute', async () => {
-		store.startTransaction()
-		store.addRow('words', { reader: '1:es', name: 'name' })
-
-		await uow.commit()
-		store.finishTransaction(() => true)
-
-		expect(Object.keys(store.getTable('words'))).toHaveLength(0)
-	})
-
-	it('persists committed changes after the transaction finishes', async () => {
+	it('persists exactly once when work resolves', async () => {
 		const persist = vi.fn(async () => {})
 		const persistedStore = createStoreWithSchema()
 		const persistedUow = createTestUow(
@@ -79,9 +47,9 @@ describe('tinybase uow', () => {
 			persist,
 		).uow
 
-		await persistedUow.execute(async (uow) => {
+		await persistedUow.execute(async () => {
 			persistedStore.addRow('words', { reader: '1:es', name: 'name' })
-			await uow.commit()
+			persistedStore.addRow('words', { reader: '1:es', name: 'other' })
 		})
 
 		expect(persist).toHaveBeenCalledTimes(1)
@@ -96,11 +64,15 @@ describe('tinybase uow', () => {
 			persist,
 		).uow
 
-		await persistedUow.execute(async () => {
-			persistedStore.addRow('words', { reader: '1:es', name: 'name' })
-		})
+		await expect(
+			persistedUow.execute(async () => {
+				persistedStore.addRow('words', { reader: '1:es', name: 'name' })
+				throw new Error('boom')
+			}),
+		).rejects.toThrow('boom')
 
 		expect(persist).not.toHaveBeenCalled()
+		expect(Object.keys(persistedStore.getTable('words'))).toHaveLength(0)
 	})
 
 	it('wires repositories to the given reading and dictionary stores', () => {
@@ -123,9 +95,8 @@ describe('tinybase uow', () => {
 		const persist = vi.fn(async () => {})
 		const persistedUow = createTestUow(readingStore, dictionaryStore, persist).uow
 
-		await persistedUow.execute(async (uow) => {
+		await persistedUow.execute(async () => {
 			readingStore.addRow('words', { reader: '1:es', name: 'hola' })
-			await uow.commit()
 		})
 
 		expect(persist).toHaveBeenCalledTimes(1)

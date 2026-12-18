@@ -757,6 +757,31 @@ describe('services', () => {
 		})
 	})
 
+	describe('transactions', () => {
+		it('rolls back word changes when a command fails before saving', async () => {
+			const newText = await services.createText(uow, readerId, { title, content: 'hola' })
+			const wordId = newText.words[0].word!.id
+			const originalSave = uow.readers.save.bind(uow.readers)
+			uow.readers.save = () => {
+				throw new Error('save failed')
+			}
+
+			await expect(services.markWordKnown(uow, readerId, wordId)).rejects.toThrow('save failed')
+
+			uow.readers.save = originalSave
+			expect(uow.readers.get(readerId)?.words[0].status).toEqual('unknown')
+		})
+
+		it('commits command changes when work resolves', async () => {
+			const newText = await services.createText(uow, readerId, { title, content: 'hola' })
+			const wordId = newText.words[0].word!.id
+
+			await services.markWordKnown(uow, readerId, wordId)
+
+			expect(uow.readers.get(readerId)?.words[0].status).toEqual('known')
+		})
+	})
+
 	describe('mark word errors', () => {
 		it('markWordDifficult throws when reader is missing', async () => {
 			const emptyUow = new MockUnitOfWork()
