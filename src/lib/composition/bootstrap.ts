@@ -1,6 +1,9 @@
 import { openPersistedStore } from '#lib/adapters/db'
+import { TinybaseDictionaryRepository } from '#lib/adapters/dictionaryRepository'
 import type { DictionarySeed } from '#lib/adapters/dictionaryStore'
-import { createRuntime } from '#lib/runtime/runtime'
+import { TinybaseRepository } from '#lib/adapters/repository'
+import { createReactiveReadingTables } from '#lib/adapters/tinybase'
+import { createUow } from '#lib/adapters/uow'
 import { createServices } from '#lib/services'
 import { appDictionarySeedConfig, appReadingDefaults } from './defaults'
 
@@ -25,8 +28,10 @@ export async function bootstrap({
 		dictionarySeedVersion: dictionarySeedVersion ?? appDictionarySeedConfig.seedVersion,
 		loadDictionarySeed: loadDictionarySeed ?? appDictionarySeedConfig.loadSeed,
 	})
-	const runtime = createRuntime(store, dictionaryStore, persist)
-	const services = createServices({ uow: runtime.uow, dictionaries: runtime.dictionaries })
+	const readers = new TinybaseRepository(store, createReactiveReadingTables(store))
+	const dictionaries = new TinybaseDictionaryRepository(dictionaryStore)
+	const uow = createUow({ store, readers, persist })
+	const services = createServices({ uow, dictionaries })
 
-	return { services, uow: runtime.uow }
+	return { services }
 }

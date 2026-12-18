@@ -96,12 +96,14 @@ describe('composition bootstrap', () => {
 		const dictionaryDb = trackDatabase('bootstrap-dictionary')
 		const seed = createSpanishDictionarySeed()
 
-		const { services } = await bootstrap({
+		const result = await bootstrap({
 			readingDatabaseName: readingDb,
 			dictionaryDatabaseName: dictionaryDb,
 			dictionarySeedVersion: seed.version,
 			loadDictionarySeed: async () => seed,
 		})
+		expect(Object.keys(result)).toEqual(['services'])
+		const { services } = result
 
 		const reading = await readRawTables(readingDb)
 		expect(reading.users).toEqual({ '1': { id: '1' } })

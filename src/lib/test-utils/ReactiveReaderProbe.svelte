@@ -1,9 +1,8 @@
 <script lang="ts">
-	import * as services from '#lib/services'
-	import { getUow } from '#lib/runtime/context'
+	import { getServices } from '#lib/composition/context'
 
-	const uow = getUow()
-	let reader = $derived(services.getReader(uow, '1:es'))
+	const services = getServices()
+	let reader = $derived(services.reader.getReader('1:es'))
 </script>
 
 <ul>

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import * as domain from '#lib/domain'
-import { MockUnitOfWork } from './test-utils'
+import { MockUnitOfWork } from './services'
 
 describe('MockUnitOfWork', () => {
 	it('exposes only the Reader repository and transaction scope', () => {

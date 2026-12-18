@@ -7,7 +7,7 @@ import {
 	createTextService,
 	createWordService,
 } from '#lib/services'
-import { MockDictionaryRepository, MockUnitOfWork } from './test-utils'
+import { MockDictionaryRepository, MockUnitOfWork } from '#lib/test-utils/services'
 
 const spanish = new domain.Language({ code: 'es', name: 'Spanish' })
 const readerId = '1:es'
