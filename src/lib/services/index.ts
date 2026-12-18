@@ -1,6 +1,6 @@
 import type * as domain from '#lib/domain'
 import { createDictionaryService } from './dictionary'
-import type { IUnitOfWork } from './ports'
+import type { IDictionaryRepository, IUnitOfWork } from './ports'
 import { createReaderService } from './reader'
 import { createTextService } from './text'
 import { createWordService } from './word'
@@ -39,16 +39,24 @@ export async function getWords(uow: IUnitOfWork, readerId: string) {
 	return createWordService(uow).getWords(readerId)
 }
 
-export function getDictionary(uow: IUnitOfWork, language: domain.Language) {
-	return createDictionaryService(uow.dictionaries).getDictionary(language)
+export function getDictionary(dictionaries: IDictionaryRepository, language: domain.Language) {
+	return createDictionaryService(dictionaries).getDictionary(language)
 }
 
-export function lookupDictionaryEntries(uow: IUnitOfWork, language: domain.Language, word: string) {
-	return createDictionaryService(uow.dictionaries).lookupDictionaryEntries(language, word)
+export function lookupDictionaryEntries(
+	dictionaries: IDictionaryRepository,
+	language: domain.Language,
+	word: string,
+) {
+	return createDictionaryService(dictionaries).lookupDictionaryEntries(language, word)
 }
 
-export function lookupTranslations(uow: IUnitOfWork, language: domain.Language, word: string) {
-	return createDictionaryService(uow.dictionaries).lookupTranslations(language, word)
+export function lookupTranslations(
+	dictionaries: IDictionaryRepository,
+	language: domain.Language,
+	word: string,
+) {
+	return createDictionaryService(dictionaries).lookupTranslations(language, word)
 }
 
 export async function getKnownWordsCount(uow: IUnitOfWork, readerId: string) {

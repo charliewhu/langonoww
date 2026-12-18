@@ -94,11 +94,9 @@ export class MockDictionaryRepository implements IDictionaryRepository {
 
 export class MockUnitOfWork implements IUnitOfWork {
 	readers: MockRepository<domain.Reader>
-	dictionaries: MockDictionaryRepository
 
 	constructor() {
 		this.readers = new MockRepository<domain.Reader>(cloneReader)
-		this.dictionaries = new MockDictionaryRepository()
 	}
 
 	async execute<T>(work: (uow: IUnitOfWork) => Promise<T>): Promise<T> {

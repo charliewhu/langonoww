@@ -12,7 +12,7 @@ export function createRuntime(
 	const readers = new TinybaseRepository(store, createReactiveReadingTables(store))
 	const dictionaries = new TinybaseDictionaryRepository(dictionaryStore)
 	return {
-		uow: createUow({ store, readers, dictionaries, persist }),
+		uow: createUow({ store, readers, persist }),
 		readers,
 		dictionaries,
 	}

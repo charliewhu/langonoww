@@ -1,20 +1,16 @@
-import type { IDictionaryRepository, IReaderRepository, IUnitOfWork } from '#lib/services/ports'
+import type { IReaderRepository, IUnitOfWork } from '#lib/services/ports'
 import type { ReadingStore } from './db'
 
 interface UowDependencies {
 	store: ReadingStore
 	readers: IReaderRepository
-	dictionaries: IDictionaryRepository
 	persist?: () => Promise<unknown>
 }
 
-export function createUow({ store, readers, dictionaries, persist }: UowDependencies) {
+export function createUow({ store, readers, persist }: UowDependencies) {
 	const unitOfWork: IUnitOfWork = {
 		get readers() {
 			return readers
-		},
-		get dictionaries() {
-			return dictionaries
 		},
 		execute,
 	}

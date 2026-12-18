@@ -1,4 +1,3 @@
-import { TinybaseDictionaryRepository } from '#lib/adapters/dictionaryRepository'
 import {
 	createDictionaryStoreWithSchema,
 	createStoreWithSchema,
@@ -15,6 +14,5 @@ export function createTestUow(
 ) {
 	seedDefaults(store, appReadingDefaults())
 	const readers = new TinybaseRepository(store)
-	const dictionaries = new TinybaseDictionaryRepository(dictionaryStore)
-	return { store, dictionaryStore, uow: createUow({ store, readers, dictionaries, persist }) }
+	return { store, dictionaryStore, uow: createUow({ store, readers, persist }) }
 }
