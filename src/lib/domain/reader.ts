@@ -1,0 +1,449 @@
+import { Language } from './language'
+import { User } from './user'
+import {
+	assertArray,
+	assertNonEmptyString,
+	assertOptionalTimestamp,
+	assertOrder,
+	assertPresentString,
+	assertStringArray,
+	assertUniqueIds,
+} from './validation'
+
+export function readerIdFor(userId: string, languageCode: string) {
+	assertNonEmptyString(userId, 'user id')
+	assertNonEmptyString(languageCode, 'language code')
+	return `${userId}:${languageCode}`
+}
+
+export type WordStatus = 'known' | 'unknown' | 'difficult'
+
+export type TokenKind = 'word' | 'whitespace' | 'newline' | 'punctuation'
+
+export interface Token {
+	readonly kind: TokenKind
+	readonly value: string
+}
+
+const WORD_STATUSES: readonly WordStatus[] = ['known', 'unknown', 'difficult']
+
+export class Reader {
+	readonly id: string
+	readonly user: User
+	readonly language: Language
+	#texts: Text[]
+	#words: Word[]
+
+	private constructor({
+		user,
+		language,
+		texts,
+		words,
+	}: {
+		user: User
+		language: Language
+		texts: readonly Text[]
+		words: readonly Word[]
+	}) {
+		this.user = user
+		this.language = language
+		this.id = readerIdFor(user.id, language.code)
+		this.#texts = [...texts]
+		this.#words = [...words]
+	}
+
+	static create({ user, language }: { user: User; language: Language }) {
+		if (!(user instanceof User)) throw new Error('Invalid reader user')
+		if (!(language instanceof Language)) throw new Error('Invalid reader language')
+
+		return new Reader({ user, language, texts: [], words: [] })
+	}
+
+	static reconstitute({
+		user,
+		language,
+		texts,
+		words,
+	}: {
+		user: User
+		language: Language
+		texts: readonly Text[]
+		words: readonly Word[]
+	}) {
+		if (!(user instanceof User)) throw new Error('Invalid reader user')
+		if (!(language instanceof Language)) throw new Error('Invalid reader language')
+		assertArray(texts, 'reader texts')
+		assertArray(words, 'reader words')
+		if (!texts.every((text) => text instanceof Text)) throw new Error('Invalid reader texts')
+		if (!words.every((word) => word instanceof Word)) throw new Error('Invalid reader words')
+		assertUniqueIds(texts, 'text')
+		assertUniqueIds(words, 'word')
+
+		return new Reader({ user, language, texts, words })
+	}
+
+	addText({ id, title, content }: { id?: string; title: string; content: string }) {
+		assertNonEmptyString(title, 'text title')
+		assertPresentString(content, 'text content')
+
+		const tokens = tokenize(content)
+		const words = tokens.map(({ kind, value }, index) =>
+			TextWord.create({
+				name: value,
+				order: index,
+				word: kind === 'word' ? this.findOrCreateWord(value) : undefined,
+			}),
+		)
+		const newText = Text.create({ id, title, content, words })
+
+		this.#texts.push(newText)
+		return newText
+	}
+
+	get texts(): readonly Text[] {
+		return [...this.#texts]
+	}
+
+	get words(): readonly Word[] {
+		return [...this.#words]
+	}
+
+	private findOrCreateWord(raw: string) {
+		// handle punctuation/spaces
+		if (!Word.isWord(raw)) return undefined
+
+		const normalised = raw.toLowerCase()
+		let word = this.#words.find((w) => w.name == normalised)
+
+		if (!word) {
+			word = Word.create({ name: normalised })
+			this.#words.push(word)
+		}
+		return word
+	}
+}
+
+export function tokenize(content: string) {
+	return content
+		.split(/(?=[\s:;,!?."()<>])|(?<=[\s:;,!?."()<>])/)
+		.filter(Boolean)
+		.map((value) => ({ kind: classifyToken(value), value }))
+}
+
+function classifyToken(raw: string) {
+	if (raw === '\n') return 'newline'
+	if (/^\s+$/.test(raw)) return 'whitespace'
+	if (Word.isWord(raw)) return 'word'
+	return 'punctuation'
+}
+
+export class Text {
+	readonly id: string
+	readonly title: string
+	readonly content: string
+	#words: TextWord[]
+	#firstCompletedAt: number | undefined
+	#lastCompletedAt: number | undefined
+	#completionCount: number
+	#lastNewlyKnownWordIds: string[]
+
+	private constructor({
+		id,
+		title,
+		content,
+		words,
+		firstCompletedAt,
+		lastCompletedAt,
+		completionCount = 0,
+		lastNewlyKnownWordIds = [],
+	}: {
+		id: string
+		title: string
+		content: string
+		words: readonly TextWord[]
+		firstCompletedAt?: number
+		lastCompletedAt?: number
+		completionCount?: number
+		lastNewlyKnownWordIds?: readonly string[]
+	}) {
+		if (!Number.isInteger(completionCount) || completionCount < 0) {
+			throw new Error('Invalid text completion count')
+		}
+		assertOptionalTimestamp(firstCompletedAt, 'text first completion timestamp')
+		assertOptionalTimestamp(lastCompletedAt, 'text last completion timestamp')
+		assertStringArray(lastNewlyKnownWordIds, 'text newly known word ids')
+		if (completionCount > 0 && (firstCompletedAt === undefined || lastCompletedAt === undefined)) {
+			throw new Error('Completed text must have completion timestamps')
+		}
+
+		this.id = id
+		this.title = title
+		this.content = content
+		this.#words = [...words]
+		this.#firstCompletedAt = firstCompletedAt
+		this.#lastCompletedAt = lastCompletedAt
+		this.#completionCount = completionCount
+		this.#lastNewlyKnownWordIds = [...lastNewlyKnownWordIds]
+	}
+
+	static create({
+		id = crypto.randomUUID(),
+		title,
+		content,
+		words = [],
+	}: {
+		id?: string
+		title: string
+		content: string
+		words?: readonly TextWord[]
+	}) {
+		assertNonEmptyString(id, 'text id')
+		assertNonEmptyString(title, 'text title')
+		assertPresentString(content, 'text content')
+		assertArray(words, 'text words')
+		if (!words.every((word) => word instanceof TextWord)) throw new Error('Invalid text words')
+
+		return new Text({ id, title, content, words })
+	}
+
+	static reconstitute({
+		id,
+		title,
+		content,
+		words,
+		firstCompletedAt,
+		lastCompletedAt,
+		completionCount = 0,
+		lastNewlyKnownWordIds = [],
+	}: {
+		id: string
+		title: string
+		content: string
+		words: readonly TextWord[]
+		firstCompletedAt?: number
+		lastCompletedAt?: number
+		completionCount?: number
+		lastNewlyKnownWordIds?: readonly string[]
+	}) {
+		assertNonEmptyString(id, 'text id')
+		assertNonEmptyString(title, 'text title')
+		assertPresentString(content, 'text content')
+		assertArray(words, 'text words')
+		if (!words.every((word) => word instanceof TextWord)) throw new Error('Invalid text words')
+		assertUniqueIds(words, 'text word')
+
+		return new Text({
+			id,
+			title,
+			content,
+			words,
+			firstCompletedAt,
+			lastCompletedAt,
+			completionCount,
+			lastNewlyKnownWordIds,
+		})
+	}
+
+	get words(): readonly TextWord[] {
+		return [...this.#words]
+	}
+
+	get completed() {
+		return this.#completionCount > 0
+	}
+
+	get firstCompletedAt() {
+		return this.#firstCompletedAt
+	}
+
+	get lastCompletedAt() {
+		return this.#lastCompletedAt
+	}
+
+	get completionCount() {
+		return this.#completionCount
+	}
+
+	get lastNewlyKnownWordIds(): readonly string[] {
+		return [...this.#lastNewlyKnownWordIds]
+	}
+
+	complete() {
+		const occurrences = new Map<Word, number>()
+		for (const { word } of this.#words) {
+			if (!word) continue
+			occurrences.set(word, (occurrences.get(word) ?? 0) + 1)
+		}
+
+		const newlyKnownWords = [...occurrences.keys()].filter((word) => word.status === 'unknown')
+
+		for (const [word, count] of occurrences) {
+			word.recordCompletion(count)
+		}
+
+		this.#lastNewlyKnownWordIds = newlyKnownWords.map((word) => word.id)
+
+		const now = Date.now()
+		this.#firstCompletedAt ??= now
+		this.#lastCompletedAt = now
+		this.#completionCount += 1
+	}
+}
+
+export class TextWord {
+	// container to map ordered Words to Text content
+	readonly id: string
+	readonly name: string // raw 'word' element from Text eg 'This' or ','
+	readonly order: number // ordered position in text content
+	readonly kind: TokenKind
+	readonly word: Word | undefined
+
+	private constructor({
+		id,
+		name,
+		order,
+		word,
+	}: {
+		id: string
+		name: string
+		order: number
+		word?: Word
+	}) {
+		this.id = id
+		this.name = name
+		this.order = order
+		this.kind = classifyToken(name)
+		this.word = word
+	}
+
+	static create({
+		id = crypto.randomUUID(),
+		name,
+		order,
+		word,
+	}: {
+		id?: string
+		name: string
+		order: number
+		word?: Word
+	}) {
+		assertNonEmptyString(id, 'text word id')
+		assertPresentString(name, 'text word name')
+		assertOrder(order, 'text word order')
+		if (word !== undefined && !(word instanceof Word)) throw new Error('Invalid text word')
+
+		return new TextWord({ id, name, order, word })
+	}
+
+	static reconstitute({
+		id,
+		name,
+		order,
+		word,
+	}: {
+		id: string
+		name: string
+		order: number
+		word?: Word
+	}) {
+		assertNonEmptyString(id, 'text word id')
+		assertPresentString(name, 'text word name')
+		assertOrder(order, 'text word order')
+		if (word !== undefined && !(word instanceof Word)) throw new Error('Invalid text word')
+
+		return new TextWord({ id, name, order, word })
+	}
+}
+
+export class Word {
+	readonly id: string
+	readonly name: string
+	#status: WordStatus
+	#seenCount: number
+
+	private constructor({
+		id,
+		name,
+		status,
+		seenCount = 0,
+	}: {
+		id: string
+		name: string
+		status: WordStatus
+		seenCount?: number
+	}) {
+		if (!Number.isInteger(seenCount) || seenCount < 0) throw new Error('Invalid word seen count')
+
+		this.id = id
+		this.name = name.toLowerCase()
+		this.#status = status
+		this.#seenCount = seenCount
+	}
+
+	static create({ id = crypto.randomUUID(), name }: { id?: string; name: string }) {
+		assertNonEmptyString(id, 'word id')
+		assertNonEmptyString(name, 'word name')
+
+		return new Word({ id, name, status: 'unknown' })
+	}
+
+	static reconstitute({
+		id,
+		name,
+		status,
+		seenCount = 0,
+	}: {
+		id: string
+		name: string
+		status: WordStatus
+		seenCount?: number
+	}) {
+		assertNonEmptyString(id, 'word id')
+		assertNonEmptyString(name, 'word name')
+		if (!WORD_STATUSES.includes(status)) throw new Error(`Invalid word status: ${status}`)
+
+		return new Word({ id, name, status, seenCount })
+	}
+
+	get status() {
+		return this.#status
+	}
+
+	get seenCount() {
+		return this.#seenCount
+	}
+
+	static isWord(raw: string) {
+		return /^\p{L}+(?:['’-]\p{L}+)*$/u.test(raw)
+	}
+
+	#recordSeen(count = 1) {
+		if (!Number.isInteger(count) || count < 0) throw new Error('Invalid seen increment')
+		this.#seenCount += count
+	}
+
+	recordCompletion(occurrenceCount: number) {
+		if (!Number.isInteger(occurrenceCount) || occurrenceCount < 1) {
+			throw new Error('Invalid word occurrence count')
+		}
+		if (this.#status === 'unknown') this.#status = 'known'
+		this.#recordSeen(occurrenceCount)
+	}
+
+	markAsKnown() {
+		if (this.#status === 'known') return
+		if (this.#status === 'unknown') this.#recordSeen()
+		this.#status = 'known'
+	}
+
+	markAsDifficult() {
+		if (this.#status === 'difficult') return
+		if (this.#status === 'unknown') this.#recordSeen()
+		this.#status = 'difficult'
+	}
+
+	markAsUnknown() {
+		if (this.#status === 'unknown') return
+		this.#status = 'unknown'
+	}
+}

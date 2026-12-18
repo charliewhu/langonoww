@@ -102,7 +102,10 @@ describe('texts list', () => {
 		const lastCompletedAt = Date.parse('2026-01-03T12:00:00.000Z')
 
 		await renderTextsPage(async (uow) => {
-			const reader = domain.Reader.create()
+			const reader = domain.Reader.create({
+				user: domain.User.reconstitute({ id: '1' }),
+				language: new domain.Language({ code: 'es', name: 'Spanish' }),
+			})
 			const completedSource = reader.addText({
 				id: 'completed',
 				title: 'completed',
@@ -122,7 +125,7 @@ describe('texts list', () => {
 			uow.readers.save(
 				domain.Reader.reconstitute({
 					user: domain.User.reconstitute({ id: '1' }),
-					language: domain.Language.find('es')!,
+					language: new domain.Language({ code: 'es', name: 'Spanish' }),
 					texts: [completed, incomplete],
 					words: [...reader.words],
 				}),

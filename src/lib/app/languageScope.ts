@@ -1,10 +1,12 @@
-import { DEFAULT_LANGUAGE_CODE, DEFAULT_USER_ID, Language, readerIdFor } from '#lib/domain'
+import { readerIdFor } from '#lib/domain'
+import { DEFAULT_LANGUAGE, DEFAULT_USER, findLanguage } from './languages'
 
 export function languageScope(requestedLanguage: string | undefined) {
-	const lang =
-		requestedLanguage && Language.find(requestedLanguage)
-			? requestedLanguage
-			: DEFAULT_LANGUAGE_CODE
+	const language = findLanguage(requestedLanguage) ?? DEFAULT_LANGUAGE
 
-	return { lang, readerId: readerIdFor(DEFAULT_USER_ID, lang) }
+	return {
+		language,
+		languageCode: language.code,
+		readerId: readerIdFor(DEFAULT_USER.id, language.code),
+	}
 }

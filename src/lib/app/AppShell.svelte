@@ -11,7 +11,7 @@
 	const uow = getUow()
 
 	let scope = $derived(languageScope(page.params.lang))
-	let lang = $derived(scope.lang)
+	let languageCode = $derived(scope.languageCode)
 	let readerId = $derived(scope.readerId)
 
 	let knownWordsCount = $derived(services.getKnownWordsCount(uow, readerId))
@@ -21,17 +21,19 @@
 <div class="min-h-screen bg-base-100">
 	<nav class="navbar z-100 bg-base-200">
 		<div class="flex-1">
-			<a href={resolve('/[lang]/texts', { lang })} class="btn btn-ghost text-xl">Langonow</a>
+			<a href={resolve('/[lang]/texts', { lang: languageCode })} class="btn btn-ghost text-xl">
+				Langonow
+			</a>
 		</div>
 		<div class="navbar-end">
 			<ul class="menu menu-horizontal px-1">
-				<!-- <li><a href={resolve('/[lang]/texts', { lang })}>Texts</a></li> -->
+				<!-- <li><a href={resolve('/[lang]/texts', { lang: languageCode })}>Texts</a></li> -->
 				<li>
 					<details>
 						<summary>Menu</summary>
 						<ul class="rounded-t-none bg-base-200 p-2">
-							<li><a href={resolve('/[lang]/texts', { lang })}>Texts</a></li>
-							<li><a href={resolve('/[lang]/words', { lang })}>Words</a></li>
+							<li><a href={resolve('/[lang]/texts', { lang: languageCode })}>Texts</a></li>
+							<li><a href={resolve('/[lang]/words', { lang: languageCode })}>Words</a></li>
 						</ul>
 					</details>
 				</li>

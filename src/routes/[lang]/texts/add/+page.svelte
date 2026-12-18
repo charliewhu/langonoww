@@ -9,7 +9,7 @@
 
 	const uow = getUow()
 	let scope = $derived(languageScope(page.params.lang))
-	let lang = $derived(scope.lang)
+	let languageCode = $derived(scope.languageCode)
 	let readerId = $derived(scope.readerId)
 
 	let title = $state('')
@@ -18,12 +18,15 @@
 	async function addText(event: Event) {
 		event.preventDefault()
 		await services.createText(uow, readerId, { title, content })
-		await goto(resolve('/[lang]/texts', { lang }))
+		await goto(resolve('/[lang]/texts', { lang: languageCode }))
 	}
 </script>
 
 <div class="mb-4">
-	<a href={resolve('/[lang]/texts', { lang })} class="link text-base-content/50 link-hover">
+	<a
+		href={resolve('/[lang]/texts', { lang: languageCode })}
+		class="link text-base-content/50 link-hover"
+	>
 		Back to texts
 	</a>
 </div>

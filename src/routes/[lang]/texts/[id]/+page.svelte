@@ -8,7 +8,8 @@
 
 	const uow = getUow()
 	let scope = $derived(languageScope(page.params.lang))
-	let lang = $derived(scope.lang)
+	let languageCode = $derived(scope.languageCode)
+	let language = $derived(scope.language)
 	let id = $derived(page.params.id!)
 	let readerId = $derived(scope.readerId)
 
@@ -16,7 +17,7 @@
 
 	async function complete() {
 		await services.completeText(uow, readerId, id)
-		await goto(resolve('/[lang]/texts/[id]/completed', { lang, id }))
+		await goto(resolve('/[lang]/texts/[id]/completed', { lang: languageCode, id }))
 	}
 
 	const buttonStyle = 'rounded px-0.5 my-1'
@@ -34,7 +35,7 @@
 
 	function translationLinesFor(wordName: string) {
 		const lines: string[] = []
-		for (const translation of services.lookupTranslations(uow, lang, wordName)) {
+		for (const translation of services.lookupTranslations(uow, language, wordName)) {
 			const line = translation.format()
 			if (lines.includes(line)) continue
 			lines.push(line)
@@ -47,8 +48,9 @@
 {#if !text}
 	<p>Loading...</p>
 {:else}
+	{@const stats = services.getTextUnfamiliarStats(text)}
 	<p class="mb-2 text-sm text-base-content/60" data-testid="text-stats">
-		{`${text.unfamiliarCount} unfamiliar · ${text.unfamiliarPercentage}%`}
+		{`${stats.unfamiliarCount} unfamiliar · ${stats.unfamiliarPercentage}%`}
 	</p>
 	<div class="mb-6">
 		{#each text.words as word (word.id)}

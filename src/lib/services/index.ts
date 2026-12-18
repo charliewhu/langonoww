@@ -16,6 +16,13 @@ export interface IUnitOfWork {
 	commit(): Promise<void>
 }
 
+export interface TextCompletionSummary {
+	readonly newlyKnownCount: number
+	readonly newlyKnownWords: readonly domain.Word[]
+	readonly remainingDifficultCount: number
+	readonly unfamiliarPercentage: number
+}
+
 // Getters
 
 export function getReader(uow: IUnitOfWork, id: string) {
@@ -31,11 +38,44 @@ export async function getText(uow: IUnitOfWork, readerId: string, id: string) {
 	return reader.texts.find((t) => t.id === id)
 }
 
-export async function getTextCompletionOutcome(uow: IUnitOfWork, readerId: string, id: string) {
+export function getTextUnfamiliarStats(text: domain.Text) {
+	const wordOccurrences = text.words.filter(({ word }) => word)
+	if (wordOccurrences.length === 0) {
+		return { unfamiliarCount: 0, unfamiliarPercentage: 0 }
+	}
+	const unfamiliarCount = wordOccurrences.filter(({ word }) => word!.status !== 'known').length
+
+	return {
+		unfamiliarCount,
+		unfamiliarPercentage: Math.round((unfamiliarCount / wordOccurrences.length) * 100),
+	}
+}
+
+function buildTextCompletionSummary(text: domain.Text) {
+	const wordsById = new Map<string, domain.Word>()
+	for (const { word } of text.words) {
+		if (word && !wordsById.has(word.id)) wordsById.set(word.id, word)
+	}
+	const newlyKnownWords = text.lastNewlyKnownWordIds.flatMap((id) => {
+		const word = wordsById.get(id)
+		return word ? [word] : []
+	})
+
+	return {
+		newlyKnownCount: newlyKnownWords.length,
+		newlyKnownWords,
+		remainingDifficultCount: Array.from(wordsById.values()).filter(
+			(word) => word.status === 'difficult',
+		).length,
+		unfamiliarPercentage: getTextUnfamiliarStats(text).unfamiliarPercentage,
+	}
+}
+
+export async function getTextCompletionSummary(uow: IUnitOfWork, readerId: string, id: string) {
 	const text = await getText(uow, readerId, id)
 	if (!text) throw new Error('Text not found')
 
-	return text.lastCompletionOutcome
+	return buildTextCompletionSummary(text)
 }
 
 export async function getKnownWords(uow: IUnitOfWork, readerId: string) {
@@ -49,24 +89,18 @@ export async function getWords(uow: IUnitOfWork, readerId: string) {
 	return reader.words
 }
 
-export function getDictionary(uow: IUnitOfWork, languageCode: string) {
-	const language = domain.Language.find(languageCode)
-	if (!language) return undefined
+export function getDictionary(uow: IUnitOfWork, language: domain.Language) {
 	return uow.dictionaries.get(language)
 }
 
-export function lookupDictionaryEntries(uow: IUnitOfWork, languageCode: string, word: string) {
-	const dictionary = getDictionary(uow, languageCode)
+export function lookupDictionaryEntries(uow: IUnitOfWork, language: domain.Language, word: string) {
+	const dictionary = getDictionary(uow, language)
 	if (!dictionary) return []
 	return dictionary.lookup(word)
 }
 
-export function lookupTranslations(uow: IUnitOfWork, languageCode: string, word: string) {
-	return lookupDictionaryEntries(uow, languageCode, word).flatMap((entry) =>
-		entry.translations.map((text) =>
-			domain.Translation.create({ text, partOfSpeech: entry.partOfSpeech }),
-		),
-	)
+export function lookupTranslations(uow: IUnitOfWork, language: domain.Language, word: string) {
+	return lookupDictionaryEntries(uow, language, word).flatMap((entry) => entry.translations)
 }
 
 // Aggregations / Summaries
@@ -127,11 +161,12 @@ export async function completeText(uow: IUnitOfWork, readerId: string, id: strin
 		const text = reader.texts.find((t) => t.id === id)
 		if (!text) throw new Error('Cant find text')
 
-		const outcome = text.complete()
+		text.complete()
+		const summary = buildTextCompletionSummary(text)
 
 		uow.readers.save(reader)
 		await uow.commit()
-		return outcome
+		return summary
 	})
 }
 

@@ -13,7 +13,10 @@ describe('services', () => {
 
 	beforeEach(() => {
 		uow = new MockUnitOfWork()
-		reader = domain.Reader.create()
+		reader = domain.Reader.create({
+			user: domain.User.reconstitute({ id: '1' }),
+			language: new domain.Language({ code: 'es', name: 'Spanish' }),
+		})
 		uow.readers.save(reader)
 	})
 
@@ -136,7 +139,7 @@ describe('services', () => {
 			)
 		})
 
-		it('returns the completion outcome and persists it for the getter', async () => {
+		it('returns the completion summary and persists it for the getter', async () => {
 			const newText = await services.createText(uow, readerId, {
 				title,
 				content: 'uno dos dos tres, tres tres!',
@@ -145,21 +148,21 @@ describe('services', () => {
 			await services.markWordKnown(uow, readerId, word('uno').id)
 			await services.markWordDifficult(uow, readerId, word('dos').id)
 
-			const outcome = await services.completeText(uow, readerId, newText.id)
+			const summary = await services.completeText(uow, readerId, newText.id)
 
-			expect(outcome.newlyKnownCount).toEqual(1)
-			expect(outcome.newlyKnownWords.map((w) => w.name)).toEqual(['tres'])
-			expect(outcome.remainingDifficultCount).toEqual(1)
-			expect(outcome.unfamiliarPercentage).toEqual(33)
+			expect(summary.newlyKnownCount).toEqual(1)
+			expect(summary.newlyKnownWords.map((w) => w.name)).toEqual(['tres'])
+			expect(summary.remainingDifficultCount).toEqual(1)
+			expect(summary.unfamiliarPercentage).toEqual(33)
 
-			const persisted = await services.getTextCompletionOutcome(uow, readerId, newText.id)
+			const persisted = await services.getTextCompletionSummary(uow, readerId, newText.id)
 			expect(persisted.newlyKnownCount).toEqual(1)
 			expect(persisted.newlyKnownWords.map((w) => w.name)).toEqual(['tres'])
 			expect(persisted.remainingDifficultCount).toEqual(1)
 			expect(persisted.unfamiliarPercentage).toEqual(33)
 		})
 
-		it('returns fresh outcomes when re-completing a text', async () => {
+		it('returns fresh summaries when re-completing a text', async () => {
 			const newText = await services.createText(uow, readerId, {
 				title,
 				content: 'hola amigo',
@@ -172,7 +175,7 @@ describe('services', () => {
 
 			await services.markWordUnknown(uow, readerId, word('hola').id)
 			await services.completeText(uow, readerId, newText.id)
-			const second = await services.getTextCompletionOutcome(uow, readerId, newText.id)
+			const second = await services.getTextCompletionSummary(uow, readerId, newText.id)
 
 			expect(second.newlyKnownCount).toEqual(1)
 			expect(second.newlyKnownWords.map((w) => w.name)).toEqual(['hola'])
@@ -180,10 +183,101 @@ describe('services', () => {
 			expect(second.unfamiliarPercentage).toEqual(50)
 		})
 
-		it('throws when getting the completion outcome for a missing text', async () => {
-			await expect(services.getTextCompletionOutcome(uow, readerId, 'missing')).rejects.toThrow(
+		it('composes historical newly known words with live difficult and unfamiliar stats', async () => {
+			const newText = await services.createText(uow, readerId, {
+				title,
+				content: 'uno dos dos tres, tres tres!',
+			})
+			const word = (name: string) => uow.readers.get(readerId)!.words.find((w) => w.name === name)!
+			await services.markWordKnown(uow, readerId, word('uno').id)
+			await services.markWordDifficult(uow, readerId, word('dos').id)
+			await services.completeText(uow, readerId, newText.id)
+
+			await services.markWordUnknown(uow, readerId, word('tres').id)
+			const afterReopening = await services.getTextCompletionSummary(uow, readerId, newText.id)
+			expect(afterReopening.newlyKnownWords.map((w) => w.name)).toEqual(['tres'])
+			expect(afterReopening.newlyKnownCount).toEqual(1)
+			expect(afterReopening.remainingDifficultCount).toEqual(1)
+			expect(afterReopening.unfamiliarPercentage).toEqual(83)
+
+			await services.markWordKnown(uow, readerId, word('dos').id)
+			const afterResolvingDifficult = await services.getTextCompletionSummary(
+				uow,
+				readerId,
+				newText.id,
+			)
+			expect(afterResolvingDifficult.newlyKnownWords.map((w) => w.name)).toEqual(['tres'])
+			expect(afterResolvingDifficult.remainingDifficultCount).toEqual(0)
+			expect(afterResolvingDifficult.unfamiliarPercentage).toEqual(50)
+		})
+
+		it('throws when getting the completion summary for a missing text', async () => {
+			await expect(services.getTextCompletionSummary(uow, readerId, 'missing')).rejects.toThrow(
 				'Text not found',
 			)
+		})
+	})
+
+	describe('unfamiliar statistics', () => {
+		it('counts unfamiliar word occurrences and rounds the percentage', async () => {
+			const newText = await services.createText(uow, readerId, {
+				title,
+				content: 'Hello, hello world! The cat',
+			})
+			const word = (name: string) => uow.readers.get(readerId)!.words.find((w) => w.name === name)!
+			await services.markWordKnown(uow, readerId, word('hello').id)
+			await services.markWordDifficult(uow, readerId, word('world').id)
+			await services.markWordKnown(uow, readerId, word('the').id)
+
+			// Word occurrences: hello (known) x2, world (difficult), the (known), cat (unknown)
+			expect(services.getTextUnfamiliarStats(newText)).toEqual({
+				unfamiliarCount: 2,
+				unfamiliarPercentage: 40,
+			})
+		})
+
+		it('has zero unfamiliar count and percentage for a text with no words', async () => {
+			const text = await services.createText(uow, readerId, { title, content: '...!?' })
+
+			expect(services.getTextUnfamiliarStats(text)).toEqual({
+				unfamiliarCount: 0,
+				unfamiliarPercentage: 0,
+			})
+		})
+
+		it('rounds the unfamiliar percentage to the nearest whole percent', async () => {
+			const text = await services.createText(uow, readerId, {
+				title,
+				content: 'one two three',
+			})
+			const word = (name: string) => uow.readers.get(readerId)!.words.find((w) => w.name === name)!
+			await services.markWordKnown(uow, readerId, word('one').id)
+			await services.markWordKnown(uow, readerId, word('two').id)
+
+			expect(services.getTextUnfamiliarStats(text)).toEqual({
+				unfamiliarCount: 1,
+				unfamiliarPercentage: 33,
+			})
+		})
+
+		it('updates live as word statuses change even after completion', async () => {
+			const text = await services.createText(uow, readerId, { title, content: 'new content' })
+			const word = (name: string) => uow.readers.get(readerId)!.words.find((w) => w.name === name)!
+			await services.completeText(uow, readerId, text.id)
+			const completed = (await services.getText(uow, readerId, text.id))!
+
+			expect(services.getTextUnfamiliarStats(completed)).toEqual({
+				unfamiliarCount: 0,
+				unfamiliarPercentage: 0,
+			})
+
+			await services.markWordDifficult(uow, readerId, word('new').id)
+			const afterDifficult = (await services.getText(uow, readerId, text.id))!
+
+			expect(services.getTextUnfamiliarStats(afterDifficult)).toEqual({
+				unfamiliarCount: 1,
+				unfamiliarPercentage: 50,
+			})
 		})
 	})
 
@@ -626,9 +720,10 @@ describe('services', () => {
 
 	describe('language isolation', () => {
 		it('keeps Words, statuses, and seen counts independent per Language', async () => {
-			const frenchLanguage = domain.Language.create({ code: 'fr', name: 'French' })
-			const frenchReaderId = domain.readerIdFor(domain.DEFAULT_USER_ID, frenchLanguage.code)
-			uow.readers.save(domain.Reader.create({ language: frenchLanguage }))
+			const frenchLanguage = new domain.Language({ code: 'fr', name: 'French' })
+			const user = domain.User.reconstitute({ id: '1' })
+			const frenchReaderId = domain.readerIdFor(user.id, frenchLanguage.code)
+			uow.readers.save(domain.Reader.create({ user, language: frenchLanguage }))
 
 			const spanishText = await services.createText(uow, readerId, {
 				title: 'es',

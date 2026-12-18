@@ -7,7 +7,7 @@
 
 	const uow = getUow()
 	let scope = $derived(languageScope(page.params.lang))
-	let lang = $derived(scope.lang)
+	let languageCode = $derived(scope.languageCode)
 	let readerId = $derived(scope.readerId)
 	let reader = $derived(services.getReader(uow, readerId))
 
@@ -16,26 +16,32 @@
 	}
 </script>
 
-<a href={resolve('/[lang]/texts/add', { lang })} class="link">Add Text</a>
+<a href={resolve('/[lang]/texts/add', { lang: languageCode })} class="link">Add Text</a>
 
 {#if !reader}
 	<p class="text-center text-base-content/50">Loading texts...</p>
 {:else if !reader.texts}
 	<p class="text-center text-base-content/50">
 		No texts yet.
-		<a href={resolve('/[lang]/texts/add', { lang })} class="link">Add your first text</a>
+		<a href={resolve('/[lang]/texts/add', { lang: languageCode })} class="link">
+			Add your first text
+		</a>
 		.
 	</p>
 {:else}
 	<ul class="list">
 		{#each reader.texts as row (row.id)}
+			{@const stats = services.getTextUnfamiliarStats(row)}
 			<li class="list-row">
 				<div>
-					<a href={resolve('/[lang]/texts/[id]', { lang, id: row.id })} class="link link-hover">
+					<a
+						href={resolve('/[lang]/texts/[id]', { lang: languageCode, id: row.id })}
+						class="link link-hover"
+					>
 						{row.title}
 					</a>
 					<p class="text-sm text-base-content/60">
-						{`${row.unfamiliarCount} unfamiliar · ${row.unfamiliarPercentage}%`}
+						{`${stats.unfamiliarCount} unfamiliar · ${stats.unfamiliarPercentage}%`}
 					</p>
 					{#if row.completed}
 						<p class="mt-1">

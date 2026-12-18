@@ -5,7 +5,10 @@ import { MockUnitOfWork } from './test-utils'
 describe('MockUnitOfWork', () => {
 	function setup() {
 		const uow = new MockUnitOfWork()
-		const reader = domain.Reader.create()
+		const reader = domain.Reader.create({
+			user: domain.User.reconstitute({ id: '1' }),
+			language: new domain.Language({ code: 'es', name: 'Spanish' }),
+		})
 		uow.readers.save(reader)
 		return { uow, reader }
 	}

@@ -8,13 +8,22 @@ import {
 import { TinybaseRepository } from './repository'
 import { createTestTablesHandle } from '#lib/test-utils/uow'
 import * as domain from '#lib/domain'
+import { getTextUnfamiliarStats } from '#lib/services'
 
 const readerId = '1:es'
 const title = 'Test Title'
 const content = 'Hello world'
+const spanishLanguage = new domain.Language({ code: 'es', name: 'Spanish' })
+
+function createReader() {
+	return domain.Reader.create({
+		user: domain.User.reconstitute({ id: '1' }),
+		language: spanishLanguage,
+	})
+}
 
 function createDomainObjects() {
-	const r = domain.Reader.create()
+	const r = createReader()
 	r.addText({ title, content })
 
 	return r
@@ -134,7 +143,7 @@ describe('TinybaseRepository', () => {
 	})
 
 	it('derives content kinds from persisted rows', () => {
-		const r = domain.Reader.create()
+		const r = createReader()
 		r.addText({ title, content: 'Hello,\nworld!' })
 		repo.save(r)
 
@@ -156,7 +165,7 @@ describe('TinybaseRepository', () => {
 	})
 
 	it('round-trips seen counts through the store', () => {
-		const r = domain.Reader.create()
+		const r = createReader()
 		const text = r.addText({ title, content: 'hola amigo hola, hola!' })
 		const hola = r.words.find((w) => w.name === 'hola')!
 		const amigo = r.words.find((w) => w.name === 'amigo')!
@@ -190,7 +199,7 @@ describe('TinybaseRepository', () => {
 	})
 
 	it('round-trips completion state through the store', () => {
-		const r = domain.Reader.create()
+		const r = createReader()
 		const text = r.addText({ title, content: 'hola hola' })
 		text.complete()
 		r.words[0].markAsDifficult()
@@ -225,11 +234,10 @@ describe('TinybaseRepository', () => {
 		expect(legacy.firstCompletedAt).toBeUndefined()
 		expect(legacy.lastCompletedAt).toBeUndefined()
 		expect(legacy.lastNewlyKnownWordIds).toEqual([])
-		expect(legacy.lastCompletionOutcome.newlyKnownWords).toEqual([])
 	})
 
-	it('round-trips the most recent completion outcome through the store', () => {
-		const r = domain.Reader.create()
+	it('round-trips the most recent newly known word ids through the store', () => {
+		const r = createReader()
 		const text = r.addText({ title, content: 'uno dos dos tres, tres tres!' })
 		const word = (name: string) => r.words.find((w) => w.name === name)!
 		word('uno').markAsKnown()
@@ -239,23 +247,25 @@ describe('TinybaseRepository', () => {
 		repo.save(r)
 		const loaded = repo.get(readerId)
 		const loadedText = loaded.texts[0]
-		const outcome = loadedText.lastCompletionOutcome
 
-		expect(loadedText.lastNewlyKnownWordIds).toEqual(text.lastNewlyKnownWordIds)
-		expect(outcome.newlyKnownCount).toEqual(1)
-		expect(outcome.newlyKnownWords.map((w) => w.name)).toEqual(['tres'])
-		expect(outcome.remainingDifficultCount).toEqual(1)
-		expect(outcome.unfamiliarPercentage).toEqual(33)
+		expect(loadedText.lastNewlyKnownWordIds).toEqual([word('tres').id])
+		expect(text.lastNewlyKnownWordIds).toEqual([word('tres').id])
+		expect(getTextUnfamiliarStats(loadedText)).toEqual({
+			unfamiliarCount: 2,
+			unfamiliarPercentage: 33,
+		})
+		expect(loaded.words.filter((w) => w.status === 'difficult').map((w) => w.name)).toEqual(['dos'])
 	})
 
 	it('scopes Texts and Words to the requested Reader', () => {
-		const spanish = domain.Reader.create()
+		const spanish = createReader()
 		const spanishText = spanish.addText({ title: 'es', content: 'hola hola' })
 		spanish.words[0].markAsKnown()
 		spanishText.complete()
 
 		const french = domain.Reader.create({
-			language: domain.Language.create({ code: 'fr', name: 'French' }),
+			user: domain.User.reconstitute({ id: '1' }),
+			language: new domain.Language({ code: 'fr', name: 'French' }),
 		})
 		french.addText({ title: 'fr', content: 'hola' })
 		french.words[0].markAsDifficult()
@@ -280,6 +290,22 @@ describe('TinybaseRepository', () => {
 		expect(loadedFrench.words.map((word) => [word.name, word.status, word.seenCount])).toEqual([
 			['hola', 'difficult', 1],
 		])
+	})
+
+	it('reconstructs the Reader Language from its persisted languages row', () => {
+		const r = createDomainObjects()
+		repo.save(r)
+		store.setRow('languages', 'es', { code: 'es', name: 'Español' })
+
+		expect(repo.get(readerId).language.name).toEqual('Español')
+	})
+
+	it('does not fall back to a catalog when the persisted Language row is missing', () => {
+		const r = createDomainObjects()
+		repo.save(r)
+		store.delRow('languages', 'es')
+
+		expect(() => repo.get(readerId)).toThrow('Invalid reader language')
 	})
 
 	it('loads legacy language-less data after migration preserving progress', () => {
@@ -340,12 +366,11 @@ describe('TinybaseRepository', () => {
 		expect(text.firstCompletedAt).toEqual(100)
 		expect(text.lastCompletedAt).toEqual(200)
 		expect(text.lastNewlyKnownWordIds).toEqual(['legacy-amigo'])
-
-		const outcome = text.lastCompletionOutcome
-		expect(outcome.newlyKnownCount).toEqual(1)
-		expect(outcome.newlyKnownWords.map((word) => word.name)).toEqual(['amigo'])
-		expect(outcome.remainingDifficultCount).toEqual(1)
-		expect(outcome.unfamiliarPercentage).toEqual(33)
+		expect(getTextUnfamiliarStats(text)).toEqual({
+			unfamiliarCount: 1,
+			unfamiliarPercentage: 33,
+		})
+		expect(loaded.words.filter((word) => word.status === 'difficult')).toHaveLength(1)
 
 		expect(
 			loaded.words
