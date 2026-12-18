@@ -61,14 +61,19 @@ describe('injected services', () => {
 	})
 
 	it('wires the Dictionary service to the injected Dictionary port', () => {
-		const { dictionaries } = setup()
+		const { uow, dictionaries } = setup()
 		dictionaries.save(createDictionary())
 
+		const services = createServices({ uow, dictionaries })
 		const service = createDictionaryService(dictionaries)
 
+		expect(
+			services.dictionary.lookupTranslations(spanish, 'amigos').map((t) => t.format()),
+		).toEqual(['friend (n)'])
 		expect(service.lookupTranslations(spanish, 'amigos').map((t) => t.format())).toEqual([
 			'friend (n)',
 		])
+		expect('dictionaries' in uow).toEqual(false)
 	})
 
 	it('exposes the same concept factories individually', async () => {

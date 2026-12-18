@@ -9,6 +9,7 @@ import { appReadingDefaults } from '#lib/composition/defaults'
 import { TinybaseDictionaryRepository } from './dictionaryRepository'
 import { createTestUow } from '#lib/test-utils/uow'
 import * as domain from '#lib/domain'
+import { createDictionaryService } from '#lib/services'
 import * as services from '#lib/services'
 import { createSpanishDictionarySeed } from '#lib/test-utils/dictionary'
 
@@ -27,6 +28,10 @@ function createSeededStores() {
 function createSpanishDictionary(stores: ReturnType<typeof createSeededStores>) {
 	const repo = new TinybaseDictionaryRepository(stores.dictionaryStore)
 	return repo.get(spanish)
+}
+
+function createDictionaryServiceFor(stores: ReturnType<typeof createSeededStores>) {
+	return createDictionaryService(new TinybaseDictionaryRepository(stores.dictionaryStore))
 }
 
 describe('TinybaseDictionaryRepository', () => {
@@ -59,21 +64,21 @@ describe('TinybaseDictionaryRepository', () => {
 
 	it('resolves forms, ranks ambiguous matches and exposes multiple senses through lookup', () => {
 		const stores = createSeededStores()
-		const { uow } = createTestUow(stores.store, stores.dictionaryStore)
+		const dictionary = createDictionaryServiceFor(stores)
 
-		expect(services.lookupTranslations(uow, spanish, 'amigos').map((t) => t.format())).toEqual([
+		expect(dictionary.lookupTranslations(spanish, 'amigos').map((t) => t.format())).toEqual([
 			'friend (n)',
 		])
-		expect(services.lookupTranslations(uow, spanish, 'Vino').map((t) => t.format())).toEqual([
+		expect(dictionary.lookupTranslations(spanish, 'Vino').map((t) => t.format())).toEqual([
 			'to come (v)',
 			'wine (n)',
 		])
-		expect(services.lookupTranslations(uow, spanish, 'hola').map((t) => t.format())).toEqual([
+		expect(dictionary.lookupTranslations(spanish, 'hola').map((t) => t.format())).toEqual([
 			'hello (interj)',
 			'hi (interj)',
 		])
-		expect(services.lookupTranslations(uow, spanish, 'desconocido')).toEqual([])
-		expect(services.lookupTranslations(uow, french, 'hola')).toEqual([])
+		expect(dictionary.lookupTranslations(spanish, 'desconocido')).toEqual([])
+		expect(dictionary.lookupTranslations(french, 'hola')).toEqual([])
 	})
 
 	it('reflects a newer seed version after reconciliation in the same repository', () => {
@@ -119,17 +124,18 @@ describe('TinybaseDictionaryRepository', () => {
 				},
 			],
 		})
-		const { uow } = createTestUow(stores.store, stores.dictionaryStore)
+		const dictionary = createDictionaryServiceFor(stores)
 
-		expect(services.lookupTranslations(uow, spanish, 'amigos').map((t) => t.format())).toEqual([
+		expect(dictionary.lookupTranslations(spanish, 'amigos').map((t) => t.format())).toEqual([
 			'pal (n)',
 		])
-		expect(services.lookupTranslations(uow, spanish, 'hola')).toEqual([])
+		expect(dictionary.lookupTranslations(spanish, 'hola')).toEqual([])
 	})
 
 	it('keeps the Dictionary store untouched when Reader data is committed', async () => {
 		const stores = createSeededStores()
 		const dictionaryBefore = stores.dictionaryStore.getTables()
+		const dictionary = createDictionaryServiceFor(stores)
 		const { uow } = createTestUow(stores.store, stores.dictionaryStore)
 
 		const text = await services.createText(uow, '1:es', {
@@ -139,6 +145,9 @@ describe('TinybaseDictionaryRepository', () => {
 		await services.markWordKnown(uow, '1:es', text.words[0].word!.id)
 
 		expect(stores.dictionaryStore.getTables()).toEqual(dictionaryBefore)
+		expect(dictionary.lookupTranslations(spanish, 'amigos').map((t) => t.format())).toEqual([
+			'friend (n)',
+		])
 		expect(stores.store.getTable('words')[text.words[0].word!.id]?.status).toEqual('known')
 	})
 })
