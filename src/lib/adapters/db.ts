@@ -3,10 +3,10 @@ import { createStore } from 'tinybase/with-schemas'
 import {
 	DEFAULT_LANGUAGE_CODE,
 	DEFAULT_READER_ID,
-	DEFAULT_USER_ID,
-	Language,
-	readerIdFor,
-} from '#lib/domain'
+	DEFAULT_USER,
+	supportedLanguages,
+} from '#lib/app/languages'
+import { readerIdFor } from '#lib/domain'
 import type { SpanishDictionarySeed } from '#lib/dictionary/conversion'
 import seedJson from '../dictionary/spanish-en.seed.json'
 
@@ -67,11 +67,11 @@ export function createStoreWithSchema() {
 export type TinybaseStore = ReturnType<typeof createStoreWithSchema>
 
 export function seedDefaults(store: TinybaseStore) {
-	if (!store.hasRow('users', DEFAULT_USER_ID)) {
-		store.setRow('users', DEFAULT_USER_ID, { id: DEFAULT_USER_ID })
+	if (!store.hasRow('users', DEFAULT_USER.id)) {
+		store.setRow('users', DEFAULT_USER.id, { id: DEFAULT_USER.id })
 	}
 
-	for (const language of Language.catalog()) {
+	for (const language of supportedLanguages()) {
 		if (!store.hasRow('languages', language.code)) {
 			store.setRow('languages', language.code, { code: language.code, name: language.name })
 		}
@@ -80,14 +80,14 @@ export function seedDefaults(store: TinybaseStore) {
 	if (!store.hasRow('readers', DEFAULT_READER_ID)) {
 		store.setRow('readers', DEFAULT_READER_ID, {
 			id: DEFAULT_READER_ID,
-			user: DEFAULT_USER_ID,
+			user: DEFAULT_USER.id,
 			language: DEFAULT_LANGUAGE_CODE,
 		})
 	}
 }
 
 export function migrateLegacyData(store: TinybaseStore) {
-	const readerId = readerIdFor(DEFAULT_USER_ID, DEFAULT_LANGUAGE_CODE)
+	const readerId = readerIdFor(DEFAULT_USER.id, DEFAULT_LANGUAGE_CODE)
 	const scopedReaderIds = new Set<string>()
 	const legacyReaderIds = new Set<string>()
 

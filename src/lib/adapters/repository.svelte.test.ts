@@ -27,7 +27,10 @@ describe('TinybaseRepository reactive read path', () => {
 	it('reads rows through the native reactive tables handle', () => {
 		const { uow } = renderRuntime()
 
-		const reader = domain.Reader.create()
+		const reader = domain.Reader.create({
+			user: domain.User.reconstitute({ id: '1' }),
+			language: new domain.Language({ code: 'es', name: 'Spanish' }),
+		})
 		reader.addText({ title: 'Reactive', content: 'hello world' })
 		uow.readers.save(reader)
 

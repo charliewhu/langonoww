@@ -39,13 +39,11 @@ export class TinybaseRepository implements IRepository<domain.Reader> {
 		if (!languageCode) throw new Error('Invalid reader language')
 
 		const languageRow = dbLanguages[languageCode]
-		const language = languageRow
-			? domain.Language.reconstitute({
-					code: languageRow.code ?? languageCode,
-					name: languageRow.name ?? '',
-				})
-			: domain.Language.find(languageCode)
-		if (!language) throw new Error('Invalid reader language')
+		if (!languageRow) throw new Error('Invalid reader language')
+		const language = new domain.Language({
+			code: languageRow.code ?? languageCode,
+			name: languageRow.name ?? '',
+		})
 
 		const user = domain.User.reconstitute({ id: userId })
 

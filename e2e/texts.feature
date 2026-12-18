@@ -117,6 +117,31 @@ Feature: Persist uploaded text offline
 		Then the 'title' row shows a Completed badge dated today
 		And the 'title' row shows '1 unfamiliar · 50%'
 
+	Scenario: Completion summary keeps historical newly known words while live stats update after word changes
+		Given I add content 'summary' 'hola amigo mundo'
+		When I navigate to '/es/texts'
+		And I click 'summary'
+		And I complete the text
+		Then I am on the completion summary for the text
+		And the completion summary shows 3 newly known words
+		And the completion summary shows 0 difficult words remaining
+		And the completion summary shows 0% unfamiliar
+		And the completion summary lists newly known words 'hola, amigo, mundo'
+		When I click the link 'Back to text'
+		Then I am on the text page
+		And I click 'hola'
+		Then the stat '1 unfamiliar · 33%' is shown
+		When I open the words list
+		Then the word 'hola' shows 'hola - difficult - seen 1 time'
+		When I reload
+		Then the word 'hola' shows 'hola - difficult - seen 1 time'
+		When I directly visit the completion summary
+		Then I am on the completion summary for the text
+		And the completion summary shows 3 newly known words
+		And the completion summary shows 1 difficult words remaining
+		And the completion summary shows 33% unfamiliar
+		And the completion summary lists newly known words 'hola, amigo, mundo'
+
 	Scenario: Completion data persists across reloads
 		Given I add content 'title' 'new content'
 		When I navigate to '/es/texts'
