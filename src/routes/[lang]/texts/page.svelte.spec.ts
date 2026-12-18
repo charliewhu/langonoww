@@ -5,8 +5,7 @@ import { flushSync } from 'svelte'
 
 import Page from './+page.svelte'
 import TestRuntime from '#lib/test-utils/TestRuntime.svelte'
-import * as services from '#lib/services'
-import type { IUnitOfWork } from '#lib/services'
+import type { IUnitOfWork, Services } from '#lib/services'
 import * as domain from '#lib/domain'
 
 const mockPageParams = vi.hoisted(() => {
@@ -31,8 +30,9 @@ describe('texts list', () => {
 		flushSync()
 	})
 
-	async function renderTextsPage(setup?: (uow: IUnitOfWork) => Promise<void>) {
+	async function renderTextsPage(setup?: (services: Services, uow: IUnitOfWork) => Promise<void>) {
 		let uow: IUnitOfWork | undefined
+		let services: Services | undefined
 		let resolveReady!: () => void
 		let rejectReady!: (error: unknown) => void
 		const ready = new Promise<void>((resolve, reject) => {
@@ -43,10 +43,11 @@ describe('texts list', () => {
 		render(TestRuntime, {
 			props: {
 				component: Page,
-				setup: async (provided: IUnitOfWork) => {
-					uow = provided
+				setup: async (providedUow: IUnitOfWork, providedServices: Services) => {
+					uow = providedUow
+					services = providedServices
 					try {
-						await setup?.(provided)
+						await setup?.(providedServices, providedUow)
 						resolveReady()
 					} catch (error) {
 						rejectReady(error)
@@ -56,17 +57,17 @@ describe('texts list', () => {
 		})
 		await ready
 
-		if (!uow) throw new Error('Runtime not ready')
-		return { uow }
+		if (!uow || !services) throw new Error('Runtime not ready')
+		return { uow, services }
 	}
 
 	it('shows each text title with its unfamiliar count and percentage, updating live', async () => {
-		const { uow } = await renderTextsPage(async (uow) => {
-			await services.createText(uow, '1:es', {
+		const { services } = await renderTextsPage(async (services) => {
+			await services.text.createText('1:es', {
 				title: 'hola',
 				content: 'hola amigo como estas',
 			})
-			await services.createText(uow, '1:es', { title: 'adios', content: 'adios mi amor' })
+			await services.text.createText('1:es', { title: 'adios', content: 'adios mi amor' })
 		})
 
 		await expect.element(pageTest.getByRole('link', { name: 'hola' })).toBeVisible()
@@ -74,8 +75,8 @@ describe('texts list', () => {
 		await expect.element(pageTest.getByText('4 unfamiliar · 100%')).toBeVisible()
 		await expect.element(pageTest.getByText('3 unfamiliar · 100%')).toBeVisible()
 
-		const holaWord = uow.readers.get('1:es')!.words.find((word) => word.name === 'hola')!
-		await services.markWordKnown(uow, '1:es', holaWord.id)
+		const holaWord = (await services.word.getWords('1:es')).find((word) => word.name === 'hola')!
+		await services.word.markWordKnown('1:es', holaWord.id)
 		flushSync()
 
 		await expect.element(pageTest.getByText('3 unfamiliar · 75%')).toBeVisible()
@@ -84,8 +85,8 @@ describe('texts list', () => {
 
 	it('links stay within the current Language section', async () => {
 		let textId = ''
-		await renderTextsPage(async (uow) => {
-			const text = await services.createText(uow, '1:es', { title: 'hola', content: 'hola' })
+		await renderTextsPage(async (services) => {
+			const text = await services.text.createText('1:es', { title: 'hola', content: 'hola' })
 			textId = text.id
 		})
 
@@ -101,7 +102,7 @@ describe('texts list', () => {
 		const firstCompletedAt = Date.parse('2026-01-01T12:00:00.000Z')
 		const lastCompletedAt = Date.parse('2026-01-03T12:00:00.000Z')
 
-		await renderTextsPage(async (uow) => {
+		await renderTextsPage(async (_services, uow) => {
 			const reader = domain.Reader.create({
 				user: domain.User.reconstitute({ id: '1' }),
 				language: new domain.Language({ code: 'es', name: 'Spanish' }),

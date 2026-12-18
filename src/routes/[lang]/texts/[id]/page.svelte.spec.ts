@@ -5,8 +5,7 @@ import { flushSync } from 'svelte'
 
 import Page from './+page.svelte'
 import TestRuntime from '#lib/test-utils/TestRuntime.svelte'
-import * as services from '#lib/services'
-import type { IUnitOfWork } from '#lib/services'
+import type { IUnitOfWork, Services } from '#lib/services'
 import { appReadingDefaults } from '#lib/composition/defaults'
 import {
 	createDictionaryStoreWithSchema,
@@ -75,9 +74,9 @@ describe('text reader', () => {
 
 	async function renderTextPage(
 		content: string,
-		afterCreate?: (uow: IUnitOfWork) => Promise<void>,
+		afterCreate?: (services: Services) => Promise<void>,
 	) {
-		let uow: IUnitOfWork | undefined
+		let services: Services | undefined
 		let resolveReady!: () => void
 		let rejectReady!: (error: unknown) => void
 		const ready = new Promise<void>((resolve, reject) => {
@@ -85,12 +84,12 @@ describe('text reader', () => {
 			rejectReady = reject
 		})
 
-		const setup = async (provided: IUnitOfWork) => {
-			uow = provided
+		const setup = async (_uow: IUnitOfWork, provided: Services) => {
+			services = provided
 			try {
-				const text = await services.createText(uow, '1:es', { title: 'title', content })
+				const text = await provided.text.createText('1:es', { title: 'title', content })
 				mockPageParams.id = text.id
-				await afterCreate?.(uow)
+				await afterCreate?.(provided)
 				resolveReady()
 			} catch (error) {
 				rejectReady(error)
@@ -101,8 +100,8 @@ describe('text reader', () => {
 		render(TestRuntime, { props: { store, dictionaryStore, setup, component: Page } })
 		await ready
 
-		if (!uow) throw new Error('Runtime not ready')
-		return { uow }
+		if (!services) throw new Error('Runtime not ready')
+		return { services }
 	}
 
 	it('shows unfamiliar count and percentage and updates when a word becomes known', async () => {
@@ -117,47 +116,47 @@ describe('text reader', () => {
 	})
 
 	it('clicking a word with unknown status marks it as known', async () => {
-		const { uow } = await renderTextPage('new content')
+		const { services } = await renderTextPage('new content')
 
 		await pageTest.getByRole('button', { name: 'new' }).click()
 		flushSync()
 
-		expect(await services.getKnownWordsCount(uow, '1:es')).toEqual(1)
-		expect(await services.getDifficultWordsCount(uow, '1:es')).toEqual(0)
+		expect(await services.word.getKnownWordsCount('1:es')).toEqual(1)
+		expect(await services.word.getDifficultWordsCount('1:es')).toEqual(0)
 	})
 
 	it('clicking a known word marks it as difficult', async () => {
-		const { uow } = await renderTextPage('new content', async (uow) => {
-			const text = await services.getText(uow, '1:es', mockPageParams.id)
+		const { services } = await renderTextPage('new content', async (services) => {
+			const text = await services.text.getText('1:es', mockPageParams.id)
 			if (!text) throw new Error('Text not found')
-			await services.markWordKnown(uow, '1:es', text.words[0].word!.id)
+			await services.word.markWordKnown('1:es', text.words[0].word!.id)
 		})
 
-		expect(await services.getKnownWordsCount(uow, '1:es')).toEqual(1)
-		expect(await services.getDifficultWordsCount(uow, '1:es')).toEqual(0)
+		expect(await services.word.getKnownWordsCount('1:es')).toEqual(1)
+		expect(await services.word.getDifficultWordsCount('1:es')).toEqual(0)
 
 		await pageTest.getByRole('button', { name: 'new' }).click()
 		flushSync()
 
-		expect(await services.getKnownWordsCount(uow, '1:es')).toEqual(0)
-		expect(await services.getDifficultWordsCount(uow, '1:es')).toEqual(1)
+		expect(await services.word.getKnownWordsCount('1:es')).toEqual(0)
+		expect(await services.word.getDifficultWordsCount('1:es')).toEqual(1)
 	})
 
 	it('clicking a difficult word marks it as unknown', async () => {
-		const { uow } = await renderTextPage('new content', async (uow) => {
-			const text = await services.getText(uow, '1:es', mockPageParams.id)
+		const { services } = await renderTextPage('new content', async (services) => {
+			const text = await services.text.getText('1:es', mockPageParams.id)
 			if (!text) throw new Error('Text not found')
-			await services.markWordDifficult(uow, '1:es', text.words[0].word!.id)
+			await services.word.markWordDifficult('1:es', text.words[0].word!.id)
 		})
 
-		expect(await services.getDifficultWordsCount(uow, '1:es')).toEqual(1)
-		expect(await services.getKnownWordsCount(uow, '1:es')).toEqual(0)
+		expect(await services.word.getDifficultWordsCount('1:es')).toEqual(1)
+		expect(await services.word.getKnownWordsCount('1:es')).toEqual(0)
 
 		await pageTest.getByRole('button', { name: 'new' }).click()
 		flushSync()
 
-		expect(await services.getDifficultWordsCount(uow, '1:es')).toEqual(0)
-		expect(await services.getKnownWordsCount(uow, '1:es')).toEqual(0)
+		expect(await services.word.getDifficultWordsCount('1:es')).toEqual(0)
+		expect(await services.word.getKnownWordsCount('1:es')).toEqual(0)
 	})
 
 	it('shows Word status and Translation lines with part of speech in the Word tooltip', async () => {
@@ -227,12 +226,12 @@ describe('text reader', () => {
 
 	it('keeps Complete available on a completed text and re-completes it', async () => {
 		mockGoto.mockClear()
-		const { uow } = await renderTextPage('hola hola')
+		const { services } = await renderTextPage('hola hola')
 
 		await pageTest.getByRole('button', { name: 'Complete' }).click()
 		flushSync()
 
-		const completed = await services.getText(uow, '1:es', mockPageParams.id)
+		const completed = await services.text.getText('1:es', mockPageParams.id)
 		expect(completed!.completed).toEqual(true)
 		expect(completed!.completionCount).toEqual(1)
 		expect(mockGoto).toHaveBeenCalledWith(`/es/texts/${mockPageParams.id}/completed`)
@@ -241,7 +240,7 @@ describe('text reader', () => {
 		await pageTest.getByRole('button', { name: 'Complete' }).click()
 		flushSync()
 
-		const reCompleted = await services.getText(uow, '1:es', mockPageParams.id)
+		const reCompleted = await services.text.getText('1:es', mockPageParams.id)
 		expect(reCompleted!.completed).toEqual(true)
 		expect(reCompleted!.completionCount).toEqual(2)
 	})

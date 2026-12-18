@@ -5,8 +5,7 @@ import { flushSync } from 'svelte'
 
 import Page from './+page.svelte'
 import TestRuntime from '#lib/test-utils/TestRuntime.svelte'
-import * as services from '#lib/services'
-import type { IUnitOfWork } from '#lib/services'
+import type { IUnitOfWork, Services } from '#lib/services'
 
 const mockGoto = vi.hoisted(() => vi.fn(async () => {}))
 const mockPageParams = vi.hoisted(() => {
@@ -37,7 +36,7 @@ describe('add text', () => {
 	})
 
 	it('adds a Text to the current Language Reader and returns to its texts list', async () => {
-		let uow: IUnitOfWork | undefined
+		let services: Services | undefined
 		let resolveReady!: () => void
 		const ready = new Promise<void>((resolve) => {
 			resolveReady = resolve
@@ -46,14 +45,14 @@ describe('add text', () => {
 		render(TestRuntime, {
 			props: {
 				component: Page,
-				setup: async (provided: IUnitOfWork) => {
-					uow = provided
+				setup: async (_uow: IUnitOfWork, provided: Services) => {
+					services = provided
 					resolveReady()
 				},
 			},
 		})
 		await ready
-		if (!uow) throw new Error('Runtime not ready')
+		if (!services) throw new Error('Runtime not ready')
 
 		await pageTest.getByLabelText('Title').fill('hola')
 		await pageTest.getByLabelText('Content').fill('hola amigo')
@@ -63,7 +62,7 @@ describe('add text', () => {
 		await expect
 			.element(pageTest.getByRole('link', { name: 'Back to texts' }))
 			.toHaveAttribute('href', '/es/texts')
-		expect(services.getReader(uow, '1:es').texts.map((text) => text.title)).toEqual(['hola'])
+		expect(services.reader.getReader('1:es').texts.map((text) => text.title)).toEqual(['hola'])
 		expect(mockGoto).toHaveBeenCalledWith('/es/texts')
 	})
 })

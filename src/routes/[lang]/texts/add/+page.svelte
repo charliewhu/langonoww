@@ -4,10 +4,9 @@
 	import { page } from '$app/state'
 
 	import { languageScope } from '#lib/app/languageScope'
-	import { getUow } from '#lib/runtime/context'
-	import * as services from '#lib/services'
+	import { getServices } from '#lib/composition/context'
 
-	const uow = getUow()
+	const services = getServices()
 	let scope = $derived(languageScope(page.params.lang))
 	let languageCode = $derived(scope.languageCode)
 	let readerId = $derived(scope.readerId)
@@ -17,7 +16,7 @@
 
 	async function addText(event: Event) {
 		event.preventDefault()
-		await services.createText(uow, readerId, { title, content })
+		await services.text.createText(readerId, { title, content })
 		await goto(resolve('/[lang]/texts', { lang: languageCode }))
 	}
 </script>
