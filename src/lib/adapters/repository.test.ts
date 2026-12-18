@@ -6,9 +6,11 @@ import {
 	type TinybaseStore,
 } from '#lib/adapters/db'
 import { appReadingDefaults } from '#lib/composition/defaults'
+import { createUow } from './uow'
 import { TinybaseRepository } from './repository'
 import * as domain from '#lib/domain'
-import { getTextUnfamiliarStats } from '#lib/services'
+import { NotFoundError, createServices, getTextUnfamiliarStats } from '#lib/services'
+import { MockDictionaryRepository } from '#lib/test-utils/services'
 
 const readerId = '1:es'
 const title = 'Test Title'
@@ -68,7 +70,7 @@ describe('TinybaseRepository', () => {
 		const r = addDbObjects(store)
 
 		// Load and construct domain objects
-		const reader = repo.get(readerId)
+		const reader = repo.get(readerId)!
 
 		// Assert Texts are constructed
 		expect(reader.texts).toHaveLength(1)
@@ -107,7 +109,7 @@ describe('TinybaseRepository', () => {
 		repo.save(r)
 
 		// load from repo
-		r = repo.get(r.id)
+		r = repo.get(r.id)!
 
 		// make changes
 		r.words[0].markAsKnown()
@@ -126,7 +128,7 @@ describe('TinybaseRepository', () => {
 		r.words[1].markAsDifficult()
 		repo.save(r)
 
-		const loaded = repo.get(readerId)
+		const loaded = repo.get(readerId)!
 
 		expect(loaded.id).toEqual(r.id)
 		expect(loaded.texts).toHaveLength(1)
@@ -147,7 +149,7 @@ describe('TinybaseRepository', () => {
 		r.addText({ title, content: 'Hello,\nworld!' })
 		repo.save(r)
 
-		const loaded = repo.get(readerId)
+		const loaded = repo.get(readerId)!
 
 		expect(loaded.texts[0].words.map((w) => [w.name, w.kind])).toEqual([
 			['Hello', 'word'],
@@ -174,7 +176,7 @@ describe('TinybaseRepository', () => {
 		text.complete()
 
 		repo.save(r)
-		const loaded = repo.get(readerId)
+		const loaded = repo.get(readerId)!
 
 		expect(loaded.words.map((w) => [w.name, w.seenCount])).toEqual([
 			['hola', 4],
@@ -193,7 +195,7 @@ describe('TinybaseRepository', () => {
 			status: words[legacyId].status,
 		})
 
-		const loaded = repo.get(readerId)
+		const loaded = repo.get(readerId)!
 
 		expect(loaded.words.find((w) => w.id === legacyId)!.seenCount).toEqual(0)
 	})
@@ -205,7 +207,7 @@ describe('TinybaseRepository', () => {
 		r.words[0].markAsDifficult()
 
 		repo.save(r)
-		const loaded = repo.get(readerId)
+		const loaded = repo.get(readerId)!
 		const loadedText = loaded.texts[0]
 
 		expect(loadedText.completed).toEqual(true)
@@ -226,7 +228,7 @@ describe('TinybaseRepository', () => {
 	it('reconstitutes legacy texts without completion data as never completed', () => {
 		addDbObjects(store)
 
-		const loaded = repo.get(readerId)
+		const loaded = repo.get(readerId)!
 		const legacy = loaded.texts[0]
 
 		expect(legacy.completed).toEqual(false)
@@ -245,7 +247,7 @@ describe('TinybaseRepository', () => {
 
 		text.complete()
 		repo.save(r)
-		const loaded = repo.get(readerId)
+		const loaded = repo.get(readerId)!
 		const loadedText = loaded.texts[0]
 
 		expect(loadedText.lastNewlyKnownWordIds).toEqual([word('tres').id])
@@ -274,8 +276,8 @@ describe('TinybaseRepository', () => {
 		repo.save(spanish)
 		repo.save(french)
 
-		const loadedSpanish = repo.get('1:es')
-		const loadedFrench = repo.get('1:fr')
+		const loadedSpanish = repo.get('1:es')!
+		const loadedFrench = repo.get('1:fr')!
 
 		expect(loadedSpanish.user.id).toEqual('1')
 		expect(loadedSpanish.language.code).toEqual('es')
@@ -297,7 +299,7 @@ describe('TinybaseRepository', () => {
 		repo.save(r)
 		store.setRow('languages', 'es', { code: 'es', name: 'Español' })
 
-		expect(repo.get(readerId).language.name).toEqual('Español')
+		expect(repo.get(readerId)!.language.name).toEqual('Español')
 	})
 
 	it('does not fall back to a catalog when the persisted Language row is missing', () => {
@@ -353,7 +355,7 @@ describe('TinybaseRepository', () => {
 
 		migrateLegacyData(legacyStore, appReadingDefaults())
 		const migratedRepo = new TinybaseRepository(legacyStore)
-		const loaded = migratedRepo.get(readerId)
+		const loaded = migratedRepo.get(readerId)!
 
 		expect(loaded.id).toEqual('1:es')
 		expect(loaded.language.code).toEqual('es')
@@ -386,7 +388,7 @@ describe('TinybaseRepository', () => {
 		])
 	})
 
-	it('loads legacy language-less data from a non-default reader id after migration preserving progress', () => {
+	it('loads legacy language-less data from a non-default Reader id after migration preserving progress', () => {
 		const legacyStore = createStoreWithSchema()
 		legacyStore.setRow('readers', 'legacy-reader', { id: 'legacy-reader' })
 		legacyStore.setRow('texts', 'legacy-text', {
@@ -431,7 +433,7 @@ describe('TinybaseRepository', () => {
 
 		migrateLegacyData(legacyStore, appReadingDefaults())
 		const migratedRepo = new TinybaseRepository(legacyStore)
-		const loaded = migratedRepo.get(readerId)
+		const loaded = migratedRepo.get(readerId)!
 
 		expect(loaded.texts.map((text) => text.title)).toEqual(['legacy title'])
 		expect(loaded.texts[0].completed).toEqual(true)
@@ -450,7 +452,46 @@ describe('TinybaseRepository', () => {
 		])
 	})
 
-	it('throws when reader does not exist', () => {
-		expect(() => repo.get('missing')).toThrow('No reader')
+	it('returns undefined when the Reader does not exist', () => {
+		expect(repo.get('missing')).toBeUndefined()
+	})
+})
+
+describe('services over TinybaseRepository', () => {
+	function createServicesOverStore() {
+		const store = createStoreWithSchema()
+		seedDefaults(store, appReadingDefaults())
+		const readers = new TinybaseRepository(store)
+		const uow = createUow({ store, readers })
+		const services = createServices({ uow, dictionaries: new MockDictionaryRepository() })
+		return { services }
+	}
+
+	it('returns undefined from queries when the Reader does not exist', async () => {
+		const { services } = createServicesOverStore()
+
+		expect(services.reader.getReader('missing')).toBeUndefined()
+		expect(await services.text.getText('missing', 'missing')).toBeUndefined()
+		expect(await services.text.getTextCompletionSummary('missing', 'missing')).toBeUndefined()
+		expect(await services.word.getWord('missing', 'missing')).toBeUndefined()
+		expect(await services.word.getWords('missing')).toEqual([])
+	})
+
+	it('throws NotFoundError from commands when the Reader does not exist', async () => {
+		const { services } = createServicesOverStore()
+		const commands = [
+			() => services.text.createText('missing', { title, content }),
+			() => services.text.completeText('missing', 'missing'),
+			() => services.word.markWordKnown('missing', 'missing'),
+			() => services.word.markWordDifficult('missing', 'missing'),
+			() => services.word.markWordUnknown('missing', 'missing'),
+		]
+
+		for (const command of commands) {
+			const error = await command().catch((caught) => caught)
+
+			expect(error).toBeInstanceOf(NotFoundError)
+			expect(error.message).toEqual('Reader not found')
+		}
 	})
 })

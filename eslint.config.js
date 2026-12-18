@@ -29,6 +29,12 @@ const domainForbiddenImports =
 const servicesForbiddenImports =
 	'^(?:#lib/(?:adapters|composition|app|runtime|dictionary|routing|test-utils)(?:/|$)|(?:.*/)?(?:adapters|composition|app|runtime|dictionary|routing|test-utils)/|svelte(?:/|$)|tinybase(?:/|$)|\\$app(?:/|$)|@sveltejs/)'
 
+const dictionaryForbiddenImports =
+	'^(?:#lib/(?:services|adapters|composition|app|runtime|routing|test-utils)(?:/|$)|(?:.*/)?(?:services|adapters|composition|app|runtime|routing|test-utils)/|svelte(?:/|$)|tinybase(?:/|$)|\\$app(?:/|$)|@sveltejs/)'
+
+const libIndexForbiddenImports =
+	'^(?:#lib/(?:adapters|composition|app|runtime|routing|test-utils)(?:/|$)|(?:.*/)?(?:adapters|composition|app|runtime|routing|test-utils)/|svelte(?:/|$)|tinybase(?:/|$)|\\$app(?:/|$)|@sveltejs/)'
+
 const adaptersForbiddenImports =
 	'^(?:#lib/(?:app|composition|runtime|routing|test-utils)(?:/|$)|#lib/services(?:$|/(?!ports$).*)|(?:.*/)?(?:app|composition|runtime|routing|test-utils)/|.*\\.svelte$|svelte$|\\$app(?:/|$)|@sveltejs/)'
 
@@ -74,6 +80,25 @@ export default defineConfig(
 		},
 	},
 	{
+		files: ['src/lib/dictionary/**/*.{ts,js,svelte}'],
+		ignores: testFiles,
+		rules: {
+			'no-restricted-imports': noRestrictedImports(
+				'Dictionary support may import only domain code, Node builtins and dictionary internals.',
+				dictionaryForbiddenImports,
+			),
+		},
+	},
+	{
+		files: ['src/lib/index.ts'],
+		rules: {
+			'no-restricted-imports': noRestrictedImports(
+				'The library barrel may re-export domain, services and dictionary support only.',
+				libIndexForbiddenImports,
+			),
+		},
+	},
+	{
 		files: ['src/lib/adapters/**/*.{ts,js,svelte}'],
 		ignores: testFiles,
 		rules: {
@@ -84,11 +109,16 @@ export default defineConfig(
 		},
 	},
 	{
-		files: ['src/routes/**/*.{ts,js,svelte}', 'src/lib/app/**/*.{ts,js,svelte}'],
+		files: [
+			'src/routes/**/*.{ts,js,svelte}',
+			'src/lib/app/**/*.{ts,js,svelte}',
+			'src/lib/routing/**/*.{ts,js,svelte}',
+		],
+		// Root layout is the composition entry point; it may import bootstrap and providers.
 		ignores: [...testFiles, 'src/routes/+layout.svelte'],
 		rules: {
 			'no-restricted-imports': noRestrictedImports(
-				'Routes, components and app consume injected services rather than adapters, runtime or test helpers.',
+				'Routes, components, routing and app consume injected services rather than adapters, runtime or test helpers.',
 				routesForbiddenImports,
 			),
 		},
@@ -97,6 +127,7 @@ export default defineConfig(
 		files: ['src/lib/composition/**/*.{ts,js,svelte}'],
 		ignores: testFiles,
 		rules: {
+			// Composition is the sole layer allowed to import adapters, services and app defaults.
 			'no-restricted-imports': noRestrictedImports(
 				'Production code must not import test utilities.',
 				productionTestUtilsForbiddenImports,

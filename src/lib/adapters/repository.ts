@@ -26,7 +26,7 @@ export class TinybaseRepository implements IReaderRepository {
 		} = this.readTables()
 
 		const readerRow = dbReaders[id]
-		if (!readerRow) throw new Error('No reader')
+		if (!readerRow) return undefined
 
 		const userId = readerRow.user
 		if (!userId) throw new Error('Invalid reader user')

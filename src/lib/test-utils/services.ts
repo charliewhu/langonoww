@@ -1,4 +1,4 @@
-import type { IDictionaryRepository, IRepository, IUnitOfWork } from '#lib/services/ports'
+import type { IDictionaryRepository, IUnitOfWork } from '#lib/services/ports'
 import * as domain from '#lib/domain'
 
 function cloneWord(word: domain.Word) {
@@ -47,7 +47,7 @@ function cloneReader(reader: domain.Reader) {
 	})
 }
 
-export class MockRepository<T> implements IRepository<T> {
+export class MockRepository<T> {
 	private items = new Map<string, T>()
 
 	constructor(private clone: (item: T) => T = (item) => item) {}
@@ -75,7 +75,7 @@ export class MockRepository<T> implements IRepository<T> {
 		this.items = new Map(snapshot)
 	}
 
-	clear(): void {
+	clear() {
 		this.items.clear()
 	}
 }
@@ -99,6 +99,7 @@ export class MockUnitOfWork implements IUnitOfWork {
 		this.readers = new MockRepository<domain.Reader>(cloneReader)
 	}
 
+	// `this` is passed into work, so recursive inference requires an explicit return type.
 	async execute<T>(work: (uow: IUnitOfWork) => Promise<T>): Promise<T> {
 		const snapshot = this.readers.snapshot()
 

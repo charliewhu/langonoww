@@ -81,6 +81,64 @@ describe('layer import boundaries', () => {
 		expect(await restrictedImportLines('src/lib/app/example.ts', imports)).toEqual([3, 4, 5])
 	})
 
+	it('keeps dictionary support free of higher layers, adapters, Svelte and TinyBase', async () => {
+		const imports = [
+			'./conversion',
+			'#lib/domain',
+			'#lib/services',
+			'#lib/adapters/uow',
+			'#lib/composition/bootstrap',
+			'#lib/app/languages',
+			'#lib/routing/redirect',
+			'#lib/test-utils/dictionary',
+			'svelte',
+			'tinybase',
+			'node:fs',
+		]
+
+		expect(await restrictedImportLines('src/lib/dictionary/example.ts', imports)).toEqual([
+			3, 4, 5, 6, 7, 8, 9, 10,
+		])
+	})
+
+	it('keeps routing free of adapters, runtime, test helpers and TinyBase', async () => {
+		const imports = [
+			'#lib/app/languages',
+			'@sveltejs/kit',
+			'#lib/services',
+			'#lib/adapters/db',
+			'#lib/composition/bootstrap',
+			'#lib/runtime/context',
+			'#lib/test-utils/services',
+			'tinybase',
+		]
+
+		expect(await restrictedImportLines('src/lib/routing/example.ts', imports)).toEqual([
+			4, 5, 6, 7, 8,
+		])
+	})
+
+	it('keeps the library barrel free of adapters, composition, app, routing, Svelte and TinyBase', async () => {
+		const imports = [
+			'#lib/domain',
+			'#lib/services',
+			'#lib/dictionary/conversion',
+			'#lib/adapters/db',
+			'#lib/composition/bootstrap',
+			'#lib/app/languages',
+			'#lib/runtime/runtime',
+			'#lib/routing/redirect',
+			'#lib/test-utils/services',
+			'svelte',
+			'tinybase',
+			'@sveltejs/kit',
+		]
+
+		expect(await restrictedImportLines('src/lib/index.ts', imports)).toEqual([
+			4, 5, 6, 7, 8, 9, 10, 11, 12,
+		])
+	})
+
 	it('keeps production composition free of test utilities', async () => {
 		expect(
 			await restrictedImportLines('src/lib/composition/example.ts', ['#lib/test-utils/dictionary']),
