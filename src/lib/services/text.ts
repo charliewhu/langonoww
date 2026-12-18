@@ -1,6 +1,7 @@
 import type * as domain from '#lib/domain'
 import type { IUnitOfWork } from './ports'
-import { createReaderService } from './reader'
+import { NotFoundError } from './errors'
+import { createReaderService, getRequiredReader } from './reader'
 
 export interface TextCompletionSummary {
 	readonly newlyKnownCount: number
@@ -48,7 +49,7 @@ export function createTextService(uow: IUnitOfWork) {
 	async function getText(readerId: string, id: string) {
 		const reader = readers.getReader(readerId)
 
-		return reader.texts.find((t) => t.id === id)
+		return reader?.texts.find((t) => t.id === id)
 	}
 
 	return {
@@ -56,17 +57,17 @@ export function createTextService(uow: IUnitOfWork) {
 
 		async getTextCompletionSummary(readerId: string, id: string) {
 			const text = await getText(readerId, id)
-			if (!text) throw new Error('Text not found')
+			if (!text) return undefined
 
 			return buildTextCompletionSummary(text)
 		},
 
 		async completeText(readerId: string, id: string) {
 			return uow.execute(async (uow) => {
-				const reader = createReaderService(uow).getReader(readerId)
+				const reader = getRequiredReader(uow, readerId)
 
 				const text = reader.texts.find((t) => t.id === id)
-				if (!text) throw new Error('Cant find text')
+				if (!text) throw new NotFoundError('Text')
 
 				text.complete()
 				const summary = buildTextCompletionSummary(text)
@@ -77,16 +78,8 @@ export function createTextService(uow: IUnitOfWork) {
 		},
 
 		async createText(id: string, payload: Parameters<domain.Reader['addText']>[0]) {
-			if (payload.title === '' || payload.content === '') {
-				// TODO: use validator
-				throw new Error('Cant be empty')
-			}
-
 			const text = await uow.execute(async (uow) => {
-				const reader = uow.readers.get(id)
-				if (!reader) {
-					throw new Error(`No item with id: ${id}`)
-				}
+				const reader = getRequiredReader(uow, id)
 
 				const text = reader.addText(payload)
 

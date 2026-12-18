@@ -62,7 +62,7 @@ describe('add text', () => {
 		await expect
 			.element(pageTest.getByRole('link', { name: 'Back to texts' }))
 			.toHaveAttribute('href', '/es/texts')
-		expect(services.reader.getReader('1:es').texts.map((text) => text.title)).toEqual(['hola'])
+		expect(services.reader.getReader('1:es')!.texts.map((text) => text.title)).toEqual(['hola'])
 		expect(mockGoto).toHaveBeenCalledWith('/es/texts')
 	})
 })

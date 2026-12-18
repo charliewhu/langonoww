@@ -43,7 +43,7 @@ describe('injected services', () => {
 		const { uow, dictionaries } = setup()
 		const services = createServices({ uow, dictionaries })
 
-		expect(services.reader.getReader(readerId).id).toEqual(readerId)
+		expect(services.reader.getReader(readerId)?.id).toEqual(readerId)
 		const text = await services.text.createText(readerId, {
 			title: 'title',
 			content: 'hola amigo',
@@ -86,7 +86,7 @@ describe('injected services', () => {
 		const word = text.words[0].word!
 		await words.markWordDifficult(readerId, word.id)
 
-		expect(readers.getReader(readerId).id).toEqual(readerId)
+		expect(readers.getReader(readerId)?.id).toEqual(readerId)
 		expect(await words.getDifficultWordsCount(readerId)).toEqual(1)
 	})
 })

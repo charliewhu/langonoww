@@ -7,7 +7,7 @@
 </script>
 
 <ul>
-	{#each reader.words as word (word.id)}
+	{#each reader?.words ?? [] as word (word.id)}
 		<li data-testid="word-status">{`${word.name}: ${word.status}`}</li>
 	{/each}
 </ul>
