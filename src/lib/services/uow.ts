@@ -1,9 +1,9 @@
-import type { TinybaseStore } from '#lib/adapters/db'
+import type { ReadingStore } from '#lib/adapters/db'
 import type * as domain from '#lib/domain'
 import type { IDictionaryRepository, IRepository, IUnitOfWork } from '#lib/services'
 
 interface UowDependencies {
-	store: TinybaseStore
+	store: ReadingStore
 	readers: IRepository<domain.Reader>
 	dictionaries: IDictionaryRepository
 	persist?: () => Promise<unknown>

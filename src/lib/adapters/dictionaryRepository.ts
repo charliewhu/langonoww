@@ -1,32 +1,31 @@
-import type { Store } from 'tinybase/with-schemas'
 import * as domain from '#lib/domain'
 import type { IDictionaryRepository } from '#lib/services'
-import type { TinybaseSchema } from './tinybase'
+import type { DictionaryStore } from './dictionaryStore'
 import { parseStringArray } from './parseStringArray'
 
 export class TinybaseDictionaryRepository implements IDictionaryRepository {
-	private db: Store<TinybaseSchema>
+	private store: DictionaryStore
 	private cache = new Map<string, { version: number; dictionary: domain.Dictionary }>()
 
-	constructor(db: Store<TinybaseSchema>) {
-		this.db = db
-		this.db.addTableListener('dictionaries', () => {
+	constructor(store: DictionaryStore) {
+		this.store = store
+		this.store.addTableListener('dictionaries', () => {
 			this.cache.clear()
 		})
-		this.db.addTableListener('dictionary_entries', () => {
+		this.store.addTableListener('dictionary_entries', () => {
 			this.cache.clear()
 		})
 	}
 
 	get(language: domain.Language) {
-		const row = this.db.getRow('dictionaries', language.code)
-		const version = row.version
+		const row = this.store.getRow('dictionaries', language.code)
+		const version = row?.version
 		if (typeof version !== 'number') return undefined
 
 		const cached = this.cache.get(language.code)
 		if (cached && cached.version === version) return cached.dictionary
 
-		const entries = Object.entries(this.db.getTable('dictionary_entries'))
+		const entries = Object.entries(this.store.getTable('dictionary_entries'))
 			.filter(([, entryRow]) => entryRow.dictionary === language.code)
 			.map(([, entryRow]) => {
 				const translations = parseStringArray(entryRow.translations)

@@ -1,9 +1,16 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
-import { createStoreWithSchema, type TinybaseStore } from '#lib/adapters/db'
+import {
+	createDictionaryStoreWithSchema,
+	createStoreWithSchema,
+	seedDefaults,
+	seedDictionary,
+	type ReadingStore,
+} from '#lib/adapters/db'
+import { createSpanishDictionarySeed } from '#lib/test-utils/dictionary'
 import { createTestUow } from '#lib/test-utils/uow'
 
 describe('tinybase uow', () => {
-	let store: TinybaseStore
+	let store: ReadingStore
 	let uow: ReturnType<typeof createTestUow>['uow']
 
 	beforeEach(() => {
@@ -66,7 +73,11 @@ describe('tinybase uow', () => {
 	it('persists committed changes after the transaction finishes', async () => {
 		const persist = vi.fn(async () => {})
 		const persistedStore = createStoreWithSchema()
-		const persistedUow = createTestUow(persistedStore, persist).uow
+		const persistedUow = createTestUow(
+			persistedStore,
+			createDictionaryStoreWithSchema(),
+			persist,
+		).uow
 
 		await persistedUow.execute(async (uow) => {
 			persistedStore.addRow('words', { reader: '1:es', name: 'name' })
@@ -79,12 +90,46 @@ describe('tinybase uow', () => {
 	it('does not persist rolled back changes', async () => {
 		const persist = vi.fn(async () => {})
 		const persistedStore = createStoreWithSchema()
-		const persistedUow = createTestUow(persistedStore, persist).uow
+		const persistedUow = createTestUow(
+			persistedStore,
+			createDictionaryStoreWithSchema(),
+			persist,
+		).uow
 
 		await persistedUow.execute(async () => {
 			persistedStore.addRow('words', { reader: '1:es', name: 'name' })
 		})
 
 		expect(persist).not.toHaveBeenCalled()
+	})
+
+	it('wires repositories to the given reading and dictionary stores', () => {
+		const store = createStoreWithSchema()
+		const dictionaryStore = createDictionaryStoreWithSchema()
+		seedDefaults(store)
+		const { uow: wiredUow } = createTestUow(store, dictionaryStore)
+
+		store.setRow('words', 'word-1', { reader: '1:es', name: 'hola' })
+
+		expect(wiredUow.readers.get('1:es')?.words.map((word) => word.name)).toEqual(['hola'])
+	})
+
+	it('persists reading commits without changing the separate dictionary store', async () => {
+		const readingStore = createStoreWithSchema()
+		const dictionaryStore = createDictionaryStoreWithSchema()
+		seedDefaults(readingStore)
+		seedDictionary(dictionaryStore, createSpanishDictionarySeed())
+		const dictionaryBefore = dictionaryStore.getTables()
+		const persist = vi.fn(async () => {})
+		const persistedUow = createTestUow(readingStore, dictionaryStore, persist).uow
+
+		await persistedUow.execute(async (uow) => {
+			readingStore.addRow('words', { reader: '1:es', name: 'hola' })
+			await uow.commit()
+		})
+
+		expect(persist).toHaveBeenCalledTimes(1)
+		expect(readingStore.getTable('words')).toHaveProperty('0')
+		expect(dictionaryStore.getTables()).toEqual(dictionaryBefore)
 	})
 })

@@ -7,7 +7,12 @@ import Page from './+page.svelte'
 import TestRuntime from '#lib/test-utils/TestRuntime.svelte'
 import * as services from '#lib/services'
 import type { IUnitOfWork } from '#lib/services'
-import { createStoreWithSchema, seedDefaults, seedDictionary } from '#lib/adapters/db'
+import {
+	createDictionaryStoreWithSchema,
+	createStoreWithSchema,
+	seedDefaults,
+	seedDictionary,
+} from '#lib/adapters/db'
 import { createSpanishDictionarySeed, dictionaryFixtureEntries } from '#lib/test-utils/dictionary'
 
 const dictionarySeed = createSpanishDictionarySeed({
@@ -30,11 +35,12 @@ const dictionarySeed = createSpanishDictionarySeed({
 	],
 })
 
-function createSeededStore() {
+function createSeededStores() {
 	const store = createStoreWithSchema()
 	seedDefaults(store)
-	seedDictionary(store, dictionarySeed)
-	return store
+	const dictionaryStore = createDictionaryStoreWithSchema()
+	seedDictionary(dictionaryStore, dictionarySeed)
+	return { store, dictionaryStore }
 }
 
 const mockPageParams = vi.hoisted(() => {
@@ -90,8 +96,8 @@ describe('text reader', () => {
 			}
 		}
 
-		const store = createSeededStore()
-		render(TestRuntime, { props: { store, setup, component: Page } })
+		const { store, dictionaryStore } = createSeededStores()
+		render(TestRuntime, { props: { store, dictionaryStore, setup, component: Page } })
 		await ready
 
 		if (!uow) throw new Error('Runtime not ready')

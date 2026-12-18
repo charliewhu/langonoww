@@ -73,6 +73,7 @@
 		"#lib/app/languages": "./src/lib/app/languages.ts",
 		"#lib/compareText": "./src/lib/compareText.ts",
 		"#lib/dictionary/conversion": "./src/lib/dictionary/conversion.ts",
+		"#lib/dictionary/seed": "./src/lib/dictionary/seed.ts",
 		"#lib/routing/redirect": "./src/lib/routing/redirect.ts",
 		"#lib/runtime/context": "./src/lib/runtime/context.ts",
 		"#lib/runtime/runtime": "./src/lib/runtime/runtime.ts",

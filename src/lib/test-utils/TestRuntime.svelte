@@ -1,25 +1,31 @@
 <script lang="ts">
 	import { untrack, type Component as SvelteComponent } from 'svelte'
 	import type { Store } from 'tinybase/with-schemas'
-	import { createStoreWithSchema, seedDefaults } from '#lib/adapters/db'
-	import type { TinybaseSchema } from '#lib/adapters/tinybase'
+	import {
+		createDictionaryStoreWithSchema,
+		createStoreWithSchema,
+		seedDefaults,
+	} from '#lib/adapters/db'
+	import type { DictionaryTinybaseSchema, TinybaseSchema } from '#lib/adapters/tinybase'
 	import { createRuntime } from '#lib/runtime/runtime'
 	import { setUow } from '#lib/runtime/context'
 	import type { IUnitOfWork } from '#lib/services'
 
 	let {
 		store = createStoreWithSchema(),
+		dictionaryStore = createDictionaryStoreWithSchema(),
 		setup,
 		component: Component,
 	}: {
 		store?: Store<TinybaseSchema>
+		dictionaryStore?: Store<DictionaryTinybaseSchema>
 		setup?: (uow: IUnitOfWork) => unknown
 		component?: SvelteComponent
 	} = $props()
 
 	const ready = untrack(() => {
 		seedDefaults(store)
-		const { uow } = createRuntime(store)
+		const { uow } = createRuntime(store, dictionaryStore)
 		setUow(uow)
 		return setup ? Promise.resolve(setup(uow)) : undefined
 	})
