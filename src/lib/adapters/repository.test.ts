@@ -6,7 +6,6 @@ import {
 	type TinybaseStore,
 } from '#lib/adapters/db'
 import { TinybaseRepository } from './repository'
-import { createTestTablesHandle } from '#lib/test-utils/uow'
 import * as domain from '#lib/domain'
 import { getTextUnfamiliarStats } from '#lib/services'
 
@@ -61,7 +60,7 @@ describe('TinybaseRepository', () => {
 	beforeEach(() => {
 		store = createStoreWithSchema()
 		seedDefaults(store)
-		repo = new TinybaseRepository(store, createTestTablesHandle(store))
+		repo = new TinybaseRepository(store)
 	})
 
 	it('loads database rows and returns domain objects with correct structure', () => {
@@ -352,7 +351,7 @@ describe('TinybaseRepository', () => {
 		})
 
 		migrateLegacyData(legacyStore)
-		const migratedRepo = new TinybaseRepository(legacyStore, createTestTablesHandle(legacyStore))
+		const migratedRepo = new TinybaseRepository(legacyStore)
 		const loaded = migratedRepo.get(readerId)
 
 		expect(loaded.id).toEqual('1:es')
@@ -430,7 +429,7 @@ describe('TinybaseRepository', () => {
 		})
 
 		migrateLegacyData(legacyStore)
-		const migratedRepo = new TinybaseRepository(legacyStore, createTestTablesHandle(legacyStore))
+		const migratedRepo = new TinybaseRepository(legacyStore)
 		const loaded = migratedRepo.get(readerId)
 
 		expect(loaded.texts.map((text) => text.title)).toEqual(['legacy title'])

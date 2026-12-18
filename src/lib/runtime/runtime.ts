@@ -1,8 +1,11 @@
 import type { Store } from 'tinybase/with-schemas'
-import { getReadingTables, type TinybaseSchema } from '#lib/adapters/tinybase'
+import { TinybaseDictionaryRepository } from '#lib/adapters/dictionaryRepository'
+import { TinybaseRepository } from '#lib/adapters/repository'
+import { createReactiveReadingTables, type TinybaseSchema } from '#lib/adapters/tinybase'
 import { createUow } from '#lib/services/uow'
 
 export function createRuntime(store: Store<TinybaseSchema>, persist?: () => Promise<unknown>) {
-	const tables = getReadingTables(store)
-	return { uow: createUow(store, tables, persist) }
+	const readers = new TinybaseRepository(store, createReactiveReadingTables(store))
+	const dictionaries = new TinybaseDictionaryRepository(store)
+	return { uow: createUow({ store, readers, dictionaries, persist }) }
 }

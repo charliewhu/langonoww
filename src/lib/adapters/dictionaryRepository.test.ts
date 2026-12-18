@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { createStoreWithSchema, seedDefaults, seedDictionary } from '#lib/adapters/db'
 import { TinybaseDictionaryRepository } from './dictionaryRepository'
-import { createTestTablesHandle } from '#lib/test-utils/uow'
-import { createUow } from '#lib/services/uow'
+import { createTestUow } from '#lib/test-utils/uow'
 import * as domain from '#lib/domain'
 import * as services from '#lib/services'
 import { createSpanishDictionarySeed } from '#lib/test-utils/dictionary'
@@ -52,7 +51,7 @@ describe('TinybaseDictionaryRepository', () => {
 
 	it('resolves forms, ranks ambiguous matches and exposes multiple senses through lookup', () => {
 		const store = createSeededStore()
-		const uow = createUow(store, createTestTablesHandle(store))
+		const { uow } = createTestUow(store)
 
 		expect(services.lookupTranslations(uow, spanish, 'amigos').map((t) => t.format())).toEqual([
 			'friend (n)',
@@ -112,7 +111,7 @@ describe('TinybaseDictionaryRepository', () => {
 				},
 			],
 		})
-		const uow = createUow(store, createTestTablesHandle(store))
+		const { uow } = createTestUow(store)
 
 		expect(services.lookupTranslations(uow, spanish, 'amigos').map((t) => t.format())).toEqual([
 			'pal (n)',
