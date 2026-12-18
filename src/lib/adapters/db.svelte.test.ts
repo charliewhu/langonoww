@@ -67,16 +67,19 @@ function readRawTables(databaseName: string) {
 			const db = request.result
 			const transaction = db.transaction(['t'], 'readonly')
 			const getAll = transaction.objectStore('t').getAll()
-			getAll.onerror = () => {
-				db.close()
-				reject(getAll.error)
-			}
+			let entries: [string, Record<string, unknown>][] = []
 			getAll.onsuccess = () => {
-				const entries = (getAll.result as Array<{ k: string; v: Record<string, unknown> }>).map(
+				entries = (getAll.result as Array<{ k: string; v: Record<string, unknown> }>).map(
 					(row) => [row.k, row.v] as const,
 				)
+			}
+			transaction.oncomplete = () => {
 				db.close()
 				resolve(Object.fromEntries(entries))
+			}
+			transaction.onerror = transaction.onabort = () => {
+				db.close()
+				reject(getAll.error ?? transaction.error)
 			}
 		}
 	})

@@ -14,14 +14,17 @@ function readPersistedTableNames(databaseName: string) {
 			}
 			const transaction = database.transaction('t', 'readonly')
 			const keysRequest = transaction.objectStore('t').getAllKeys()
-			keysRequest.onerror = () => {
-				database.close()
-				resolve([])
-			}
+			let names: string[] = []
 			keysRequest.onsuccess = () => {
-				const names = keysRequest.result.filter((key): key is string => typeof key === 'string')
+				names = keysRequest.result.filter((key): key is string => typeof key === 'string')
+			}
+			transaction.oncomplete = () => {
 				database.close()
 				resolve(names)
+			}
+			transaction.onerror = transaction.onabort = () => {
+				database.close()
+				resolve([])
 			}
 		}
 	})
