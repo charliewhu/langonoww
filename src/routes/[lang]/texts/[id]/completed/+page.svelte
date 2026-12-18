@@ -10,6 +10,7 @@
 	let id = $derived(page.params.id!)
 	let readerId = $derived(scope.readerId)
 
+	let reader = $derived(services.reader.getReader(readerId))
 	let text = $derived(await services.text.getText(readerId, id))
 	let summary = $derived(
 		text?.completed ? await services.text.getTextCompletionSummary(readerId, id) : undefined,
@@ -31,7 +32,9 @@
 	</a>
 </div>
 
-{#if !text}
+{#if !reader}
+	<p>Loading...</p>
+{:else if !text}
 	<p>Text not found.</p>
 {:else if !summary}
 	<h1 class="mb-2 text-3xl font-bold">Text not completed yet</h1>

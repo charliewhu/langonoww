@@ -8,6 +8,7 @@ import { createWordService } from './word'
 export type { IDictionaryRepository, IReaderRepository, IRepository, IUnitOfWork } from './ports'
 export { createServices, type Services } from './container'
 export { createDictionaryService } from './dictionary'
+export { NotFoundError, type NotFoundEntity } from './errors'
 export { createReaderService } from './reader'
 export {
 	buildTextCompletionSummary,
@@ -33,6 +34,10 @@ export async function getTextCompletionSummary(uow: IUnitOfWork, readerId: strin
 
 export async function getKnownWords(uow: IUnitOfWork, readerId: string) {
 	return createWordService(uow).getKnownWords(readerId)
+}
+
+export async function getWord(uow: IUnitOfWork, readerId: string, id: string) {
+	return createWordService(uow).getWord(readerId, id)
 }
 
 export async function getWords(uow: IUnitOfWork, readerId: string) {

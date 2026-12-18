@@ -104,6 +104,27 @@ describe('text reader', () => {
 		return { services }
 	}
 
+	it('shows a not-found state instead of crashing when the Text is missing', async () => {
+		mockPageParams.id = 'missing'
+		let resolveReady!: () => void
+		const ready = new Promise<void>((resolve) => {
+			resolveReady = resolve
+		})
+
+		render(TestRuntime, {
+			props: {
+				component: Page,
+				setup: async () => {
+					resolveReady()
+				},
+			},
+		})
+		await ready
+		flushSync()
+
+		await expect.element(pageTest.getByText('Text not found.')).toBeVisible()
+	})
+
 	it('shows unfamiliar count and percentage and updates when a word becomes known', async () => {
 		await renderTextPage('new content')
 

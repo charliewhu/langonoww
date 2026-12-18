@@ -13,6 +13,7 @@
 	let id = $derived(page.params.id!)
 	let readerId = $derived(scope.readerId)
 
+	let reader = $derived(services.reader.getReader(readerId))
 	let text = $derived(await services.text.getText(readerId, id))
 
 	async function complete() {
@@ -45,8 +46,10 @@
 	}
 </script>
 
-{#if !text}
+{#if !reader}
 	<p>Loading...</p>
+{:else if !text}
+	<p>Text not found.</p>
 {:else}
 	{@const stats = getTextUnfamiliarStats(text)}
 	<p class="mb-2 text-sm text-base-content/60" data-testid="text-stats">
