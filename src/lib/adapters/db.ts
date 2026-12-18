@@ -7,6 +7,7 @@ export {
 	openReadingStore,
 	type TinybaseStore,
 	type ReadingStore,
+	type ReadingDefaults,
 	type OpenReadingStoreOptions,
 } from './readingStore'
 export {
@@ -16,6 +17,8 @@ export {
 	seedDictionary,
 	openDictionaryStore,
 	type DictionaryStore,
+	type DictionarySeed,
+	type DictionarySeedEntry,
 	type OpenDictionaryStoreOptions,
 } from './dictionaryStore'
 export { openPersistedStore, type OpenPersistedStoreOptions } from './persistedStore'

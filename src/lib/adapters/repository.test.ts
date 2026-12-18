@@ -5,6 +5,7 @@ import {
 	seedDefaults,
 	type TinybaseStore,
 } from '#lib/adapters/db'
+import { appReadingDefaults } from '#lib/composition/defaults'
 import { TinybaseRepository } from './repository'
 import * as domain from '#lib/domain'
 import { getTextUnfamiliarStats } from '#lib/services'
@@ -59,7 +60,7 @@ describe('TinybaseRepository', () => {
 
 	beforeEach(() => {
 		store = createStoreWithSchema()
-		seedDefaults(store)
+		seedDefaults(store, appReadingDefaults())
 		repo = new TinybaseRepository(store)
 	})
 
@@ -350,7 +351,7 @@ describe('TinybaseRepository', () => {
 			order: 2,
 		})
 
-		migrateLegacyData(legacyStore)
+		migrateLegacyData(legacyStore, appReadingDefaults())
 		const migratedRepo = new TinybaseRepository(legacyStore)
 		const loaded = migratedRepo.get(readerId)
 
@@ -428,7 +429,7 @@ describe('TinybaseRepository', () => {
 			order: 2,
 		})
 
-		migrateLegacyData(legacyStore)
+		migrateLegacyData(legacyStore, appReadingDefaults())
 		const migratedRepo = new TinybaseRepository(legacyStore)
 		const loaded = migratedRepo.get(readerId)
 

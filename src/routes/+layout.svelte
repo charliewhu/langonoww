@@ -1,25 +1,25 @@
 <script lang="ts">
 	import './layout.css'
 	import favicon from '#lib/assets/favicon.svg'
-	import { openPersistedStore } from '#lib/adapters/db'
 	import AppShell from '#lib/app/AppShell.svelte'
-	import RuntimeProvider from '#lib/runtime/RuntimeProvider.svelte'
+	import { bootstrap } from '#lib/composition/bootstrap'
+	import ServicesProvider from '#lib/composition/ServicesProvider.svelte'
 
 	let { children } = $props()
 
-	const storePromise = openPersistedStore()
+	const bootstrapPromise = bootstrap()
 </script>
 
 <svelte:head><link rel="icon" href={favicon} /></svelte:head>
 
-{#await storePromise}
+{#await bootstrapPromise}
 	<p class="p-4 text-center text-base-content/50">Loading...</p>
-{:then { store, dictionaryStore, persist }}
-	<RuntimeProvider {store} {dictionaryStore} {persist}>
+{:then { services, uow }}
+	<ServicesProvider {services} {uow}>
 		<AppShell>
 			{@render children()}
 		</AppShell>
-	</RuntimeProvider>
+	</ServicesProvider>
 {:catch error}
 	<p class="p-4 text-center text-error">Could not load your data: {error.message}</p>
 {/await}

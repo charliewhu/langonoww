@@ -7,10 +7,13 @@ import {
 	seedDictionary,
 	type TinybaseStore,
 } from '#lib/adapters/db'
+import { Language, User } from '#lib/domain'
+import { appReadingDefaults } from '#lib/composition/defaults'
 import { createSpanishDictionarySeed } from '#lib/test-utils/dictionary'
 
 const title = 'title'
 const content = 'This: example'
+const defaults = appReadingDefaults()
 
 function createLegacyStore() {
 	const store = createStoreWithSchema()
@@ -84,7 +87,7 @@ describe('seedDefaults', () => {
 	it('seeds the single User, Spanish Language, and default Spanish Reader', () => {
 		const store = createStoreWithSchema()
 
-		seedDefaults(store)
+		seedDefaults(store, defaults)
 
 		expect(store.getTable('users')).toEqual({ '1': { id: '1' } })
 		expect(store.getTable('languages')).toEqual({ es: { code: 'es', name: 'Spanish' } })
@@ -95,7 +98,7 @@ describe('seedDefaults', () => {
 
 	it('is idempotent and does not overwrite existing data', () => {
 		const store = createStoreWithSchema()
-		seedDefaults(store)
+		seedDefaults(store, defaults)
 		store.setRow('texts', 'existing', {
 			reader: '1:es',
 			title,
@@ -103,7 +106,7 @@ describe('seedDefaults', () => {
 			completionCount: 0,
 		})
 
-		seedDefaults(store)
+		seedDefaults(store, defaults)
 
 		expect(store.getRow('texts', 'existing')).toEqual({
 			reader: '1:es',
@@ -116,13 +119,32 @@ describe('seedDefaults', () => {
 			'1:es': { id: '1:es', user: '1', language: 'es' },
 		})
 	})
+
+	it('seeds only the defaults supplied by composition', () => {
+		const store = createStoreWithSchema()
+		const french = new Language({ code: 'fr', name: 'French' })
+		const user = User.reconstitute({ id: '9' })
+
+		seedDefaults(store, {
+			user,
+			defaultLanguage: french,
+			languages: [french],
+			defaultReaderId: '9:fr',
+		})
+
+		expect(store.getTable('users')).toEqual({ '9': { id: '9' } })
+		expect(store.getTable('languages')).toEqual({ fr: { code: 'fr', name: 'French' } })
+		expect(store.getTable('readers')).toEqual({
+			'9:fr': { id: '9:fr', user: '9', language: 'fr' },
+		})
+	})
 })
 
 describe('migrateLegacyData', () => {
 	it('moves language-less Texts and Words into the Spanish Reader preserving all data', () => {
 		const store = createLegacyStore()
 
-		migrateLegacyData(store)
+		migrateLegacyData(store, defaults)
 
 		expect(store.getTable('users')).toEqual({ '1': { id: '1' } })
 		expect(store.getTable('languages')).toEqual({ es: { code: 'es', name: 'Spanish' } })
@@ -185,7 +207,7 @@ describe('migrateLegacyData', () => {
 			order: 1,
 		})
 
-		migrateLegacyData(store)
+		migrateLegacyData(store, defaults)
 
 		expect(store.getTable('users')).toEqual({ '1': { id: '1' } })
 		expect(store.getTable('languages')).toEqual({ es: { code: 'es', name: 'Spanish' } })
@@ -214,9 +236,9 @@ describe('migrateLegacyData', () => {
 	it('is idempotent', () => {
 		const store = createLegacyStore()
 
-		migrateLegacyData(store)
+		migrateLegacyData(store, defaults)
 		const afterFirstRun = snapshotTables(store)
-		migrateLegacyData(store)
+		migrateLegacyData(store, defaults)
 
 		expect(snapshotTables(store)).toEqual(afterFirstRun)
 	})
@@ -238,7 +260,7 @@ describe('migrateLegacyData', () => {
 			seen: 0,
 		})
 
-		migrateLegacyData(store)
+		migrateLegacyData(store, defaults)
 
 		expect(store.getRow('readers', '1:fr')).toEqual({
 			id: '1:fr',
@@ -296,7 +318,7 @@ describe('seedDictionary', () => {
 
 	it('leaves User, Reader, Language, Text and Word data untouched', () => {
 		const readingStore = createStoreWithSchema()
-		seedDefaults(readingStore)
+		seedDefaults(readingStore, defaults)
 		readingStore.setRow('texts', 'text-1', {
 			reader: '1:es',
 			title: 'Hola',
@@ -383,7 +405,7 @@ describe('reading store migration', () => {
 	it('migrates legacy reader data without adding dictionary tables to the reading store', () => {
 		const store = createLegacyStore()
 
-		migrateLegacyData(store)
+		migrateLegacyData(store, defaults)
 
 		expect(store.getRow('readers', '1:es')).toEqual({
 			id: '1:es',
