@@ -1,23 +1,19 @@
 import * as domain from '#lib/domain'
 import type { IRepository } from '#lib/services'
-import type { Store, Tables } from 'tinybase/with-schemas'
-import type { TinybaseSchema } from './tinybase'
-import type { tablesSchema } from './db'
+import type { Store } from 'tinybase/with-schemas'
+import type { ReadingTables, TinybaseSchema } from './tinybase'
 import { parseStringArray } from './parseStringArray'
 
-type Schema = TinybaseSchema
-type ReadingTable = 'languages' | 'readers' | 'texts' | 'words' | 'text_words'
-export type TablesHandle = {
-	readonly current: Pick<Tables<typeof tablesSchema>, ReadingTable>
-}
-
 export class TinybaseRepository implements IRepository<domain.Reader> {
-	private db: Store<Schema>
-	private tables: TablesHandle
+	private store: Store<TinybaseSchema>
+	private readTables: () => ReadingTables
 
-	constructor(db: Store<Schema>, tables: TablesHandle) {
-		this.db = db
-		this.tables = tables
+	constructor(
+		store: Store<TinybaseSchema>,
+		readTables: () => ReadingTables = () => store.getTables(),
+	) {
+		this.store = store
+		this.readTables = readTables
 	}
 
 	get(id: string) {
@@ -27,7 +23,7 @@ export class TinybaseRepository implements IRepository<domain.Reader> {
 			texts: dbTexts = {},
 			words: dbWords = {},
 			text_words: dbTextWords = {},
-		} = this.tables.current
+		} = this.readTables()
 
 		const readerRow = dbReaders[id]
 		if (!readerRow) throw new Error('No reader')
@@ -103,16 +99,16 @@ export class TinybaseRepository implements IRepository<domain.Reader> {
 	}
 
 	save(reader: domain.Reader) {
-		if (!this.db.hasRow('users', reader.user.id)) {
-			this.db.setRow('users', reader.user.id, { id: reader.user.id })
+		if (!this.store.hasRow('users', reader.user.id)) {
+			this.store.setRow('users', reader.user.id, { id: reader.user.id })
 		}
-		if (!this.db.hasRow('languages', reader.language.code)) {
-			this.db.setRow('languages', reader.language.code, {
+		if (!this.store.hasRow('languages', reader.language.code)) {
+			this.store.setRow('languages', reader.language.code, {
 				code: reader.language.code,
 				name: reader.language.name,
 			})
 		}
-		this.db.setRow('readers', reader.id, {
+		this.store.setRow('readers', reader.id, {
 			id: reader.id,
 			user: reader.user.id,
 			language: reader.language.code,
@@ -121,7 +117,7 @@ export class TinybaseRepository implements IRepository<domain.Reader> {
 		// Persist reader
 		reader.texts.forEach((t) => {
 			// create text
-			this.db.setRow('texts', t.id, {
+			this.store.setRow('texts', t.id, {
 				reader: reader.id,
 				title: t.title,
 				content: t.content,
@@ -133,7 +129,7 @@ export class TinybaseRepository implements IRepository<domain.Reader> {
 
 			t.words.forEach((w) => {
 				// save text_word
-				this.db.setRow('text_words', w.id, {
+				this.store.setRow('text_words', w.id, {
 					text: t.id,
 					word: w.word ? w.word.id : undefined,
 					name: w.name,
@@ -143,7 +139,7 @@ export class TinybaseRepository implements IRepository<domain.Reader> {
 		})
 
 		reader.words.forEach((w) => {
-			this.db.setRow('words', w.id, {
+			this.store.setRow('words', w.id, {
 				reader: reader.id,
 				name: w.name,
 				status: w.status,

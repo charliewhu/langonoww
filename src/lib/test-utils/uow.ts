@@ -1,15 +1,11 @@
-import { createStoreWithSchema, seedDefaults, type TinybaseStore } from '#lib/adapters/db'
+import { TinybaseDictionaryRepository } from '#lib/adapters/dictionaryRepository'
+import { createStoreWithSchema, seedDefaults } from '#lib/adapters/db'
+import { TinybaseRepository } from '#lib/adapters/repository'
 import { createUow } from '#lib/services/uow'
 
-export function createTestTablesHandle(store: TinybaseStore) {
-	return {
-		get current() {
-			return store.getTables()
-		},
-	}
-}
-
-export function createTestUow(store = createStoreWithSchema()) {
+export function createTestUow(store = createStoreWithSchema(), persist?: () => Promise<unknown>) {
 	seedDefaults(store)
-	return { store, uow: createUow(store, createTestTablesHandle(store)) }
+	const readers = new TinybaseRepository(store)
+	const dictionaries = new TinybaseDictionaryRepository(store)
+	return { store, uow: createUow({ store, readers, dictionaries, persist }) }
 }

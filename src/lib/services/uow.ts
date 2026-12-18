@@ -1,16 +1,15 @@
-import type { Store } from 'tinybase/with-schemas'
-import { TinybaseDictionaryRepository } from '#lib/adapters/dictionaryRepository'
-import { TinybaseRepository, type TablesHandle } from '#lib/adapters/repository'
-import type { TinybaseSchema } from '#lib/adapters/tinybase'
-import type { IUnitOfWork } from '#lib/services'
+import type { TinybaseStore } from '#lib/adapters/db'
+import type * as domain from '#lib/domain'
+import type { IDictionaryRepository, IRepository, IUnitOfWork } from '#lib/services'
 
-export function createUow(
-	initialDb: Store<TinybaseSchema>,
-	tables: TablesHandle,
-	persist?: () => Promise<unknown>,
-) {
-	const readers = new TinybaseRepository(initialDb, tables)
-	const dictionaries = new TinybaseDictionaryRepository(initialDb)
+interface UowDependencies {
+	store: TinybaseStore
+	readers: IRepository<domain.Reader>
+	dictionaries: IDictionaryRepository
+	persist?: () => Promise<unknown>
+}
+
+export function createUow({ store, readers, dictionaries, persist }: UowDependencies) {
 	let activeTransaction: { committed: boolean } | undefined
 
 	async function commit() {
@@ -19,7 +18,7 @@ export function createUow(
 	}
 
 	async function execute<T>(work: (uow: IUnitOfWork) => Promise<T>) {
-		initialDb.startTransaction()
+		store.startTransaction()
 		const transaction = { committed: false }
 		activeTransaction = transaction
 
@@ -27,12 +26,12 @@ export function createUow(
 		try {
 			result = await work(unitOfWork)
 			if (transaction.committed) {
-				initialDb.finishTransaction()
+				store.finishTransaction()
 			} else {
-				initialDb.finishTransaction(() => true)
+				store.finishTransaction(() => true)
 			}
 		} catch (error) {
-			initialDb.finishTransaction(() => true)
+			store.finishTransaction(() => true)
 			throw error
 		} finally {
 			if (activeTransaction === transaction) activeTransaction = undefined

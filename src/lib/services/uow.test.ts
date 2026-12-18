@@ -1,7 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { createStoreWithSchema, type TinybaseStore } from '#lib/adapters/db'
-import { createUow } from '#lib/services/uow'
-import { createTestTablesHandle, createTestUow } from '#lib/test-utils/uow'
+import { createTestUow } from '#lib/test-utils/uow'
 
 describe('tinybase uow', () => {
 	let store: TinybaseStore
@@ -67,7 +66,7 @@ describe('tinybase uow', () => {
 	it('persists committed changes after the transaction finishes', async () => {
 		const persist = vi.fn(async () => {})
 		const persistedStore = createStoreWithSchema()
-		const persistedUow = createUow(persistedStore, createTestTablesHandle(persistedStore), persist)
+		const persistedUow = createTestUow(persistedStore, persist).uow
 
 		await persistedUow.execute(async (uow) => {
 			persistedStore.addRow('words', { reader: '1:es', name: 'name' })
@@ -80,7 +79,7 @@ describe('tinybase uow', () => {
 	it('does not persist rolled back changes', async () => {
 		const persist = vi.fn(async () => {})
 		const persistedStore = createStoreWithSchema()
-		const persistedUow = createUow(persistedStore, createTestTablesHandle(persistedStore), persist)
+		const persistedUow = createTestUow(persistedStore, persist).uow
 
 		await persistedUow.execute(async () => {
 			persistedStore.addRow('words', { reader: '1:es', name: 'name' })
