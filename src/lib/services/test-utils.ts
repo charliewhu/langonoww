@@ -1,5 +1,5 @@
 import * as domain from '#lib/domain'
-import type { IRepository, IUnitOfWork } from '#lib/services'
+import type { IDictionaryRepository, IRepository, IUnitOfWork } from '#lib/services'
 
 function cloneWord(word: domain.Word) {
 	return domain.Word.reconstitute({
@@ -75,13 +75,27 @@ export class MockRepository<T> implements IRepository<T> {
 	}
 }
 
+export class MockDictionaryRepository implements IDictionaryRepository {
+	private dictionaries = new Map<string, domain.Dictionary>()
+
+	get(language: domain.Language) {
+		return this.dictionaries.get(language.code)
+	}
+
+	save(dictionary: domain.Dictionary) {
+		this.dictionaries.set(dictionary.language.code, dictionary)
+	}
+}
+
 export class MockUnitOfWork implements IUnitOfWork {
 	readers: MockRepository<domain.Reader>
+	dictionaries: MockDictionaryRepository
 	private active = false
 	private committed = false
 
 	constructor() {
 		this.readers = new MockRepository<domain.Reader>(cloneReader)
+		this.dictionaries = new MockDictionaryRepository()
 	}
 
 	async execute<T>(work: (uow: IUnitOfWork) => Promise<T>) {
