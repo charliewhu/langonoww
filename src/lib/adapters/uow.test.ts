@@ -6,6 +6,7 @@ import {
 	seedDictionary,
 	type ReadingStore,
 } from '#lib/adapters/db'
+import { appReadingDefaults } from '#lib/composition/defaults'
 import { createSpanishDictionarySeed } from '#lib/test-utils/dictionary'
 import { createTestUow } from '#lib/test-utils/uow'
 
@@ -78,7 +79,7 @@ describe('tinybase uow', () => {
 	it('wires repositories to the given reading and dictionary stores', () => {
 		const store = createStoreWithSchema()
 		const dictionaryStore = createDictionaryStoreWithSchema()
-		seedDefaults(store)
+		seedDefaults(store, appReadingDefaults())
 		const { uow: wiredUow } = createTestUow(store, dictionaryStore)
 
 		store.setRow('words', 'word-1', { reader: '1:es', name: 'hola' })
@@ -89,7 +90,7 @@ describe('tinybase uow', () => {
 	it('persists reading commits without changing the separate dictionary store', async () => {
 		const readingStore = createStoreWithSchema()
 		const dictionaryStore = createDictionaryStoreWithSchema()
-		seedDefaults(readingStore)
+		seedDefaults(readingStore, appReadingDefaults())
 		seedDictionary(dictionaryStore, createSpanishDictionarySeed())
 		const dictionaryBefore = dictionaryStore.getTables()
 		const persist = vi.fn(async () => {})

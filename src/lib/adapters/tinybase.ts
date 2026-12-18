@@ -1,5 +1,4 @@
-import { getTable as tinybaseGetTable } from 'tinybase/ui-svelte'
-import type { WithSchemas } from 'tinybase/ui-svelte/with-schemas'
+import { createSubscriber } from 'svelte/reactivity'
 import type { Store, Tables } from 'tinybase/with-schemas'
 import type { NoValuesSchema } from 'tinybase'
 import type { dictionaryTablesSchema } from './dictionaryStore'
@@ -8,19 +7,32 @@ import type { readingTablesSchema } from './readingStore'
 export type TinybaseSchema = [typeof readingTablesSchema, NoValuesSchema]
 export type DictionaryTinybaseSchema = [typeof dictionaryTablesSchema, NoValuesSchema]
 
-type TinybaseUi = WithSchemas<TinybaseSchema>
-
-export const getTable = tinybaseGetTable as unknown as TinybaseUi['getTable']
-
 type ReadingTableName = 'languages' | 'readers' | 'texts' | 'words' | 'text_words'
 export type ReadingTables = Pick<Tables<typeof readingTablesSchema>, ReadingTableName>
 
+function createReactiveTable<TableId extends ReadingTableName>(
+	store: Store<TinybaseSchema>,
+	tableId: TableId,
+) {
+	const subscribe = createSubscriber((update) => {
+		const listenerId = store.addTableListener(tableId, update)
+		return () => store.delListener(listenerId)
+	})
+
+	return {
+		get current() {
+			subscribe()
+			return store.getTable(tableId)
+		},
+	}
+}
+
 export function createReactiveReadingTables(store: Store<TinybaseSchema>) {
-	const languages = getTable('languages', store)
-	const readers = getTable('readers', store)
-	const texts = getTable('texts', store)
-	const words = getTable('words', store)
-	const textWords = getTable('text_words', store)
+	const languages = createReactiveTable(store, 'languages')
+	const readers = createReactiveTable(store, 'readers')
+	const texts = createReactiveTable(store, 'texts')
+	const words = createReactiveTable(store, 'words')
+	const textWords = createReactiveTable(store, 'text_words')
 
 	return () => ({
 		languages: languages.current,

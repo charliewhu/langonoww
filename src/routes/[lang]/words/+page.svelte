@@ -1,13 +1,12 @@
 <script lang="ts">
 	import { page } from '$app/state'
 	import { languageScope } from '#lib/app/languageScope'
-	import * as services from '#lib/services'
-	import { getUow } from '#lib/runtime/context'
+	import { getServices } from '#lib/composition/context'
 
-	const uow = getUow()
+	const services = getServices()
 	let scope = $derived(languageScope(page.params.lang))
 	let readerId = $derived(scope.readerId)
-	let words = $derived(await services.getWords(uow, readerId))
+	let words = $derived(await services.word.getWords(readerId))
 </script>
 
 <h1 class="mb-4 text-3xl font-bold">Words</h1>

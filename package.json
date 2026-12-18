@@ -80,6 +80,13 @@
 		"#lib/assets/favicon.svg": "./src/lib/assets/favicon.svg",
 		"#lib/*": "./src/lib/*",
 		"#lib/services/ports": "./src/lib/services/ports.ts",
-		"#lib/adapters/uow": "./src/lib/adapters/uow.ts"
+		"#lib/adapters/uow": "./src/lib/adapters/uow.ts",
+		"#lib/composition/bootstrap": "./src/lib/composition/bootstrap.ts",
+		"#lib/composition/context": "./src/lib/composition/context.ts",
+		"#lib/composition/defaults": "./src/lib/composition/defaults.ts",
+		"#lib/composition/ServicesProvider.svelte": "./src/lib/composition/ServicesProvider.svelte",
+		"#lib/adapters/readingStore": "./src/lib/adapters/readingStore.ts",
+		"#lib/adapters/dictionaryStore": "./src/lib/adapters/dictionaryStore.ts",
+		"#lib/adapters/persistedStore": "./src/lib/adapters/persistedStore.ts"
 	}
 }

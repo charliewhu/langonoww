@@ -7,9 +7,11 @@
 		seedDefaults,
 	} from '#lib/adapters/db'
 	import type { DictionaryTinybaseSchema, TinybaseSchema } from '#lib/adapters/tinybase'
+	import { appReadingDefaults } from '#lib/composition/defaults'
 	import { createRuntime } from '#lib/runtime/runtime'
 	import { setUow } from '#lib/runtime/context'
-	import type { IUnitOfWork } from '#lib/services'
+	import { setServices } from '#lib/composition/context'
+	import { createServices, type IUnitOfWork, type Services } from '#lib/services'
 
 	let {
 		store = createStoreWithSchema(),
@@ -19,15 +21,17 @@
 	}: {
 		store?: Store<TinybaseSchema>
 		dictionaryStore?: Store<DictionaryTinybaseSchema>
-		setup?: (uow: IUnitOfWork) => unknown
+		setup?: (uow: IUnitOfWork, services: Services) => unknown
 		component?: SvelteComponent
 	} = $props()
 
 	const ready = untrack(() => {
-		seedDefaults(store)
-		const { uow } = createRuntime(store, dictionaryStore)
-		setUow(uow)
-		return setup ? Promise.resolve(setup(uow)) : undefined
+		seedDefaults(store, appReadingDefaults())
+		const runtime = createRuntime(store, dictionaryStore)
+		const services = createServices({ uow: runtime.uow, dictionaries: runtime.dictionaries })
+		setUow(runtime.uow)
+		setServices(services)
+		return setup ? Promise.resolve(setup(runtime.uow, services)) : undefined
 	})
 </script>
 

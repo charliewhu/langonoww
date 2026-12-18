@@ -1,181 +1,84 @@
-import * as domain from '#lib/domain'
+import type * as domain from '#lib/domain'
+import { createDictionaryService } from './dictionary'
 import type { IUnitOfWork } from './ports'
+import { createReaderService } from './reader'
+import { createTextService } from './text'
+import { createWordService } from './word'
 
 export type { IDictionaryRepository, IReaderRepository, IRepository, IUnitOfWork } from './ports'
+export { createServices, type Services } from './container'
+export { createDictionaryService } from './dictionary'
+export { createReaderService } from './reader'
+export {
+	buildTextCompletionSummary,
+	createTextService,
+	getTextUnfamiliarStats,
+	type TextCompletionSummary,
+} from './text'
+export { createWordService } from './word'
 
-export interface TextCompletionSummary {
-	readonly newlyKnownCount: number
-	readonly newlyKnownWords: readonly domain.Word[]
-	readonly remainingDifficultCount: number
-	readonly unfamiliarPercentage: number
-}
-
-// Getters
+// Legacy transitional wrappers. New code should use the injected services from createServices.
 
 export function getReader(uow: IUnitOfWork, id: string) {
-	const reader = uow.readers.get(id)
-	if (!reader) throw new Error('Reader not found')
-
-	return reader
+	return createReaderService(uow).getReader(id)
 }
 
 export async function getText(uow: IUnitOfWork, readerId: string, id: string) {
-	const reader = getReader(uow, readerId)
-
-	return reader.texts.find((t) => t.id === id)
-}
-
-export function getTextUnfamiliarStats(text: domain.Text) {
-	const wordOccurrences = text.words.filter(({ word }) => word)
-	if (wordOccurrences.length === 0) {
-		return { unfamiliarCount: 0, unfamiliarPercentage: 0 }
-	}
-	const unfamiliarCount = wordOccurrences.filter(({ word }) => word!.status !== 'known').length
-
-	return {
-		unfamiliarCount,
-		unfamiliarPercentage: Math.round((unfamiliarCount / wordOccurrences.length) * 100),
-	}
-}
-
-function buildTextCompletionSummary(text: domain.Text) {
-	const wordsById = new Map<string, domain.Word>()
-	for (const { word } of text.words) {
-		if (word && !wordsById.has(word.id)) wordsById.set(word.id, word)
-	}
-	const newlyKnownWords = text.lastNewlyKnownWordIds.flatMap((id) => {
-		const word = wordsById.get(id)
-		return word ? [word] : []
-	})
-
-	return {
-		newlyKnownCount: newlyKnownWords.length,
-		newlyKnownWords,
-		remainingDifficultCount: Array.from(wordsById.values()).filter(
-			(word) => word.status === 'difficult',
-		).length,
-		unfamiliarPercentage: getTextUnfamiliarStats(text).unfamiliarPercentage,
-	}
+	return createTextService(uow).getText(readerId, id)
 }
 
 export async function getTextCompletionSummary(uow: IUnitOfWork, readerId: string, id: string) {
-	const text = await getText(uow, readerId, id)
-	if (!text) throw new Error('Text not found')
-
-	return buildTextCompletionSummary(text)
+	return createTextService(uow).getTextCompletionSummary(readerId, id)
 }
 
 export async function getKnownWords(uow: IUnitOfWork, readerId: string) {
-	return (await getWords(uow, readerId)).filter((w) => w.status === 'known')
+	return createWordService(uow).getKnownWords(readerId)
 }
 
 export async function getWords(uow: IUnitOfWork, readerId: string) {
-	const reader = uow.readers.get(readerId)
-	if (!reader) return []
-
-	return reader.words
+	return createWordService(uow).getWords(readerId)
 }
 
 export function getDictionary(uow: IUnitOfWork, language: domain.Language) {
-	return uow.dictionaries.get(language)
+	return createDictionaryService(uow.dictionaries).getDictionary(language)
 }
 
 export function lookupDictionaryEntries(uow: IUnitOfWork, language: domain.Language, word: string) {
-	const dictionary = getDictionary(uow, language)
-	if (!dictionary) return []
-	return dictionary.lookup(word)
+	return createDictionaryService(uow.dictionaries).lookupDictionaryEntries(language, word)
 }
 
 export function lookupTranslations(uow: IUnitOfWork, language: domain.Language, word: string) {
-	return lookupDictionaryEntries(uow, language, word).flatMap((entry) => entry.translations)
+	return createDictionaryService(uow.dictionaries).lookupTranslations(language, word)
 }
 
-// Aggregations / Summaries
-
 export async function getKnownWordsCount(uow: IUnitOfWork, readerId: string) {
-	const words = await getKnownWords(uow, readerId)
-	return words.length
+	return createWordService(uow).getKnownWordsCount(readerId)
 }
 
 export async function getDifficultWordsCount(uow: IUnitOfWork, readerId: string) {
-	const words = await getWords(uow, readerId)
-	return words.filter((w) => w.status === 'difficult').length
-}
-
-// Commands
-
-function getWord(reader: domain.Reader, id: string) {
-	const word = reader.words.find((w) => w.id === id)
-	if (!word) throw new Error('Word not found')
-
-	return word
+	return createWordService(uow).getDifficultWordsCount(readerId)
 }
 
 export async function markWordDifficult(uow: IUnitOfWork, readerId: string, id: string) {
-	await uow.execute(async (uow) => {
-		const reader = getReader(uow, readerId)
-
-		getWord(reader, id).markAsDifficult()
-		uow.readers.save(reader)
-	})
+	return createWordService(uow).markWordDifficult(readerId, id)
 }
 
 export async function markWordKnown(uow: IUnitOfWork, readerId: string, id: string) {
-	await uow.execute(async (uow) => {
-		const reader = getReader(uow, readerId)
-
-		getWord(reader, id).markAsKnown()
-		uow.readers.save(reader)
-	})
+	return createWordService(uow).markWordKnown(readerId, id)
 }
 
 export async function markWordUnknown(uow: IUnitOfWork, readerId: string, id: string) {
-	await uow.execute(async (uow) => {
-		const reader = getReader(uow, readerId)
-
-		getWord(reader, id).markAsUnknown()
-		uow.readers.save(reader)
-	})
+	return createWordService(uow).markWordUnknown(readerId, id)
 }
 
 export async function completeText(uow: IUnitOfWork, readerId: string, id: string) {
-	return uow.execute(async (uow) => {
-		const reader = getReader(uow, readerId)
-
-		const text = reader.texts.find((t) => t.id === id)
-		if (!text) throw new Error('Cant find text')
-
-		text.complete()
-		const summary = buildTextCompletionSummary(text)
-
-		uow.readers.save(reader)
-		return summary
-	})
+	return createTextService(uow).completeText(readerId, id)
 }
-
-// Creators
 
 export async function createText(
 	uow: IUnitOfWork,
 	id: string,
 	payload: Parameters<domain.Reader['addText']>[0],
 ) {
-	if (payload.title === '' || payload.content === '') {
-		// TODO: use validator
-		throw new Error('Cant be empty')
-	}
-
-	const text = await uow.execute(async (uow) => {
-		const reader = uow.readers.get(id)
-		if (!reader) {
-			throw new Error(`No item with id: ${id}`)
-		}
-
-		const text = reader.addText(payload)
-
-		uow.readers.save(reader)
-		return text
-	})
-
-	return text
+	return createTextService(uow).createText(id, payload)
 }

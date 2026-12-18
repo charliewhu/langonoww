@@ -6,8 +6,10 @@ import {
 	openPersistedStore,
 	openReadingStore,
 } from '#lib/adapters/db'
+import { appDictionarySeedConfig, appReadingDefaults } from '#lib/composition/defaults'
 import { createTestUow } from '#lib/test-utils/uow'
 import * as services from '#lib/services'
+import type { SpanishDictionarySeed } from '#lib/dictionary/conversion'
 import { createSpanishDictionarySeed, dictionaryFixtureEntries } from '#lib/test-utils/dictionary'
 
 type RawTables = Record<string, Record<string, unknown>>
@@ -109,6 +111,45 @@ const readingTables: RawTables = {
 
 const readingTableNames = ['languages', 'readers', 'text_words', 'texts', 'users', 'words']
 
+function persistedStoreOptions({
+	readingDatabaseName,
+	dictionaryDatabaseName,
+	seedVersion,
+	loadSeed,
+}: {
+	readingDatabaseName?: string
+	dictionaryDatabaseName?: string
+	seedVersion?: number
+	loadSeed?: () => Promise<SpanishDictionarySeed>
+} = {}) {
+	return {
+		readingDatabaseName,
+		dictionaryDatabaseName,
+		readingDefaults: appReadingDefaults(),
+		dictionaryLanguage: appDictionarySeedConfig.language,
+		dictionarySeedVersion: seedVersion ?? appDictionarySeedConfig.seedVersion,
+		loadDictionarySeed: loadSeed ?? appDictionarySeedConfig.loadSeed,
+	}
+}
+
+function readingStoreOptions(databaseName: string) {
+	return { databaseName, defaults: appReadingDefaults() }
+}
+
+function dictionaryStoreOptions({
+	databaseName,
+	seedVersion,
+	loadSeed,
+	language = appDictionarySeedConfig.language,
+}: {
+	databaseName: string
+	seedVersion: number
+	loadSeed: () => Promise<SpanishDictionarySeed>
+	language?: string
+}) {
+	return { databaseName, language, seedVersion, loadSeed }
+}
+
 afterEach(async () => {
 	vi.restoreAllMocks()
 	for (const name of databases) {
@@ -140,12 +181,14 @@ describe('persisted reading and Dictionary stores', () => {
 		})
 		const seed = createSpanishDictionarySeed()
 
-		const { store, dictionaryStore } = await openPersistedStore({
-			readingDatabaseName: readingDb,
-			dictionaryDatabaseName: dictionaryDb,
-			seedVersion: seed.version,
-			loadSeed: async () => seed,
-		})
+		const { store, dictionaryStore } = await openPersistedStore(
+			persistedStoreOptions({
+				readingDatabaseName: readingDb,
+				dictionaryDatabaseName: dictionaryDb,
+				seedVersion: seed.version,
+				loadSeed: async () => seed,
+			}),
+		)
 
 		expect(store.getTable('users')).toEqual(readingTables.users)
 		expect(store.getTable('languages')).toEqual(readingTables.languages)
@@ -169,7 +212,7 @@ describe('persisted reading and Dictionary stores', () => {
 		await seedRawTables(readingDb, readingTables)
 		const put = vi.spyOn(IDBObjectStore.prototype, 'put')
 
-		const { store } = await openReadingStore({ databaseName: readingDb })
+		const { store } = await openReadingStore(readingStoreOptions(readingDb))
 
 		expect(store.getTable('users')).toEqual(readingTables.users)
 		expect(store.getTable('languages')).toEqual(readingTables.languages)
@@ -202,7 +245,7 @@ describe('persisted reading and Dictionary stores', () => {
 			},
 		})
 
-		const { store } = await openReadingStore({ databaseName: readingDb })
+		const { store } = await openReadingStore(readingStoreOptions(readingDb))
 
 		expect(store.getTable('readers')).toEqual(readingTables.readers)
 		expect(store.getRow('texts', 'legacy-text')?.reader).toEqual('1:es')
@@ -218,11 +261,13 @@ describe('persisted reading and Dictionary stores', () => {
 		const seed = createSpanishDictionarySeed()
 		const freshLoadSeed = vi.fn(async () => seed)
 
-		const fresh = await openDictionaryStore({
-			databaseName: dictionaryDb,
-			seedVersion: seed.version,
-			loadSeed: freshLoadSeed,
-		})
+		const fresh = await openDictionaryStore(
+			dictionaryStoreOptions({
+				databaseName: dictionaryDb,
+				seedVersion: seed.version,
+				loadSeed: freshLoadSeed,
+			}),
+		)
 
 		expect(freshLoadSeed).toHaveBeenCalledTimes(1)
 		expect(fresh.store.getRow('dictionaries', 'es')).toEqual({ language: 'es', version: 1 })
@@ -234,11 +279,13 @@ describe('persisted reading and Dictionary stores', () => {
 
 		const put = vi.spyOn(IDBObjectStore.prototype, 'put')
 		const upToDateLoadSeed = vi.fn(async () => seed)
-		const reopened = await openDictionaryStore({
-			databaseName: dictionaryDb,
-			seedVersion: seed.version,
-			loadSeed: upToDateLoadSeed,
-		})
+		const reopened = await openDictionaryStore(
+			dictionaryStoreOptions({
+				databaseName: dictionaryDb,
+				seedVersion: seed.version,
+				loadSeed: upToDateLoadSeed,
+			}),
+		)
 
 		expect(upToDateLoadSeed).not.toHaveBeenCalled()
 		expect(put).not.toHaveBeenCalled()
@@ -266,23 +313,27 @@ describe('persisted reading and Dictionary stores', () => {
 			entries: [{ ...dictionaryFixtureEntries.amigo, translations: ['pal'] }],
 		})
 
-		const first = await openPersistedStore({
-			readingDatabaseName: readingDb,
-			dictionaryDatabaseName: dictionaryDb,
-			seedVersion: firstSeed.version,
-			loadSeed: async () => firstSeed,
-		})
+		const first = await openPersistedStore(
+			persistedStoreOptions({
+				readingDatabaseName: readingDb,
+				dictionaryDatabaseName: dictionaryDb,
+				seedVersion: firstSeed.version,
+				loadSeed: async () => firstSeed,
+			}),
+		)
 		const readingBefore = snapshotTables(first.store.getTables())
 		expect(first.dictionaryStore.getRowCount('dictionary_entries')).toEqual(1)
 		expect(first.dictionaryStore.getRow('dictionary_entries', 'es:hola:interj')).toBeDefined()
 
 		const upgradeLoadSeed = vi.fn(async () => secondSeed)
-		const second = await openPersistedStore({
-			readingDatabaseName: readingDb,
-			dictionaryDatabaseName: dictionaryDb,
-			seedVersion: secondSeed.version,
-			loadSeed: upgradeLoadSeed,
-		})
+		const second = await openPersistedStore(
+			persistedStoreOptions({
+				readingDatabaseName: readingDb,
+				dictionaryDatabaseName: dictionaryDb,
+				seedVersion: secondSeed.version,
+				loadSeed: upgradeLoadSeed,
+			}),
+		)
 
 		expect(upgradeLoadSeed).toHaveBeenCalledTimes(1)
 		expect(second.dictionaryStore.getRow('dictionaries', 'es')).toEqual({
@@ -301,12 +352,14 @@ describe('persisted reading and Dictionary stores', () => {
 		const readingDb = trackDatabase('reading')
 		const dictionaryDb = trackDatabase('dictionary')
 		const seed = createSpanishDictionarySeed()
-		const { store, dictionaryStore, persist } = await openPersistedStore({
-			readingDatabaseName: readingDb,
-			dictionaryDatabaseName: dictionaryDb,
-			seedVersion: seed.version,
-			loadSeed: async () => seed,
-		})
+		const { store, dictionaryStore, persist } = await openPersistedStore(
+			persistedStoreOptions({
+				readingDatabaseName: readingDb,
+				dictionaryDatabaseName: dictionaryDb,
+				seedVersion: seed.version,
+				loadSeed: async () => seed,
+			}),
+		)
 		const dictionaryBefore = snapshotTables(dictionaryStore.getTables())
 		const { uow } = createTestUow(store, dictionaryStore, persist)
 		const writtenDatabases: string[] = []

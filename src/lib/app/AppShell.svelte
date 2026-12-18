@@ -3,19 +3,18 @@
 	import { page } from '$app/state'
 	import type { Snippet } from 'svelte'
 	import { languageScope } from '#lib/app/languageScope'
-	import * as services from '#lib/services'
-	import { getUow } from '#lib/runtime/context'
+	import { getServices } from '#lib/composition/context'
 
 	let { children }: { children: Snippet } = $props()
 
-	const uow = getUow()
+	const services = getServices()
 
 	let scope = $derived(languageScope(page.params.lang))
 	let languageCode = $derived(scope.languageCode)
 	let readerId = $derived(scope.readerId)
 
-	let knownWordsCount = $derived(services.getKnownWordsCount(uow, readerId))
-	let difficultWordsCount = $derived(services.getDifficultWordsCount(uow, readerId))
+	let knownWordsCount = $derived(services.word.getKnownWordsCount(readerId))
+	let difficultWordsCount = $derived(services.word.getDifficultWordsCount(readerId))
 </script>
 
 <div class="min-h-screen bg-base-100">

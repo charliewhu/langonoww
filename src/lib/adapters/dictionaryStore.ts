@@ -1,10 +1,4 @@
 import { createStore } from 'tinybase/with-schemas'
-import {
-	SPANISH_DICTIONARY_LANGUAGE,
-	SPANISH_DICTIONARY_SEED_VERSION,
-	type SpanishDictionarySeed,
-} from '#lib/dictionary/conversion'
-import { loadSpanishDictionarySeed } from '#lib/dictionary/seed'
 import { connectPersistedStore } from './storeConnection'
 
 export const DICTIONARY_DATABASE_NAME = 'langonoww-dictionary'
@@ -30,7 +24,21 @@ export function createDictionaryStoreWithSchema() {
 
 export type DictionaryStore = ReturnType<typeof createDictionaryStoreWithSchema>
 
-export function seedDictionary(store: DictionaryStore, seed: SpanishDictionarySeed) {
+export interface DictionarySeedEntry {
+	readonly headword: string
+	readonly partOfSpeech: string
+	readonly frequency: number
+	readonly translations: readonly string[]
+	readonly forms: readonly string[]
+}
+
+export interface DictionarySeed {
+	readonly version: number
+	readonly language: string
+	readonly entries: readonly DictionarySeedEntry[]
+}
+
+export function seedDictionary(store: DictionaryStore, seed: DictionarySeed) {
 	const existing = store.getRow('dictionaries', seed.language)
 	if (existing.version === seed.version) return false
 
@@ -70,25 +78,27 @@ export function seedDictionary(store: DictionaryStore, seed: SpanishDictionarySe
 
 export interface OpenDictionaryStoreOptions {
 	databaseName?: string
-	seedVersion?: number
-	loadSeed?: () => Promise<SpanishDictionarySeed>
+	language: string
+	seedVersion: number
+	loadSeed: () => Promise<DictionarySeed>
 }
 
-function hasSeedVersion(store: DictionaryStore, version: number) {
-	return store.getRow('dictionaries', SPANISH_DICTIONARY_LANGUAGE)?.version === version
+function hasSeedVersion(store: DictionaryStore, language: string, version: number) {
+	return store.getRow('dictionaries', language)?.version === version
 }
 
 export async function openDictionaryStore({
 	databaseName = DICTIONARY_DATABASE_NAME,
-	seedVersion = SPANISH_DICTIONARY_SEED_VERSION,
-	loadSeed = loadSpanishDictionarySeed,
-}: OpenDictionaryStoreOptions = {}) {
+	language,
+	seedVersion,
+	loadSeed,
+}: OpenDictionaryStoreOptions) {
 	const { store } = await connectPersistedStore({
 		createStore: createDictionaryStoreWithSchema,
 		databaseName,
 		errorMessage: 'Failed to initialize dictionary database:',
 		initialize: async ({ store, persist }) => {
-			if (hasSeedVersion(store, seedVersion)) return
+			if (hasSeedVersion(store, language, seedVersion)) return
 			const seed = await loadSeed()
 			if (seedDictionary(store, seed)) await persist()
 		},

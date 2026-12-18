@@ -7,6 +7,7 @@ import Page from './+page.svelte'
 import TestRuntime from '#lib/test-utils/TestRuntime.svelte'
 import * as services from '#lib/services'
 import type { IUnitOfWork } from '#lib/services'
+import { appReadingDefaults } from '#lib/composition/defaults'
 import {
 	createDictionaryStoreWithSchema,
 	createStoreWithSchema,
@@ -37,7 +38,7 @@ const dictionarySeed = createSpanishDictionarySeed({
 
 function createSeededStores() {
 	const store = createStoreWithSchema()
-	seedDefaults(store)
+	seedDefaults(store, appReadingDefaults())
 	const dictionaryStore = createDictionaryStoreWithSchema()
 	seedDictionary(dictionaryStore, dictionarySeed)
 	return { store, dictionaryStore }
