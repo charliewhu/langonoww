@@ -2,18 +2,22 @@
 	import { goto } from '$app/navigation'
 	import { resolve } from '$app/paths'
 	import { page } from '$app/state'
-	import { DEFAULT_LANGUAGE_CODE } from '#lib/domain'
+	import { languageScope } from '#lib/app/languageScope'
 	import * as services from '#lib/services'
 	import { getUow } from '#lib/runtime/context'
 
 	const uow = getUow()
+	let scope = $derived(languageScope(page.params.lang))
+	let languageCode = $derived(scope.languageCode)
+	let language = $derived(scope.language)
 	let id = $derived(page.params.id!)
+	let readerId = $derived(scope.readerId)
 
-	let text = $derived(await services.getText(uow, id))
+	let text = $derived(await services.getText(uow, readerId, id))
 
 	async function complete() {
-		await services.completeText(uow, id)
-		await goto(resolve('/texts/[id]/completed', { id }))
+		await services.completeText(uow, readerId, id)
+		await goto(resolve('/[lang]/texts/[id]/completed', { lang: languageCode, id }))
 	}
 
 	const buttonStyle = 'rounded px-0.5 my-1'
@@ -31,7 +35,7 @@
 
 	function translationLinesFor(wordName: string) {
 		const lines: string[] = []
-		for (const translation of services.lookupTranslations(uow, DEFAULT_LANGUAGE_CODE, wordName)) {
+		for (const translation of services.lookupTranslations(uow, language, wordName)) {
 			const line = translation.format()
 			if (lines.includes(line)) continue
 			lines.push(line)
@@ -44,8 +48,9 @@
 {#if !text}
 	<p>Loading...</p>
 {:else}
+	{@const stats = services.getTextUnfamiliarStats(text)}
 	<p class="mb-2 text-sm text-base-content/60" data-testid="text-stats">
-		{`${text.unfamiliarCount} unfamiliar · ${text.unfamiliarPercentage}%`}
+		{`${stats.unfamiliarCount} unfamiliar · ${stats.unfamiliarPercentage}%`}
 	</p>
 	<div class="mb-6">
 		{#each text.words as word (word.id)}
@@ -65,7 +70,7 @@
 					</div>
 					<button
 						class={`${buttonStyle} ${statusClasses[word.word!.status]}`}
-						onclick={() => nextStatus[word.word!.status](uow, word.word!.id)}
+						onclick={() => nextStatus[word.word!.status](uow, readerId, word.word!.id)}
 					>
 						{word.name}
 					</button>

@@ -5,7 +5,10 @@ import { MockUnitOfWork } from './test-utils'
 describe('MockUnitOfWork', () => {
 	function setup() {
 		const uow = new MockUnitOfWork()
-		const reader = domain.Reader.create('1')
+		const reader = domain.Reader.create({
+			user: domain.User.reconstitute({ id: '1' }),
+			language: new domain.Language({ code: 'es', name: 'Spanish' }),
+		})
 		uow.readers.save(reader)
 		return { uow, reader }
 	}
@@ -18,7 +21,7 @@ describe('MockUnitOfWork', () => {
 			uow.readers.save(reader)
 		})
 
-		expect(uow.readers.get('1')?.texts).toHaveLength(0)
+		expect(uow.readers.get('1:es')?.texts).toHaveLength(0)
 	})
 
 	it('rolls back when work throws', async () => {
@@ -33,7 +36,7 @@ describe('MockUnitOfWork', () => {
 			}),
 		).rejects.toThrow('boom')
 
-		expect(uow.readers.get('1')?.texts).toHaveLength(0)
+		expect(uow.readers.get('1:es')?.texts).toHaveLength(0)
 	})
 
 	it('keeps committed work', async () => {
@@ -45,6 +48,6 @@ describe('MockUnitOfWork', () => {
 			await uow.commit()
 		})
 
-		expect(uow.readers.get('1')?.texts).toHaveLength(1)
+		expect(uow.readers.get('1:es')?.texts).toHaveLength(1)
 	})
 })

@@ -1,46 +1,51 @@
 import * as domain from '#lib/domain'
 import type { IRepository } from '#lib/services'
-import type { Store, Tables } from 'tinybase/with-schemas'
-import type { TinybaseSchema } from './tinybase'
-import type { tablesSchema } from './db'
-
-type Schema = TinybaseSchema
-export type TablesHandle = { readonly current: Tables<typeof tablesSchema> }
-
-function parseWordIds(raw: unknown): string[] {
-	if (typeof raw !== 'string' || raw.length === 0) return []
-	try {
-		const parsed: unknown = JSON.parse(raw)
-		if (Array.isArray(parsed) && parsed.every((id) => typeof id === 'string')) {
-			return parsed
-		}
-	} catch {
-		// malformed legacy value: treat as no recorded words
-	}
-	return []
-}
+import type { Store } from 'tinybase/with-schemas'
+import type { ReadingTables, TinybaseSchema } from './tinybase'
+import { parseStringArray } from './parseStringArray'
 
 export class TinybaseRepository implements IRepository<domain.Reader> {
-	private db: Store<Schema>
-	private tables: TablesHandle
+	private store: Store<TinybaseSchema>
+	private readTables: () => ReadingTables
 
-	constructor(db: Store<Schema>, tables: TablesHandle) {
-		this.db = db
-		this.tables = tables
+	constructor(
+		store: Store<TinybaseSchema>,
+		readTables: () => ReadingTables = () => store.getTables(),
+	) {
+		this.store = store
+		this.readTables = readTables
 	}
 
 	get(id: string) {
 		const {
+			languages: dbLanguages = {},
 			readers: dbReaders = {},
 			texts: dbTexts = {},
 			words: dbWords = {},
 			text_words: dbTextWords = {},
-		} = this.tables.current
+		} = this.readTables()
 
-		if (!dbReaders[id]) throw new Error('No reader')
+		const readerRow = dbReaders[id]
+		if (!readerRow) throw new Error('No reader')
+
+		const userId = readerRow.user
+		if (!userId) throw new Error('Invalid reader user')
+
+		const languageCode = readerRow.language
+		if (!languageCode) throw new Error('Invalid reader language')
+
+		const languageRow = dbLanguages[languageCode]
+		if (!languageRow) throw new Error('Invalid reader language')
+		const language = new domain.Language({
+			code: languageRow.code ?? languageCode,
+			name: languageRow.name ?? '',
+		})
+
+		const user = domain.User.reconstitute({ id: userId })
 
 		const wordMap = new Map<string, domain.Word>()
 		for (const [wordId, wordRow] of Object.entries(dbWords)) {
+			if (wordRow.reader !== id) continue
 			wordMap.set(
 				wordId,
 				domain.Word.reconstitute({
@@ -52,49 +57,67 @@ export class TinybaseRepository implements IRepository<domain.Reader> {
 			)
 		}
 
-		const texts = Object.entries(dbTexts).map(([textId, row]) => {
-			const textWords = Object.entries(dbTextWords)
-				.filter(([, textWordRow]) => textWordRow.text === textId)
-				.sort(([, a], [, b]) => (a.order ?? 0) - (b.order ?? 0))
-				.map(([textWordId, textWordRow]) => {
-					const wordId = textWordRow.word
-					let word: domain.Word | undefined
-					if (wordId) {
-						word = wordMap.get(wordId)
-						if (!word) throw new Error(`Word not found: ${wordId}`)
-					}
-					return domain.TextWord.reconstitute({
-						id: textWordId,
-						name: textWordRow.name ?? '',
-						order: textWordRow.order as number,
-						word,
+		const texts = Object.entries(dbTexts)
+			.filter(([, row]) => row.reader === id)
+			.map(([textId, row]) => {
+				const textWords = Object.entries(dbTextWords)
+					.filter(([, textWordRow]) => textWordRow.text === textId)
+					.sort(([, a], [, b]) => (a.order ?? 0) - (b.order ?? 0))
+					.map(([textWordId, textWordRow]) => {
+						const wordId = textWordRow.word
+						let word: domain.Word | undefined
+						if (wordId) {
+							word = wordMap.get(wordId)
+							if (!word) throw new Error(`Word not found: ${wordId}`)
+						}
+						return domain.TextWord.reconstitute({
+							id: textWordId,
+							name: textWordRow.name ?? '',
+							order: textWordRow.order as number,
+							word,
+						})
 					})
-				})
 
-			return domain.Text.reconstitute({
-				id: textId,
-				title: row.title ?? '',
-				content: row.content ?? '',
-				words: textWords,
-				firstCompletedAt: row.firstCompletedAt,
-				lastCompletedAt: row.lastCompletedAt,
-				completionCount: row.completionCount ?? 0,
-				lastNewlyKnownWordIds: parseWordIds(row.lastNewlyKnownWordIds),
+				return domain.Text.reconstitute({
+					id: textId,
+					title: row.title ?? '',
+					content: row.content ?? '',
+					words: textWords,
+					firstCompletedAt: row.firstCompletedAt,
+					lastCompletedAt: row.lastCompletedAt,
+					completionCount: row.completionCount ?? 0,
+					lastNewlyKnownWordIds: parseStringArray(row.lastNewlyKnownWordIds) ?? [],
+				})
 			})
-		})
 
 		return domain.Reader.reconstitute({
-			id,
+			user,
+			language,
 			texts,
 			words: Array.from(wordMap.values()),
 		})
 	}
 
 	save(reader: domain.Reader) {
+		if (!this.store.hasRow('users', reader.user.id)) {
+			this.store.setRow('users', reader.user.id, { id: reader.user.id })
+		}
+		if (!this.store.hasRow('languages', reader.language.code)) {
+			this.store.setRow('languages', reader.language.code, {
+				code: reader.language.code,
+				name: reader.language.name,
+			})
+		}
+		this.store.setRow('readers', reader.id, {
+			id: reader.id,
+			user: reader.user.id,
+			language: reader.language.code,
+		})
+
 		// Persist reader
 		reader.texts.forEach((t) => {
 			// create text
-			this.db.setRow('texts', t.id, {
+			this.store.setRow('texts', t.id, {
 				reader: reader.id,
 				title: t.title,
 				content: t.content,
@@ -106,7 +129,7 @@ export class TinybaseRepository implements IRepository<domain.Reader> {
 
 			t.words.forEach((w) => {
 				// save text_word
-				this.db.setRow('text_words', w.id, {
+				this.store.setRow('text_words', w.id, {
 					text: t.id,
 					word: w.word ? w.word.id : undefined,
 					name: w.name,
@@ -116,7 +139,7 @@ export class TinybaseRepository implements IRepository<domain.Reader> {
 		})
 
 		reader.words.forEach((w) => {
-			this.db.setRow('words', w.id, {
+			this.store.setRow('words', w.id, {
 				reader: reader.id,
 				name: w.name,
 				status: w.status,

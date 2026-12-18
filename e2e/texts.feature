@@ -9,7 +9,7 @@ Feature: Persist uploaded text offline
 
 	Scenario Outline: Upload text <title>
 		Given I add content <title> <content>
-		When I navigate to '/texts'
+		When I navigate to '/es/texts'
 		Then <title> appears in the list
 
 		Examples:
@@ -19,7 +19,7 @@ Feature: Persist uploaded text offline
 
 	Scenario Outline: Read <title> text
 		Given I add content <title> <content>
-		When I navigate to '/texts'
+		When I navigate to '/es/texts'
 		And I click <title>
 		Then <content> is visible
 
@@ -30,7 +30,7 @@ Feature: Persist uploaded text offline
 
 	Scenario Outline: Reading words saves them to known word list
 		Given I add content <title> <content>
-		When I navigate to '/texts'
+		When I navigate to '/es/texts'
 		And I click <title>
 		Then my known words is 0
 
@@ -43,7 +43,7 @@ Feature: Persist uploaded text offline
 
 	Scenario: Clicking a word cycles it through known, difficult and unknown
 		Given I add content 'title' 'new content'
-		When I navigate to '/texts'
+		When I navigate to '/es/texts'
 		And I click 'title'
 		Then my known words is 0
 		And my difficult words is 0
@@ -59,7 +59,7 @@ Feature: Persist uploaded text offline
 
 	Scenario: Unfamiliar words are shown for each text and update as words become known
 		Given I add content 'title' 'new content'
-		When I navigate to '/texts'
+		When I navigate to '/es/texts'
 		Then the 'title' row shows '2 unfamiliar · 100%'
 		When I click 'title'
 		Then the stat '2 unfamiliar · 100%' is shown
@@ -80,7 +80,7 @@ Feature: Persist uploaded text offline
 
 	Scenario: Completing a text records completion and shows a Completed badge with the latest date
 		Given I add content 'title' 'new content'
-		When I navigate to '/texts'
+		When I navigate to '/es/texts'
 		And I click 'title'
 		And I complete the text
 		Then the completion summary shows 0% unfamiliar
@@ -93,7 +93,7 @@ Feature: Persist uploaded text offline
 
 	Scenario: Re-completing a text updates completion while keeping it Completed
 		Given I add content 'reread' 'hola hola'
-		When I navigate to '/texts'
+		When I navigate to '/es/texts'
 		And I click 'reread'
 		And I complete the text
 		Then the completion summary shows 0% unfamiliar
@@ -106,7 +106,7 @@ Feature: Persist uploaded text offline
 
 	Scenario: Completed text stays completed after its words change and unfamiliar stats update
 		Given I add content 'title' 'new content'
-		When I navigate to '/texts'
+		When I navigate to '/es/texts'
 		And I click 'title'
 		And I complete the text
 		Then the completion summary shows 0% unfamiliar
@@ -117,9 +117,34 @@ Feature: Persist uploaded text offline
 		Then the 'title' row shows a Completed badge dated today
 		And the 'title' row shows '1 unfamiliar · 50%'
 
+	Scenario: Completion summary keeps historical newly known words while live stats update after word changes
+		Given I add content 'summary' 'hola amigo mundo'
+		When I navigate to '/es/texts'
+		And I click 'summary'
+		And I complete the text
+		Then I am on the completion summary for the text
+		And the completion summary shows 3 newly known words
+		And the completion summary shows 0 difficult words remaining
+		And the completion summary shows 0% unfamiliar
+		And the completion summary lists newly known words 'hola, amigo, mundo'
+		When I click the link 'Back to text'
+		Then I am on the text page
+		And I click 'hola'
+		Then the stat '1 unfamiliar · 33%' is shown
+		When I open the words list
+		Then the word 'hola' shows 'hola - difficult - seen 1 time'
+		When I reload
+		Then the word 'hola' shows 'hola - difficult - seen 1 time'
+		When I directly visit the completion summary
+		Then I am on the completion summary for the text
+		And the completion summary shows 3 newly known words
+		And the completion summary shows 1 difficult words remaining
+		And the completion summary shows 33% unfamiliar
+		And the completion summary lists newly known words 'hola, amigo, mundo'
+
 	Scenario: Completion data persists across reloads
 		Given I add content 'title' 'new content'
-		When I navigate to '/texts'
+		When I navigate to '/es/texts'
 		And I click 'title'
 		And I complete the text
 		Then the completion summary shows 0% unfamiliar
@@ -130,7 +155,7 @@ Feature: Persist uploaded text offline
 
 	Scenario: Completing a text navigates to a summary of newly known and remaining difficult words
 		Given I add content 'summary' 'uno dos dos tres, tres tres!'
-		When I navigate to '/texts'
+		When I navigate to '/es/texts'
 		And I click 'summary'
 		And I click 'uno'
 		And I click 'dos'
@@ -144,7 +169,7 @@ Feature: Persist uploaded text offline
 
 	Scenario: Completion summary links navigate back to the text and texts list
 		Given I add content 'summary' 'hola amigo'
-		When I navigate to '/texts'
+		When I navigate to '/es/texts'
 		And I click 'summary'
 		And I complete the text
 		Then I am on the completion summary for the text
@@ -159,7 +184,7 @@ Feature: Persist uploaded text offline
 
 	Scenario: Refreshing the completion summary keeps showing the most recent results
 		Given I add content 'summary' 'hola amigo'
-		When I navigate to '/texts'
+		When I navigate to '/es/texts'
 		And I click 'summary'
 		And I click 'amigo'
 		And I click 'amigo'
@@ -177,7 +202,7 @@ Feature: Persist uploaded text offline
 
 	Scenario: Directly visiting the completion summary renders the most recent results
 		Given I add content 'summary' 'hola amigo'
-		When I navigate to '/texts'
+		When I navigate to '/es/texts'
 		And I click 'summary'
 		And I click 'amigo'
 		And I click 'amigo'
@@ -197,7 +222,7 @@ Feature: Persist uploaded text offline
 
 	Scenario: Directly visiting the completion summary of a never-completed text says so
 		Given I add content 'draft' 'hola amigo'
-		When I navigate to '/texts'
+		When I navigate to '/es/texts'
 		And I click 'draft'
 		Then I am on the text page
 		When I directly visit the completion summary for the current text
@@ -208,7 +233,7 @@ Feature: Persist uploaded text offline
 
 	Scenario: Re-completing a text shows fresh completion summary results
 		Given I add content 'reread' 'hola hola'
-		When I navigate to '/texts'
+		When I navigate to '/es/texts'
 		And I click 'reread'
 		And I complete the text
 		Then the completion summary shows 1 newly known words

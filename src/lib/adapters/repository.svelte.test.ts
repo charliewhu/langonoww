@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest'
+import { page } from 'vitest/browser'
 import { render } from 'vitest-browser-svelte'
 import { flushSync } from 'svelte'
 import TestRuntime from '#lib/test-utils/TestRuntime.svelte'
+import ReactiveReaderProbe from '#lib/test-utils/ReactiveReaderProbe.svelte'
 import { createStoreWithSchema } from '#lib/adapters/db'
+import * as services from '#lib/services'
 import type { IUnitOfWork } from '#lib/services'
 import * as domain from '#lib/domain'
 
@@ -24,14 +27,17 @@ function renderRuntime() {
 }
 
 describe('TinybaseRepository reactive read path', () => {
-	it('reads rows through the native reactive tables handle', () => {
+	it('reads rows through the reactive reading tables', () => {
 		const { uow } = renderRuntime()
 
-		const reader = domain.Reader.create('1')
+		const reader = domain.Reader.create({
+			user: domain.User.reconstitute({ id: '1' }),
+			language: new domain.Language({ code: 'es', name: 'Spanish' }),
+		})
 		reader.addText({ title: 'Reactive', content: 'hello world' })
 		uow.readers.save(reader)
 
-		const loaded = uow.readers.get('1')
+		const loaded = uow.readers.get('1:es')
 		if (!loaded) throw new Error('Reader not loaded')
 
 		expect(loaded.texts).toHaveLength(1)
@@ -41,16 +47,16 @@ describe('TinybaseRepository reactive read path', () => {
 		loaded.words[0].markAsKnown()
 		uow.readers.save(loaded)
 
-		const updated = uow.readers.get('1')
+		const updated = uow.readers.get('1:es')
 		if (!updated) throw new Error('Reader not loaded')
 		expect(updated.words[0].status).toBe('known')
 	})
 
-	it('reads updates made directly to the store through the handle', () => {
+	it('reads updates made directly to the store through the reactive reading tables', () => {
 		const { store, uow } = renderRuntime()
 
-		store.setRow('words', 'w1', { reader: '1', name: 'hello', status: 'known' })
-		store.setRow('texts', 't1', { reader: '1', title: 'Direct', content: 'hello' })
+		store.setRow('words', 'w1', { reader: '1:es', name: 'hello', status: 'known' })
+		store.setRow('texts', 't1', { reader: '1:es', title: 'Direct', content: 'hello' })
 		store.setRow('text_words', 'tw1', {
 			text: 't1',
 			word: 'w1',
@@ -58,10 +64,42 @@ describe('TinybaseRepository reactive read path', () => {
 			order: 0,
 		})
 
-		const loaded = uow.readers.get('1')
+		const loaded = uow.readers.get('1:es')
 		if (!loaded) throw new Error('Reader not loaded')
 
 		expect(loaded.texts[0].title).toBe('Direct')
 		expect(loaded.words[0].status).toBe('known')
+	})
+
+	it('updates Svelte consumers when committed Word status changes', async () => {
+		let uow: IUnitOfWork | undefined
+		let resolveReady!: () => void
+		const ready = new Promise<void>((resolve) => {
+			resolveReady = resolve
+		})
+
+		render(TestRuntime, {
+			props: {
+				component: ReactiveReaderProbe,
+				setup: async (provided: IUnitOfWork) => {
+					uow = provided
+					await services.createText(provided, '1:es', {
+						title: 'Reactive',
+						content: 'hola',
+					})
+					resolveReady()
+				},
+			},
+		})
+		await ready
+		if (!uow) throw new Error('Runtime not ready')
+
+		await expect.element(page.getByTestId('word-status')).toHaveTextContent('hola: unknown')
+
+		const word = uow.readers.get('1:es')!.words[0]
+		await services.markWordKnown(uow, '1:es', word.id)
+		flushSync()
+
+		await expect.element(page.getByTestId('word-status')).toHaveTextContent('hola: known')
 	})
 })

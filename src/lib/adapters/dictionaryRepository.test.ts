@@ -1,70 +1,86 @@
 import { describe, expect, it } from 'vitest'
-import { createStoreWithSchema, seedDefaultReader, seedDictionary } from '#lib/adapters/db'
+import {
+	createDictionaryStoreWithSchema,
+	createStoreWithSchema,
+	seedDefaults,
+	seedDictionary,
+} from '#lib/adapters/db'
 import { TinybaseDictionaryRepository } from './dictionaryRepository'
-import { createTestTablesHandle } from '#lib/test-utils/uow'
-import { createUow } from '#lib/services/uow'
+import { createTestUow } from '#lib/test-utils/uow'
 import * as domain from '#lib/domain'
 import * as services from '#lib/services'
 import { createSpanishDictionarySeed } from '#lib/test-utils/dictionary'
 
 const seed = createSpanishDictionarySeed()
+const spanish = new domain.Language({ code: 'es', name: 'Spanish' })
+const french = new domain.Language({ code: 'fr', name: 'French' })
 
-function createSeededStore() {
+function createSeededStores() {
 	const store = createStoreWithSchema()
-	seedDefaultReader(store)
-	seedDictionary(store, seed)
-	return store
+	seedDefaults(store)
+	const dictionaryStore = createDictionaryStoreWithSchema()
+	seedDictionary(dictionaryStore, seed)
+	return { store, dictionaryStore }
 }
 
-function createSpanishDictionary(store: ReturnType<typeof createSeededStore>) {
-	const repo = new TinybaseDictionaryRepository(store)
-	return repo.get(domain.Language.find('es')!)
+function createSpanishDictionary(stores: ReturnType<typeof createSeededStores>) {
+	const repo = new TinybaseDictionaryRepository(stores.dictionaryStore)
+	return repo.get(spanish)
 }
 
 describe('TinybaseDictionaryRepository', () => {
-	it('reconstitutes the Spanish Language Dictionary from TinyBase rows', () => {
-		const store = createSeededStore()
-		const dictionary = createSpanishDictionary(store)
+	it('reconstitutes the Spanish Language Dictionary from the dictionary store', () => {
+		const stores = createSeededStores()
+		const dictionary = createSpanishDictionary(stores)
 
 		expect(dictionary?.language.code).toEqual('es')
 		expect(dictionary?.entries).toHaveLength(4)
-		expect(dictionary?.lookup('HOLA').map((entry) => entry.translations)).toEqual([['hello', 'hi']])
+		expect(
+			dictionary
+				?.lookup('HOLA')
+				.map((entry) => entry.translations.map((translation) => translation.format())),
+		).toEqual([['hello (interj)', 'hi (interj)']])
+		expect(
+			dictionary
+				?.lookup('HOLA')[0]
+				.translations.every((translation) => translation instanceof domain.Translation),
+		).toEqual(true)
 	})
 
 	it('returns undefined when the Language has no seeded Dictionary', () => {
 		const store = createStoreWithSchema()
-		seedDefaultReader(store)
-		const repo = new TinybaseDictionaryRepository(store)
+		seedDefaults(store)
+		const dictionaryStore = createDictionaryStoreWithSchema()
+		const repo = new TinybaseDictionaryRepository(dictionaryStore)
 
-		expect(repo.get(domain.Language.find('es')!)).toBeUndefined()
+		expect(repo.get(spanish)).toBeUndefined()
 	})
 
 	it('resolves forms, ranks ambiguous matches and exposes multiple senses through lookup', () => {
-		const store = createSeededStore()
-		const uow = createUow(store, createTestTablesHandle(store))
+		const stores = createSeededStores()
+		const { uow } = createTestUow(stores.store, stores.dictionaryStore)
 
-		expect(services.lookupTranslations(uow, 'es', 'amigos').map((t) => t.format())).toEqual([
+		expect(services.lookupTranslations(uow, spanish, 'amigos').map((t) => t.format())).toEqual([
 			'friend (n)',
 		])
-		expect(services.lookupTranslations(uow, 'es', 'Vino').map((t) => t.format())).toEqual([
+		expect(services.lookupTranslations(uow, spanish, 'Vino').map((t) => t.format())).toEqual([
 			'to come (v)',
 			'wine (n)',
 		])
-		expect(services.lookupTranslations(uow, 'es', 'hola').map((t) => t.format())).toEqual([
+		expect(services.lookupTranslations(uow, spanish, 'hola').map((t) => t.format())).toEqual([
 			'hello (interj)',
 			'hi (interj)',
 		])
-		expect(services.lookupTranslations(uow, 'es', 'desconocido')).toEqual([])
-		expect(services.lookupTranslations(uow, 'fr', 'hola')).toEqual([])
+		expect(services.lookupTranslations(uow, spanish, 'desconocido')).toEqual([])
+		expect(services.lookupTranslations(uow, french, 'hola')).toEqual([])
 	})
 
 	it('reflects a newer seed version after reconciliation in the same repository', () => {
-		const store = createSeededStore()
-		const repo = new TinybaseDictionaryRepository(store)
-		const spanish = domain.Language.find('es')!
+		const stores = createSeededStores()
+		const repo = new TinybaseDictionaryRepository(stores.dictionaryStore)
 
 		expect(repo.get(spanish)?.lookup('hola')).toHaveLength(1)
-		seedDictionary(store, {
+		seedDictionary(stores.dictionaryStore, {
 			...seed,
 			version: 2,
 			entries: [
@@ -83,13 +99,13 @@ describe('TinybaseDictionaryRepository', () => {
 			repo
 				.get(spanish)
 				?.lookup('amigos')
-				.map((entry) => entry.translations),
-		).toEqual([['pal']])
+				.map((entry) => entry.translations.map((translation) => translation.format())),
+		).toEqual([['pal (n)']])
 	})
 
 	it('reflects a newer seed version after reconciliation', () => {
-		const store = createSeededStore()
-		seedDictionary(store, {
+		const stores = createSeededStores()
+		seedDictionary(stores.dictionaryStore, {
 			...seed,
 			version: 2,
 			entries: [
@@ -102,11 +118,26 @@ describe('TinybaseDictionaryRepository', () => {
 				},
 			],
 		})
-		const uow = createUow(store, createTestTablesHandle(store))
+		const { uow } = createTestUow(stores.store, stores.dictionaryStore)
 
-		expect(services.lookupTranslations(uow, 'es', 'amigos').map((t) => t.format())).toEqual([
+		expect(services.lookupTranslations(uow, spanish, 'amigos').map((t) => t.format())).toEqual([
 			'pal (n)',
 		])
-		expect(services.lookupTranslations(uow, 'es', 'hola')).toEqual([])
+		expect(services.lookupTranslations(uow, spanish, 'hola')).toEqual([])
+	})
+
+	it('keeps the Dictionary store untouched when Reader data is committed', async () => {
+		const stores = createSeededStores()
+		const dictionaryBefore = stores.dictionaryStore.getTables()
+		const { uow } = createTestUow(stores.store, stores.dictionaryStore)
+
+		const text = await services.createText(uow, '1:es', {
+			title: 'Hola',
+			content: 'hola amigo',
+		})
+		await services.markWordKnown(uow, '1:es', text.words[0].word!.id)
+
+		expect(stores.dictionaryStore.getTables()).toEqual(dictionaryBefore)
+		expect(stores.store.getTable('words')[text.words[0].word!.id]?.status).toEqual('known')
 	})
 })
