@@ -3,20 +3,20 @@
 	import { resolve } from '$app/paths'
 	import { page } from '$app/state'
 	import { languageScope } from '#lib/app/languageScope'
-	import * as services from '#lib/services'
-	import { getUow } from '#lib/runtime/context'
+	import { getServices } from '#lib/composition/context'
+	import { getTextUnfamiliarStats } from '#lib/services'
 
-	const uow = getUow()
+	const services = getServices()
 	let scope = $derived(languageScope(page.params.lang))
 	let languageCode = $derived(scope.languageCode)
 	let language = $derived(scope.language)
 	let id = $derived(page.params.id!)
 	let readerId = $derived(scope.readerId)
 
-	let text = $derived(await services.getText(uow, readerId, id))
+	let text = $derived(await services.text.getText(readerId, id))
 
 	async function complete() {
-		await services.completeText(uow, readerId, id)
+		await services.text.completeText(readerId, id)
 		await goto(resolve('/[lang]/texts/[id]/completed', { lang: languageCode, id }))
 	}
 
@@ -27,15 +27,15 @@
 		difficult: 'bg-warning text-warning-content',
 	}
 	const nextStatus = {
-		unknown: services.markWordKnown,
-		known: services.markWordDifficult,
-		difficult: services.markWordUnknown,
+		unknown: services.word.markWordKnown,
+		known: services.word.markWordDifficult,
+		difficult: services.word.markWordUnknown,
 	}
 	const maxTooltipTranslations = 5
 
 	function translationLinesFor(wordName: string) {
 		const lines: string[] = []
-		for (const translation of services.lookupTranslations(uow, language, wordName)) {
+		for (const translation of services.dictionary.lookupTranslations(language, wordName)) {
 			const line = translation.format()
 			if (lines.includes(line)) continue
 			lines.push(line)
@@ -48,7 +48,7 @@
 {#if !text}
 	<p>Loading...</p>
 {:else}
-	{@const stats = services.getTextUnfamiliarStats(text)}
+	{@const stats = getTextUnfamiliarStats(text)}
 	<p class="mb-2 text-sm text-base-content/60" data-testid="text-stats">
 		{`${stats.unfamiliarCount} unfamiliar · ${stats.unfamiliarPercentage}%`}
 	</p>
@@ -70,7 +70,7 @@
 					</div>
 					<button
 						class={`${buttonStyle} ${statusClasses[word.word!.status]}`}
-						onclick={() => nextStatus[word.word!.status](uow, readerId, word.word!.id)}
+						onclick={() => nextStatus[word.word!.status](readerId, word.word!.id)}
 					>
 						{word.name}
 					</button>
