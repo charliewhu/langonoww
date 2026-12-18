@@ -5,7 +5,7 @@ import { flushSync } from 'svelte'
 
 import Page from './+page.svelte'
 import TestRuntime from '#lib/test-utils/TestRuntime.svelte'
-import type { IUnitOfWork, Services } from '#lib/services'
+import type { Services } from '#lib/services'
 import { appReadingDefaults } from '#lib/composition/defaults'
 import {
 	createDictionaryStoreWithSchema,
@@ -84,7 +84,7 @@ describe('text reader', () => {
 			rejectReady = reject
 		})
 
-		const setup = async (_uow: IUnitOfWork, provided: Services) => {
+		const setup = async (provided: Services) => {
 			services = provided
 			try {
 				const text = await provided.text.createText('1:es', { title: 'title', content })

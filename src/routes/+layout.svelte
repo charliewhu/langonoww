@@ -14,8 +14,8 @@
 
 {#await bootstrapPromise}
 	<p class="p-4 text-center text-base-content/50">Loading...</p>
-{:then { services, uow }}
-	<ServicesProvider {services} {uow}>
+{:then { services }}
+	<ServicesProvider {services}>
 		<AppShell>
 			{@render children()}
 		</AppShell>

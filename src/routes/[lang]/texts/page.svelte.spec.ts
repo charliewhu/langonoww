@@ -5,8 +5,7 @@ import { flushSync } from 'svelte'
 
 import Page from './+page.svelte'
 import TestRuntime from '#lib/test-utils/TestRuntime.svelte'
-import type { IUnitOfWork, Services } from '#lib/services'
-import * as domain from '#lib/domain'
+import type { Services } from '#lib/services'
 
 const mockPageParams = vi.hoisted(() => {
 	return {
@@ -30,8 +29,7 @@ describe('texts list', () => {
 		flushSync()
 	})
 
-	async function renderTextsPage(setup?: (services: Services, uow: IUnitOfWork) => Promise<void>) {
-		let uow: IUnitOfWork | undefined
+	async function renderTextsPage(setup?: (services: Services) => Promise<void>) {
 		let services: Services | undefined
 		let resolveReady!: () => void
 		let rejectReady!: (error: unknown) => void
@@ -43,11 +41,10 @@ describe('texts list', () => {
 		render(TestRuntime, {
 			props: {
 				component: Page,
-				setup: async (providedUow: IUnitOfWork, providedServices: Services) => {
-					uow = providedUow
+				setup: async (providedServices: Services) => {
 					services = providedServices
 					try {
-						await setup?.(providedServices, providedUow)
+						await setup?.(providedServices)
 						resolveReady()
 					} catch (error) {
 						rejectReady(error)
@@ -57,8 +54,8 @@ describe('texts list', () => {
 		})
 		await ready
 
-		if (!uow || !services) throw new Error('Runtime not ready')
-		return { uow, services }
+		if (!services) throw new Error('Runtime not ready')
+		return { services }
 	}
 
 	it('shows each text title with its unfamiliar count and percentage, updating live', async () => {
@@ -102,35 +99,21 @@ describe('texts list', () => {
 		const firstCompletedAt = Date.parse('2026-01-01T12:00:00.000Z')
 		const lastCompletedAt = Date.parse('2026-01-03T12:00:00.000Z')
 
-		await renderTextsPage(async (_services, uow) => {
-			const reader = domain.Reader.create({
-				user: domain.User.reconstitute({ id: '1' }),
-				language: new domain.Language({ code: 'es', name: 'Spanish' }),
-			})
-			const completedSource = reader.addText({
-				id: 'completed',
+		await renderTextsPage(async (services) => {
+			const completed = await services.text.createText('1:es', {
 				title: 'completed',
 				content: 'hola',
 			})
-			const incomplete = reader.addText({ id: 'open', title: 'open', content: 'adios' })
-			const completed = domain.Text.reconstitute({
-				id: completedSource.id,
-				title: completedSource.title,
-				content: completedSource.content,
-				words: completedSource.words,
-				firstCompletedAt,
-				lastCompletedAt,
-				completionCount: 2,
-			})
-
-			uow.readers.save(
-				domain.Reader.reconstitute({
-					user: domain.User.reconstitute({ id: '1' }),
-					language: new domain.Language({ code: 'es', name: 'Spanish' }),
-					texts: [completed, incomplete],
-					words: [...reader.words],
-				}),
-			)
+			await services.text.createText('1:es', { title: 'open', content: 'adios' })
+			const now = vi.spyOn(Date, 'now')
+			try {
+				now.mockReturnValue(firstCompletedAt)
+				await services.text.completeText('1:es', completed.id)
+				now.mockReturnValue(lastCompletedAt)
+				await services.text.completeText('1:es', completed.id)
+			} finally {
+				now.mockRestore()
+			}
 		})
 
 		const completedRow = pageTest.getByRole('listitem').filter({ hasText: 'completed' })
