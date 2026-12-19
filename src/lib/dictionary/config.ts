@@ -33,6 +33,11 @@ export async function loadSpanishDictionarySeed() {
 	return seed as conversion.DictionarySeed
 }
 
+export async function loadItalianDictionarySeed() {
+	const { default: seed } = await import('#lib/dictionary/italian-en.seed.json')
+	return seed as conversion.DictionarySeed
+}
+
 export const dictionaryConfigs = {
 	es: {
 		language: conversion.SPANISH_DICTIONARY_LANGUAGE,
@@ -41,6 +46,14 @@ export const dictionaryConfigs = {
 		outputFile: 'src/lib/dictionary/spanish-en.seed.json',
 		source: wiktionarySource,
 		loadSeed: loadSpanishDictionarySeed,
+	},
+	it: {
+		language: conversion.ITALIAN_DICTIONARY_LANGUAGE,
+		version: conversion.ITALIAN_DICTIONARY_SEED_VERSION,
+		inputFile: 'Italian.tsv',
+		outputFile: 'src/lib/dictionary/italian-en.seed.json',
+		source: wiktionarySource,
+		loadSeed: loadItalianDictionarySeed,
 	},
 } as const satisfies Record<string, DictionaryConfig>
 

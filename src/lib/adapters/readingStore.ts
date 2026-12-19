@@ -1,5 +1,5 @@
 import { createStore } from 'tinybase/with-schemas'
-import type { Language, User } from '#lib/domain'
+import * as domain from '#lib/domain'
 import * as storeConnection from '#lib/adapters/storeConnection'
 
 export const READING_DATABASE_NAME = 'langonoww'
@@ -48,10 +48,8 @@ export type TinybaseStore = ReturnType<typeof createStoreWithSchema>
 export type ReadingStore = TinybaseStore
 
 export interface ReadingDefaults {
-	readonly user: User
-	readonly defaultLanguage: Language
-	readonly languages: readonly Language[]
-	readonly defaultReaderId: string
+	readonly user: domain.User
+	readonly languages: readonly domain.Language[]
 }
 
 export function seedDefaults(store: ReadingStore, defaults: ReadingDefaults) {
@@ -63,14 +61,14 @@ export function seedDefaults(store: ReadingStore, defaults: ReadingDefaults) {
 		if (!store.hasRow('languages', language.code)) {
 			store.setRow('languages', language.code, { code: language.code, name: language.name })
 		}
-	}
-
-	if (!store.hasRow('readers', defaults.defaultReaderId)) {
-		store.setRow('readers', defaults.defaultReaderId, {
-			id: defaults.defaultReaderId,
-			user: defaults.user.id,
-			language: defaults.defaultLanguage.code,
-		})
+		const readerId = domain.readerIdFor(defaults.user.id, language.code)
+		if (!store.hasRow('readers', readerId)) {
+			store.setRow('readers', readerId, {
+				id: readerId,
+				user: defaults.user.id,
+				language: language.code,
+			})
+		}
 	}
 }
 

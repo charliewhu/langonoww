@@ -93,9 +93,13 @@ describe('TinybaseRepository', () => {
 		repo.save(r)
 
 		expect(store.getTable('users')).toEqual({ '1': { id: '1' } })
-		expect(store.getTable('languages')).toEqual({ es: { code: 'es', name: 'Spanish' } })
+		expect(store.getTable('languages')).toEqual({
+			es: { code: 'es', name: 'Spanish' },
+			it: { code: 'it', name: 'Italian' },
+		})
 		expect(store.getTable('readers')).toEqual({
 			'1:es': { id: '1:es', user: '1', language: 'es' },
+			'1:it': { id: '1:it', user: '1', language: 'it' },
 		})
 		expect(store.getRow('texts', r.texts[0].id)).toEqual({
 			reader: readerId,
