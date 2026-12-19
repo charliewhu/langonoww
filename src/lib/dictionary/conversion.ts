@@ -2,6 +2,8 @@ import * as domain from '#lib/domain'
 
 export const SPANISH_DICTIONARY_SEED_VERSION = 3
 export const SPANISH_DICTIONARY_LANGUAGE = 'es'
+export const ITALIAN_DICTIONARY_SEED_VERSION = 1
+export const ITALIAN_DICTIONARY_LANGUAGE = 'it'
 
 export interface DictionarySource {
 	readonly repository: string
@@ -28,6 +30,8 @@ export interface DictionarySeed {
 export type SpanishDictionarySource = DictionarySource
 export type SpanishDictionaryEntry = DictionaryEntry
 export type SpanishDictionarySeed = DictionarySeed
+export type ItalianDictionaryEntry = DictionaryEntry
+export type ItalianDictionarySeed = DictionarySeed
 
 const PART_OF_SPEECH_LABELS: Readonly<Record<string, string>> = {
 	noun: 'n',
@@ -161,3 +165,4 @@ export function serializeDictionarySeed(seed: DictionarySeed) {
 }
 
 export const serializeSpanishDictionarySeed = serializeDictionarySeed
+export const serializeItalianDictionarySeed = serializeDictionarySeed

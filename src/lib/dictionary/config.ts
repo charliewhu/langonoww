@@ -34,6 +34,14 @@ export const dictionaryBuildConfigs = {
 		outputFile: 'src/lib/dictionary/spanish-en.seed.json',
 		source: wiktionarySource,
 	},
+	it: {
+		language: conversion.ITALIAN_DICTIONARY_LANGUAGE,
+		version: conversion.ITALIAN_DICTIONARY_SEED_VERSION,
+		inputFile: 'Italian-English Wiktionary dictionary.tsv',
+		alternateInputFiles: ['Italian.tsv'],
+		outputFile: 'src/lib/dictionary/italian-en.seed.json',
+		source: wiktionarySource,
+	},
 } as const satisfies Record<string, DictionaryBuildConfig>
 
 export type SupportedDictionaryLanguage = keyof typeof dictionaryBuildConfigs

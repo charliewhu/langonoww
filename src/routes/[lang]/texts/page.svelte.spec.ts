@@ -27,6 +27,7 @@ vi.mock('$app/state', async () => {
 describe('texts list', () => {
 	afterEach(() => {
 		flushSync()
+		mockPageParams.lang = 'es'
 	})
 
 	async function renderTextsPage(setup?: (services: Services) => Promise<void>) {
@@ -149,5 +150,26 @@ describe('texts list', () => {
 			.element(row.getByText(`Completed · ${new Date(completedAt).toLocaleDateString()}`))
 			.toBeVisible()
 		await expect.element(row.getByText('1 unfamiliar · 50%')).toBeVisible()
+	})
+
+	it('lists Italian Texts with links within the Italian section', async () => {
+		mockPageParams.lang = 'it'
+		let italianTextId = ''
+		await renderTextsPage(async (services) => {
+			const italian = await services.text.createText('1:it', {
+				title: 'ciao',
+				content: 'ciao amico',
+			})
+			italianTextId = italian.id
+			await services.text.createText('1:es', { title: 'hola', content: 'hola' })
+		})
+
+		await expect
+			.element(pageTest.getByRole('link', { name: 'ciao' }))
+			.toHaveAttribute('href', `/it/texts/${italianTextId}`)
+		await expect.element(pageTest.getByRole('link', { name: 'hola' })).not.toBeInTheDocument()
+		await expect
+			.element(pageTest.getByRole('link', { name: 'Add Text' }))
+			.toHaveAttribute('href', '/it/texts/add')
 	})
 })
