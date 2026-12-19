@@ -9,6 +9,10 @@ const testDir = defineBddConfig({
 })
 
 export default defineConfig({
+	// Bound parallel journey workers so browser boot and IndexedDB work do not starve each other on CI runners.
+	workers: 4,
+	// App bootstrap waits for IndexedDB before rendering the shell; allow headroom under parallel load.
+	expect: { timeout: 15_000 },
 	webServer: {
 		command: 'pnpm build && pnpm preview',
 		port: 4173,
