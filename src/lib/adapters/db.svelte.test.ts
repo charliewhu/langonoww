@@ -96,16 +96,16 @@ const readingTables: RawTables = {
 	languages: { es: { code: 'es', name: 'Spanish' } },
 	readers: { '1:es': { id: '1:es', user: '1', language: 'es' } },
 	texts: {
-		'legacy-text': {
+		'text-1': {
 			reader: '1:es',
-			title: 'legacy title',
+			title: 'title',
 			content: 'hola amigo',
 			completionCount: 0,
 		},
 	},
-	words: { 'legacy-hola': { reader: '1:es', name: 'hola', status: 'known', seen: 4 } },
+	words: { 'word-hola': { reader: '1:es', name: 'hola', status: 'known', seen: 4 } },
 	text_words: {
-		'legacy-tw': { text: 'legacy-text', word: 'legacy-hola', name: 'hola', order: 0 },
+		'tw-1': { text: 'text-1', word: 'word-hola', name: 'hola', order: 0 },
 	},
 }
 
@@ -159,26 +159,13 @@ afterEach(async () => {
 })
 
 describe('persisted reading and Dictionary stores', () => {
-	it('uses separate IndexedDB databases and cleans stale dictionary rows without losing reading data', async () => {
+	it('uses separate IndexedDB databases for reading and Dictionary data', async () => {
 		expect(READING_DATABASE_NAME).toEqual('langonoww')
 		expect(DICTIONARY_DATABASE_NAME).toEqual('langonoww-dictionary')
 
 		const readingDb = trackDatabase('reading')
 		const dictionaryDb = trackDatabase('dictionary')
-		await seedRawTables(readingDb, {
-			...readingTables,
-			dictionaries: { es: { language: 'es', version: 1 } },
-			dictionary_entries: {
-				'es:hola:interj': {
-					dictionary: 'es',
-					headword: 'hola',
-					partOfSpeech: 'interj',
-					frequency: 1,
-					translations: JSON.stringify(['hello']),
-					forms: JSON.stringify(['hola']),
-				},
-			},
-		})
+		await seedRawTables(readingDb, readingTables)
 		const seed = createSpanishDictionarySeed()
 
 		const { store, dictionaryStore } = await openPersistedStore(
@@ -207,7 +194,7 @@ describe('persisted reading and Dictionary stores', () => {
 		])
 	})
 
-	it('does not rewrite the reading database on boot when no cleanup or migration is needed', async () => {
+	it('does not rewrite the reading database on boot when defaults are already seeded', async () => {
 		const readingDb = trackDatabase('reading')
 		await seedRawTables(readingDb, readingTables)
 		const put = vi.spyOn(IDBObjectStore.prototype, 'put')
@@ -223,37 +210,18 @@ describe('persisted reading and Dictionary stores', () => {
 		expect(put).not.toHaveBeenCalled()
 	})
 
-	it('persists migrated legacy reading data on boot when migration changes data', async () => {
+	it('seeds reading defaults and persists them on boot for a fresh database', async () => {
 		const readingDb = trackDatabase('reading')
-		await seedRawTables(readingDb, {
-			users: readingTables.users,
-			languages: readingTables.languages,
-			readers: { '0': { id: '1' } },
-			texts: {
-				'legacy-text': {
-					reader: '1',
-					title: 'legacy title',
-					content: 'hola amigo',
-					completionCount: 0,
-				},
-			},
-			words: {
-				'legacy-hola': { reader: '1', name: 'hola', status: 'known', seen: 4 },
-			},
-			text_words: {
-				'legacy-tw': { text: 'legacy-text', word: 'legacy-hola', name: 'hola', order: 0 },
-			},
-		})
 
 		const { store } = await openReadingStore(readingStoreOptions(readingDb))
 
+		expect(store.getTable('users')).toEqual(readingTables.users)
+		expect(store.getTable('languages')).toEqual(readingTables.languages)
 		expect(store.getTable('readers')).toEqual(readingTables.readers)
-		expect(store.getRow('texts', 'legacy-text')?.reader).toEqual('1:es')
-		expect(store.getRow('words', 'legacy-hola')?.reader).toEqual('1:es')
 		const persisted = await readRawTables(readingDb)
+		expect(persisted.users).toEqual(readingTables.users)
+		expect(persisted.languages).toEqual(readingTables.languages)
 		expect(persisted.readers).toEqual(readingTables.readers)
-		expect((persisted.texts?.['legacy-text'] as { reader?: string }).reader).toEqual('1:es')
-		expect((persisted.words?.['legacy-hola'] as { reader?: string }).reader).toEqual('1:es')
 	})
 
 	it('loads and saves a fresh Dictionary store once and does not seed or save an up-to-date store on boot', async () => {

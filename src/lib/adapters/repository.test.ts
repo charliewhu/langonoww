@@ -1,10 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest'
-import {
-	createStoreWithSchema,
-	migrateLegacyData,
-	seedDefaults,
-	type TinybaseStore,
-} from '#lib/adapters/db'
+import { createStoreWithSchema, seedDefaults, type TinybaseStore } from '#lib/adapters/db'
 import { appReadingDefaults } from '#lib/composition/defaults'
 import { createUow } from './uow'
 import { TinybaseRepository } from './repository'
@@ -185,21 +180,6 @@ describe('TinybaseRepository', () => {
 		expect(Object.values(store.getTable('words')).map((row) => row.seen)).toEqual([4, 2])
 	})
 
-	it('reconstitutes legacy words without a seen count as zero', () => {
-		addDbObjects(store)
-		const words = store.getTable('words')
-		const legacyId = Object.keys(words)[0]
-		store.setRow('words', legacyId, {
-			reader: readerId,
-			name: words[legacyId].name,
-			status: words[legacyId].status,
-		})
-
-		const loaded = repo.get(readerId)!
-
-		expect(loaded.words.find((w) => w.id === legacyId)!.seenCount).toEqual(0)
-	})
-
 	it('round-trips completion state through the store', () => {
 		const r = createReader()
 		const text = r.addText({ title, content: 'hola hola' })
@@ -223,19 +203,6 @@ describe('TinybaseRepository', () => {
 		expect(row.firstCompletedAt).toEqual(text.firstCompletedAt)
 		expect(row.lastCompletedAt).toEqual(text.lastCompletedAt)
 		expect(row.completionCount).toEqual(1)
-	})
-
-	it('reconstitutes legacy texts without completion data as never completed', () => {
-		addDbObjects(store)
-
-		const loaded = repo.get(readerId)!
-		const legacy = loaded.texts[0]
-
-		expect(legacy.completed).toEqual(false)
-		expect(legacy.completionCount).toEqual(0)
-		expect(legacy.firstCompletedAt).toBeUndefined()
-		expect(legacy.lastCompletedAt).toBeUndefined()
-		expect(legacy.lastNewlyKnownWordIds).toEqual([])
 	})
 
 	it('round-trips the most recent newly known word ids through the store', () => {
@@ -308,148 +275,6 @@ describe('TinybaseRepository', () => {
 		store.delRow('languages', 'es')
 
 		expect(() => repo.get(readerId)).toThrow('Invalid reader language')
-	})
-
-	it('loads legacy language-less data after migration preserving progress', () => {
-		const legacyStore = createStoreWithSchema()
-		legacyStore.setRow('readers', '0', { id: '1' })
-		legacyStore.setRow('texts', 'legacy-text', {
-			reader: '1',
-			title: 'legacy title',
-			content: 'hola amigo hola',
-			firstCompletedAt: 100,
-			lastCompletedAt: 200,
-			completionCount: 2,
-			lastNewlyKnownWordIds: JSON.stringify(['legacy-amigo']),
-		})
-		legacyStore.setRow('words', 'legacy-hola', {
-			reader: '1',
-			name: 'hola',
-			status: 'known',
-			seen: 4,
-		})
-		legacyStore.setRow('words', 'legacy-amigo', {
-			reader: '1',
-			name: 'amigo',
-			status: 'difficult',
-			seen: 3,
-		})
-		legacyStore.setRow('text_words', 'tw1', {
-			text: 'legacy-text',
-			word: 'legacy-hola',
-			name: 'hola',
-			order: 0,
-		})
-		legacyStore.setRow('text_words', 'tw2', {
-			text: 'legacy-text',
-			word: 'legacy-amigo',
-			name: 'amigo',
-			order: 1,
-		})
-		legacyStore.setRow('text_words', 'tw3', {
-			text: 'legacy-text',
-			word: 'legacy-hola',
-			name: 'hola',
-			order: 2,
-		})
-
-		migrateLegacyData(legacyStore, appReadingDefaults())
-		const migratedRepo = new TinybaseRepository(legacyStore)
-		const loaded = migratedRepo.get(readerId)!
-
-		expect(loaded.id).toEqual('1:es')
-		expect(loaded.language.code).toEqual('es')
-
-		const text = loaded.texts[0]
-		expect(text.title).toEqual('legacy title')
-		expect(text.content).toEqual('hola amigo hola')
-		expect(text.completed).toEqual(true)
-		expect(text.completionCount).toEqual(2)
-		expect(text.firstCompletedAt).toEqual(100)
-		expect(text.lastCompletedAt).toEqual(200)
-		expect(text.lastNewlyKnownWordIds).toEqual(['legacy-amigo'])
-		expect(getTextUnfamiliarStats(text)).toEqual({
-			unfamiliarCount: 1,
-			unfamiliarPercentage: 33,
-		})
-		expect(loaded.words.filter((word) => word.status === 'difficult')).toHaveLength(1)
-
-		expect(
-			loaded.words
-				.map((word) => ({
-					name: word.name,
-					status: word.status,
-					seenCount: word.seenCount,
-				}))
-				.sort((a, b) => a.name.localeCompare(b.name)),
-		).toEqual([
-			{ name: 'amigo', status: 'difficult', seenCount: 3 },
-			{ name: 'hola', status: 'known', seenCount: 4 },
-		])
-	})
-
-	it('loads legacy language-less data from a non-default Reader id after migration preserving progress', () => {
-		const legacyStore = createStoreWithSchema()
-		legacyStore.setRow('readers', 'legacy-reader', { id: 'legacy-reader' })
-		legacyStore.setRow('texts', 'legacy-text', {
-			reader: 'legacy-reader',
-			title: 'legacy title',
-			content: 'hola amigo hola',
-			firstCompletedAt: 100,
-			lastCompletedAt: 200,
-			completionCount: 2,
-			lastNewlyKnownWordIds: JSON.stringify(['legacy-amigo']),
-		})
-		legacyStore.setRow('words', 'legacy-hola', {
-			reader: 'legacy-reader',
-			name: 'hola',
-			status: 'known',
-			seen: 4,
-		})
-		legacyStore.setRow('words', 'legacy-amigo', {
-			reader: 'legacy-reader',
-			name: 'amigo',
-			status: 'difficult',
-			seen: 3,
-		})
-		legacyStore.setRow('text_words', 'tw1', {
-			text: 'legacy-text',
-			word: 'legacy-hola',
-			name: 'hola',
-			order: 0,
-		})
-		legacyStore.setRow('text_words', 'tw2', {
-			text: 'legacy-text',
-			word: 'legacy-amigo',
-			name: 'amigo',
-			order: 1,
-		})
-		legacyStore.setRow('text_words', 'tw3', {
-			text: 'legacy-text',
-			word: 'legacy-hola',
-			name: 'hola',
-			order: 2,
-		})
-
-		migrateLegacyData(legacyStore, appReadingDefaults())
-		const migratedRepo = new TinybaseRepository(legacyStore)
-		const loaded = migratedRepo.get(readerId)!
-
-		expect(loaded.texts.map((text) => text.title)).toEqual(['legacy title'])
-		expect(loaded.texts[0].completed).toEqual(true)
-		expect(loaded.texts[0].lastNewlyKnownWordIds).toEqual(['legacy-amigo'])
-		expect(
-			loaded.words
-				.map((word) => ({
-					name: word.name,
-					status: word.status,
-					seenCount: word.seenCount,
-				}))
-				.sort((a, b) => a.name.localeCompare(b.name)),
-		).toEqual([
-			{ name: 'amigo', status: 'difficult', seenCount: 3 },
-			{ name: 'hola', status: 'known', seenCount: 4 },
-		])
 	})
 
 	it('returns undefined when the Reader does not exist', () => {

@@ -25,98 +25,6 @@ Given('the application is loaded', async ({ page }) => {
 	}
 })
 
-async function seedLegacyDatabase(page: Page, tables: Record<string, Record<string, unknown>>) {
-	await page.route('**/__seed__', (route) =>
-		route.fulfill({
-			contentType: 'text/html',
-			body: '<!doctype html><title>seed</title>',
-		}),
-	)
-	await goto(page, '/__seed__')
-
-	await page.evaluate(async (seedTables) => {
-		await new Promise<void>((resolve, reject) => {
-			const request = indexedDB.open('langonoww', 3)
-			request.onupgradeneeded = () => {
-				for (const name of ['t', 'v', 'm']) {
-					if (!request.result.objectStoreNames.contains(name)) {
-						request.result.createObjectStore(name, { keyPath: 'k' })
-					}
-				}
-			}
-			request.onerror = () => reject(request.error)
-			request.onsuccess = () => {
-				const db = request.result
-				const tx = db.transaction(['t', 'v'], 'readwrite')
-				const store = tx.objectStore('t')
-				for (const [tableName, rows] of Object.entries(seedTables)) {
-					store.put({ k: tableName, v: rows })
-				}
-				tx.oncomplete = () => {
-					db.close()
-					resolve()
-				}
-				tx.onerror = () => reject(tx.error)
-			}
-		})
-	}, tables)
-
-	await page.unroute('**/__seed__')
-}
-
-Given('the application has saved data from an earlier version', async ({ page }) => {
-	await seedLegacyDatabase(page, {
-		readers: { '0': { id: '1' } },
-		texts: {
-			'legacy-text': {
-				reader: '1',
-				title: 'legacy title',
-				content: 'legacy content',
-			},
-		},
-		words: {
-			'legacy-word': { reader: '1', name: 'legacy', status: 'known' },
-		},
-		text_words: {},
-	})
-})
-
-Given('the application has saved completed data from an earlier version', async ({ page }) => {
-	const now = Date.now()
-	await seedLegacyDatabase(page, {
-		readers: { '0': { id: '1' } },
-		texts: {
-			'legacy-completed': {
-				reader: '1',
-				title: 'legacy completed',
-				content: 'hola amigo',
-				firstCompletedAt: now,
-				lastCompletedAt: now,
-				completionCount: 1,
-				lastNewlyKnownWordIds: JSON.stringify(['legacy-hola']),
-			},
-		},
-		words: {
-			'legacy-hola': { reader: '1', name: 'hola', status: 'known', seen: 4 },
-			'legacy-amigo': { reader: '1', name: 'amigo', status: 'difficult', seen: 3 },
-		},
-		text_words: {
-			'legacy-tw-1': {
-				text: 'legacy-completed',
-				word: 'legacy-hola',
-				name: 'hola',
-				order: 0,
-			},
-			'legacy-tw-2': {
-				text: 'legacy-completed',
-				word: 'legacy-amigo',
-				name: 'amigo',
-				order: 1,
-			},
-		},
-	})
-})
-
 Given('I am offline', async ({ page }) => {
 	await page.context().setOffline(true)
 })
@@ -319,11 +227,6 @@ Then('the {string} row shows a Completed badge dated today', async ({ page }, ti
 	const row = page.getByRole('listitem').filter({ hasText: title })
 	const today = await page.evaluate(() => new Date().toLocaleDateString())
 	await expect(row).toContainText(`Completed · ${today}`)
-})
-
-Then('the {string} row is not marked Completed', async ({ page }, title: string) => {
-	const row = page.getByRole('listitem').filter({ hasText: title })
-	await expect(row).not.toContainText('Completed')
 })
 
 Then('the {string} button is visible', async ({ page }, buttonText: string) => {

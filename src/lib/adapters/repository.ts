@@ -52,7 +52,7 @@ export class TinybaseRepository implements IReaderRepository {
 					id: wordId,
 					name: wordRow.name ?? '',
 					status: (wordRow.status ?? '') as domain.WordStatus,
-					seenCount: wordRow.seen ?? 0,
+					seenCount: wordRow.seen,
 				}),
 			)
 		}
@@ -85,8 +85,8 @@ export class TinybaseRepository implements IReaderRepository {
 					words: textWords,
 					firstCompletedAt: row.firstCompletedAt,
 					lastCompletedAt: row.lastCompletedAt,
-					completionCount: row.completionCount ?? 0,
-					lastNewlyKnownWordIds: parseStringArray.parseStringArray(row.lastNewlyKnownWordIds) ?? [],
+					completionCount: row.completionCount,
+					lastNewlyKnownWordIds: parseStringArray.parseStringArray(row.lastNewlyKnownWordIds),
 				})
 			})
 
