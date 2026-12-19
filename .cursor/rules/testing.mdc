@@ -30,7 +30,7 @@ alwaysApply: false
 
 ### Node tests: `*.test.ts`
 
-- Test pure domain logic, Services rules over real in-memory adapters, and in-memory TinyBase plumbing (store schema, seeding, repository round-trips, UoW commit/rollback/persist-once and store isolation), e.g. `src/lib/domain/domain.test.ts`, `src/lib/services/services.test.ts`, `src/lib/adapters/db.test.ts`, `src/lib/adapters/repository.test.ts`, `src/lib/adapters/uow.test.ts`.
+- Test pure domain logic, Services rules over real in-memory adapters, and in-memory TinyBase plumbing (store schema, seeding, repository round-trips, UoW commit/rollback/persist-once and store isolation), e.g. `src/lib/domain/domain.test.ts`, `src/lib/services/*.test.ts` (behaviour-area suites), `src/lib/adapters/db.test.ts`, `src/lib/adapters/repository.test.ts`, `src/lib/adapters/uow.test.ts`.
 - No browser, DOM or IndexedDB dependency; use `#lib/test-utils/uow` (or `#lib/*` package imports) in-memory stores, and failure-injection fakes only where a real in-memory adapter cannot produce the failure.
 
 ## e2e tests
