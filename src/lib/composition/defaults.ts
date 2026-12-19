@@ -1,9 +1,8 @@
-import type { ReadingDefaults } from '#lib/adapters/readingStore'
 import * as languages from '#lib/app/languages'
 import * as conversion from '#lib/dictionary/conversion'
 import * as seed from '#lib/dictionary/seed'
 
-export function appReadingDefaults(): ReadingDefaults {
+export function appReadingDefaults() {
 	return {
 		user: languages.DEFAULT_USER,
 		defaultLanguage: languages.DEFAULT_LANGUAGE,
