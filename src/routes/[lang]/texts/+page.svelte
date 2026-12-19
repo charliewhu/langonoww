@@ -2,14 +2,14 @@
 	import { resolve } from '$app/paths'
 	import { page } from '$app/state'
 	import { languageScope } from '#lib/app/languageScope'
-	import * as services from '#lib/services'
-	import { getUow } from '#lib/runtime/context'
+	import { getServices } from '#lib/composition/context'
+	import { getTextUnfamiliarStats } from '#lib/services'
 
-	const uow = getUow()
+	const services = getServices()
 	let scope = $derived(languageScope(page.params.lang))
 	let languageCode = $derived(scope.languageCode)
 	let readerId = $derived(scope.readerId)
-	let reader = $derived(services.getReader(uow, readerId))
+	let reader = $derived(services.reader.getReader(readerId))
 
 	function formatDate(timestamp: number) {
 		return new Date(timestamp).toLocaleDateString()
@@ -31,7 +31,7 @@
 {:else}
 	<ul class="list">
 		{#each reader.texts as row (row.id)}
-			{@const stats = services.getTextUnfamiliarStats(row)}
+			{@const stats = getTextUnfamiliarStats(row)}
 			<li class="list-row">
 				<div>
 					<a

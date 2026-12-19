@@ -2,18 +2,17 @@
 	import { resolve } from '$app/paths'
 	import { page } from '$app/state'
 	import { languageScope } from '#lib/app/languageScope'
-	import * as services from '#lib/services'
-	import { getUow } from '#lib/runtime/context'
+	import { getServices } from '#lib/composition/context'
 
-	const uow = getUow()
+	const services = getServices()
 	let scope = $derived(languageScope(page.params.lang))
 	let languageCode = $derived(scope.languageCode)
 	let id = $derived(page.params.id!)
 	let readerId = $derived(scope.readerId)
 
-	let text = $derived(await services.getText(uow, readerId, id))
+	let text = $derived(await services.text.getText(readerId, id))
 	let summary = $derived(
-		text?.completed ? await services.getTextCompletionSummary(uow, readerId, id) : undefined,
+		text?.completed ? await services.text.getTextCompletionSummary(readerId, id) : undefined,
 	)
 </script>
 
