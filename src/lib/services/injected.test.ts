@@ -7,40 +7,14 @@ import {
 	createTextService,
 	createWordService,
 } from '#lib/services'
-import { MockDictionaryRepository, MockUnitOfWork } from '#lib/test-utils/services'
+import { createTestServices } from '#lib/test-utils/services'
 
 const spanish = new domain.Language({ code: 'es', name: 'Spanish' })
 const readerId = '1:es'
 
-function createDictionary() {
-	return domain.Dictionary.create({
-		language: spanish,
-		entries: [
-			domain.DictionaryEntry.create({
-				headword: 'amigo',
-				partOfSpeech: 'n',
-				frequency: 500,
-				translations: [new domain.Translation({ text: 'friend', partOfSpeech: 'n' })],
-				forms: ['amigo', 'amigos'],
-			}),
-		],
-	})
-}
-
-function setup() {
-	const uow = new MockUnitOfWork()
-	const reader = domain.Reader.create({
-		user: domain.User.reconstitute({ id: '1' }),
-		language: spanish,
-	})
-	uow.readers.save(reader)
-	const dictionaries = new MockDictionaryRepository()
-	return { uow, dictionaries }
-}
-
 describe('injected services', () => {
 	it('creates bound concept services around injected ports', async () => {
-		const { uow, dictionaries } = setup()
+		const { uow, dictionaries } = createTestServices()
 		const services = createServices({ uow, dictionaries })
 
 		expect(services.reader.getReader(readerId)?.id).toEqual(readerId)
@@ -61,9 +35,7 @@ describe('injected services', () => {
 	})
 
 	it('wires the Dictionary service to the injected Dictionary port', () => {
-		const { uow, dictionaries } = setup()
-		dictionaries.save(createDictionary())
-
+		const { uow, dictionaries } = createTestServices()
 		const services = createServices({ uow, dictionaries })
 		const service = createDictionaryService(dictionaries)
 
@@ -77,7 +49,7 @@ describe('injected services', () => {
 	})
 
 	it('exposes the same concept factories individually', async () => {
-		const { uow } = setup()
+		const { uow } = createTestServices()
 		const readers = createReaderService(uow)
 		const texts = createTextService(uow)
 		const words = createWordService(uow)

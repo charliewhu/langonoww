@@ -1,26 +1,18 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import * as domain from '#lib/domain'
 import * as services from '#lib/services'
-import { createServices } from '#lib/services'
-import { MockDictionaryRepository, MockUnitOfWork } from '#lib/test-utils/services'
+import { createTestServices } from '#lib/test-utils/services'
 
 describe('services', () => {
 	const readerId = '1:es'
 	const title = 'title'
 	let content = 'New text content'
 
-	let uow: MockUnitOfWork
-	let appServices: ReturnType<typeof createServices>
-	let reader: domain.Reader
+	let uow: ReturnType<typeof createTestServices>['uow']
+	let appServices: services.Services
 
 	beforeEach(() => {
-		uow = new MockUnitOfWork()
-		reader = domain.Reader.create({
-			user: domain.User.reconstitute({ id: '1' }),
-			language: new domain.Language({ code: 'es', name: 'Spanish' }),
-		})
-		uow.readers.save(reader)
-		appServices = createServices({ uow, dictionaries: new MockDictionaryRepository() })
+		;({ services: appServices, uow } = createTestServices())
 	})
 
 	describe('marking text complete', () => {
@@ -29,8 +21,9 @@ describe('services', () => {
 
 			await appServices.text.completeText(readerId, newText!.id)
 
+			const completed = (await appServices.text.getText(readerId, newText.id))!
 			expect(
-				newText.words.filter((w) => w.word).every((w) => w.word?.status == 'known'),
+				completed.words.filter((w) => w.word).every((w) => w.word?.status == 'known'),
 			).toBeTruthy()
 		})
 
@@ -50,18 +43,18 @@ describe('services', () => {
 				title,
 				content: 'hola amigo hola, hola!',
 			})
-			const word = (name: string) => uow.readers.get(readerId)!.words.find((w) => w.name === name)!
+			const word = (name: string) => newText.words.find((w) => w.word?.name === name)!.word!
 
 			await appServices.word.markWordDifficult(readerId, word('amigo').id)
 			await appServices.word.markWordKnown(readerId, word('hola').id)
 
 			await appServices.text.completeText(readerId, newText.id)
 
-			const saved = uow.readers.get(readerId)!
-			expect(saved.words.find((w) => w.name === 'hola')!.seenCount).toEqual(4)
-			expect(saved.words.find((w) => w.name === 'hola')!.status).toEqual('known')
-			expect(saved.words.find((w) => w.name === 'amigo')!.seenCount).toEqual(2)
-			expect(saved.words.find((w) => w.name === 'amigo')!.status).toEqual('difficult')
+			const saved = await appServices.word.getWords(readerId)
+			expect(saved.find((w) => w.name === 'hola')!.seenCount).toEqual(4)
+			expect(saved.find((w) => w.name === 'hola')!.status).toEqual('known')
+			expect(saved.find((w) => w.name === 'amigo')!.seenCount).toEqual(2)
+			expect(saved.find((w) => w.name === 'amigo')!.status).toEqual('difficult')
 		})
 
 		it('re-completing a text increments seen counts again', async () => {
@@ -150,7 +143,7 @@ describe('services', () => {
 				title,
 				content: 'uno dos dos tres, tres tres!',
 			})
-			const word = (name: string) => uow.readers.get(readerId)!.words.find((w) => w.name === name)!
+			const word = (name: string) => newText.words.find((w) => w.word?.name === name)!.word!
 			await appServices.word.markWordKnown(readerId, word('uno').id)
 			await appServices.word.markWordDifficult(readerId, word('dos').id)
 
@@ -173,7 +166,7 @@ describe('services', () => {
 				title,
 				content: 'hola amigo',
 			})
-			const word = (name: string) => uow.readers.get(readerId)!.words.find((w) => w.name === name)!
+			const word = (name: string) => newText.words.find((w) => w.word?.name === name)!.word!
 			await appServices.word.markWordDifficult(readerId, word('amigo').id)
 
 			const first = await appServices.text.completeText(readerId, newText.id)
@@ -194,7 +187,7 @@ describe('services', () => {
 				title,
 				content: 'uno dos dos tres, tres tres!',
 			})
-			const word = (name: string) => uow.readers.get(readerId)!.words.find((w) => w.name === name)!
+			const word = (name: string) => newText.words.find((w) => w.word?.name === name)!.word!
 			await appServices.word.markWordKnown(readerId, word('uno').id)
 			await appServices.word.markWordDifficult(readerId, word('dos').id)
 			await appServices.text.completeText(readerId, newText.id)
@@ -232,13 +225,14 @@ describe('services', () => {
 				title,
 				content: 'Hello, hello world! The cat',
 			})
-			const word = (name: string) => uow.readers.get(readerId)!.words.find((w) => w.name === name)!
+			const word = (name: string) => newText.words.find((w) => w.word?.name === name)!.word!
 			await appServices.word.markWordKnown(readerId, word('hello').id)
 			await appServices.word.markWordDifficult(readerId, word('world').id)
 			await appServices.word.markWordKnown(readerId, word('the').id)
 
+			const updated = (await appServices.text.getText(readerId, newText.id))!
 			// Word occurrences: hello (known) x2, world (difficult), the (known), cat (unknown)
-			expect(services.getTextUnfamiliarStats(newText)).toEqual({
+			expect(services.getTextUnfamiliarStats(updated)).toEqual({
 				unfamiliarCount: 2,
 				unfamiliarPercentage: 40,
 			})
@@ -258,11 +252,12 @@ describe('services', () => {
 				title,
 				content: 'one two three',
 			})
-			const word = (name: string) => uow.readers.get(readerId)!.words.find((w) => w.name === name)!
+			const word = (name: string) => text.words.find((w) => w.word?.name === name)!.word!
 			await appServices.word.markWordKnown(readerId, word('one').id)
 			await appServices.word.markWordKnown(readerId, word('two').id)
 
-			expect(services.getTextUnfamiliarStats(text)).toEqual({
+			const updated = (await appServices.text.getText(readerId, text.id))!
+			expect(services.getTextUnfamiliarStats(updated)).toEqual({
 				unfamiliarCount: 1,
 				unfamiliarPercentage: 33,
 			})
@@ -270,7 +265,7 @@ describe('services', () => {
 
 		it('updates live as word statuses change even after completion', async () => {
 			const text = await appServices.text.createText(readerId, { title, content: 'new content' })
-			const word = (name: string) => uow.readers.get(readerId)!.words.find((w) => w.name === name)!
+			const word = (name: string) => text.words.find((w) => w.name === name)!.word!
 			await appServices.text.completeText(readerId, text.id)
 			const completed = (await appServices.text.getText(readerId, text.id))!
 
@@ -340,7 +335,7 @@ describe('services', () => {
 
 		it('gets known words count', async () => {
 			const newText = await appServices.text.createText(readerId, { title, content })
-			newText!.words[0].word!.markAsKnown()
+			await appServices.word.markWordKnown(readerId, newText.words[0].word!.id)
 
 			const c = await appServices.word.getKnownWordsCount(readerId)
 
@@ -352,15 +347,15 @@ describe('services', () => {
 			// if surrounded by spaces / punctuation
 			await appServices.text.createText(readerId, { title, content: "hello ' world" })
 
-			const savedReader = uow.readers.get(readerId)
+			const savedReader = appServices.reader.getReader(readerId)
 			expect(savedReader?.words.map((w) => w.name)).toEqual(['hello', 'world'])
 		})
 	})
 
 	it('gets difficult words count', async () => {
 		const newText = await appServices.text.createText(readerId, { title, content })
-		newText!.words[0].word!.markAsDifficult()
-		newText!.words[2].word!.markAsDifficult()
+		await appServices.word.markWordDifficult(readerId, newText.words[0].word!.id)
+		await appServices.word.markWordDifficult(readerId, newText.words[2].word!.id)
 
 		const c = await appServices.word.getDifficultWordsCount(readerId)
 
@@ -369,10 +364,11 @@ describe('services', () => {
 
 	it('can mark words as difficult', async () => {
 		const newText = await appServices.text.createText(readerId, { title, content })
-		await appServices.word.markWordDifficult(readerId, newText.words[0].word!.id)
+		const wordId = newText.words[0].word!.id
+		await appServices.word.markWordDifficult(readerId, wordId)
 
-		const diffWords = uow.readers.get(readerId)
-		expect(diffWords?.words[0].status).toEqual('difficult')
+		const diffWords = await appServices.word.getWords(readerId)
+		expect(diffWords.find((w) => w.id === wordId)?.status).toEqual('difficult')
 		const c = await appServices.word.getDifficultWordsCount(readerId)
 
 		expect(c).toEqual(1)
@@ -385,17 +381,19 @@ describe('services', () => {
 
 		await appServices.word.markWordUnknown(readerId, wordId)
 
-		expect(uow.readers.get(readerId)?.words[0].status).toEqual('unknown')
+		const words = await appServices.word.getWords(readerId)
+		expect(words.find((w) => w.id === wordId)?.status).toEqual('unknown')
 		expect(await appServices.word.getKnownWordsCount(readerId)).toEqual(0)
 	})
 
 	it('can mark duplicate words as difficult', async () => {
 		// when we have the same word twice in a text
 		const newText = await appServices.text.createText(readerId, { title, content: 'repeat repeat' })
-		await appServices.word.markWordDifficult(readerId, newText.words[0].word!.id)
+		const wordId = newText.words[0].word!.id
+		await appServices.word.markWordDifficult(readerId, wordId)
 
-		const diffWords = uow.readers.get(readerId)
-		expect(diffWords?.words[0].status).toEqual('difficult')
+		const diffWords = await appServices.word.getWords(readerId)
+		expect(diffWords.find((w) => w.id === wordId)?.status).toEqual('difficult')
 		const c = await appServices.word.getDifficultWordsCount(readerId)
 
 		expect(c).toEqual(1)
@@ -430,7 +428,7 @@ describe('services', () => {
 		expect(text!.title).toEqual(title)
 		expect(text!.content).toEqual(content)
 
-		const savedReader = uow.readers.get(readerId)
+		const savedReader = appServices.reader.getReader(readerId)
 		expect(savedReader).toBeDefined()
 		if (!savedReader) throw new Error()
 		expect(savedReader.texts).toHaveLength(1)
@@ -445,7 +443,7 @@ describe('services', () => {
 		expect(text!.title).toEqual(title)
 		expect(text!.content).toEqual(content)
 
-		const savedReader = uow.readers.get(readerId)
+		const savedReader = appServices.reader.getReader(readerId)
 		expect(savedReader).toBeDefined()
 		if (!savedReader) throw new Error()
 		expect(savedReader.texts).toHaveLength(1)
@@ -493,7 +491,7 @@ describe('services', () => {
 		const content = 'Hello world'
 		await appServices.text.createText(readerId, { title, content })
 
-		const savedReader = uow.readers.get(readerId)
+		const savedReader = appServices.reader.getReader(readerId)
 		if (!savedReader) throw new Error()
 		expect(savedReader.words.length).toEqual(2)
 		expect(savedReader.words[0].name).toEqual('hello')
@@ -505,7 +503,7 @@ describe('services', () => {
 	it('doesnt create duplicate words', async () => {
 		const content = 'Hello hello'
 		await appServices.text.createText(readerId, { title, content })
-		const savedReader = uow.readers.get(readerId)
+		const savedReader = appServices.reader.getReader(readerId)
 
 		if (!savedReader) throw new Error()
 		expect(savedReader.words.length).toEqual(1)
@@ -715,17 +713,19 @@ describe('services', () => {
 
 	it('can mark word as difficult', async () => {
 		const text = await appServices.text.createText(readerId, { title, content: 'hello world' })
+		const wordId = text.words[0].word!.id
 
-		text.words[0].word!.markAsDifficult()
+		await appServices.word.markWordDifficult(readerId, wordId)
 
-		expect(text.words[0].word!.status).toEqual('difficult')
+		const words = await appServices.word.getWords(readerId)
+		expect(words.find((word) => word.id === wordId)?.status).toEqual('difficult')
 	})
 
 	it('does not duplicate words across texts', async () => {
 		await appServices.text.createText(readerId, { title: 'text1', content: 'hello world' })
 		await appServices.text.createText(readerId, { title: 'text2', content: 'hello there' })
 
-		const savedReader = uow.readers.get(readerId)
+		const savedReader = appServices.reader.getReader(readerId)
 		if (!savedReader) throw new Error()
 		expect(savedReader.words.length).toEqual(3)
 		expect(savedReader.words.map((w) => w.name)).toEqual(['hello', 'world', 'there'])
@@ -782,7 +782,8 @@ describe('services', () => {
 			await expect(appServices.word.markWordKnown(readerId, wordId)).rejects.toThrow('save failed')
 
 			uow.readers.save = originalSave
-			expect(uow.readers.get(readerId)?.words[0].status).toEqual('unknown')
+			const words = await appServices.word.getWords(readerId)
+			expect(words.find((word) => word.id === wordId)?.status).toEqual('unknown')
 		})
 
 		it('commits command changes when work resolves', async () => {
@@ -791,7 +792,8 @@ describe('services', () => {
 
 			await appServices.word.markWordKnown(readerId, wordId)
 
-			expect(uow.readers.get(readerId)?.words[0].status).toEqual('known')
+			const words = await appServices.word.getWords(readerId)
+			expect(words.find((word) => word.id === wordId)?.status).toEqual('known')
 		})
 	})
 
@@ -818,6 +820,32 @@ describe('services', () => {
 			expect(await appServices.word.getWord(readerId, 'missing')).toBeUndefined()
 			expect(await appServices.word.getWord('missing', wordId)).toBeUndefined()
 		})
+
+		it('returns empty collections and zero counts for a missing Reader', async () => {
+			expect(await appServices.word.getWords('missing')).toEqual([])
+			expect(await appServices.word.getKnownWords('missing')).toEqual([])
+			expect(await appServices.word.getKnownWordsCount('missing')).toEqual(0)
+			expect(await appServices.word.getDifficultWordsCount('missing')).toEqual(0)
+		})
+	})
+
+	describe('command errors for a missing Reader', () => {
+		it('throws NotFoundError from every command requiring a Reader', async () => {
+			const commands = [
+				() => appServices.text.createText('missing', { title, content }),
+				() => appServices.text.completeText('missing', 'missing'),
+				() => appServices.word.markWordDifficult('missing', 'missing'),
+				() => appServices.word.markWordKnown('missing', 'missing'),
+				() => appServices.word.markWordUnknown('missing', 'missing'),
+			]
+
+			for (const command of commands) {
+				const error = await command().catch((caught) => caught)
+
+				expect(error).toBeInstanceOf(services.NotFoundError)
+				expect(error.message).toEqual('Reader not found')
+			}
+		})
 	})
 
 	describe('mark word errors', () => {
@@ -827,39 +855,6 @@ describe('services', () => {
 			expect(error).toBeInstanceOf(services.NotFoundError)
 			expect((error as Error).message).toEqual(message)
 		}
-
-		it('markWordDifficult throws NotFoundError when reader is missing', async () => {
-			const emptyServices = createServices({
-				uow: new MockUnitOfWork(),
-				dictionaries: new MockDictionaryRepository(),
-			})
-			await expectNotFound(
-				emptyServices.word.markWordDifficult('missing', 'missing'),
-				'Reader not found',
-			)
-		})
-
-		it('markWordKnown throws NotFoundError when reader is missing', async () => {
-			const emptyServices = createServices({
-				uow: new MockUnitOfWork(),
-				dictionaries: new MockDictionaryRepository(),
-			})
-			await expectNotFound(
-				emptyServices.word.markWordKnown('missing', 'missing'),
-				'Reader not found',
-			)
-		})
-
-		it('markWordUnknown throws NotFoundError when reader is missing', async () => {
-			const emptyServices = createServices({
-				uow: new MockUnitOfWork(),
-				dictionaries: new MockDictionaryRepository(),
-			})
-			await expectNotFound(
-				emptyServices.word.markWordUnknown('missing', 'missing'),
-				'Reader not found',
-			)
-		})
 
 		it('markWordDifficult throws NotFoundError when word is missing', async () => {
 			await expectNotFound(

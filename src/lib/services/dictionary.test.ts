@@ -1,68 +1,36 @@
 import { describe, expect, it } from 'vitest'
 import * as domain from '#lib/domain'
-import { createDictionaryService } from '#lib/services'
-import { MockDictionaryRepository } from '#lib/test-utils/services'
+import { createTestServices } from '#lib/test-utils/services'
 
 const spanish = new domain.Language({ code: 'es', name: 'Spanish' })
 const french = new domain.Language({ code: 'fr', name: 'French' })
 
-function translations(partOfSpeech: string, ...texts: string[]) {
-	return texts.map((text) => new domain.Translation({ text, partOfSpeech }))
-}
-
-function createDictionary() {
-	return domain.Dictionary.create({
-		language: spanish,
-		entries: [
-			domain.DictionaryEntry.create({
-				headword: 'amigo',
-				partOfSpeech: 'n',
-				frequency: 500,
-				translations: translations('n', 'friend', 'partner'),
-				forms: ['amigo', 'amigos'],
-			}),
-			domain.DictionaryEntry.create({
-				headword: 'venir',
-				partOfSpeech: 'v',
-				frequency: 900,
-				translations: translations('v', 'to come'),
-				forms: ['venir', 'vino'],
-			}),
-			domain.DictionaryEntry.create({
-				headword: 'vino',
-				partOfSpeech: 'n',
-				frequency: 100,
-				translations: translations('n', 'wine'),
-				forms: ['vino'],
-			}),
-		],
-	})
-}
-
-function setup() {
-	const dictionaries = new MockDictionaryRepository()
-	dictionaries.save(createDictionary())
-	return { dictionaries, service: createDictionaryService(dictionaries) }
-}
-
 describe('dictionary lookups', () => {
 	it('looks up Translations for a Language through the direct Dictionary port', () => {
-		const { service } = setup()
+		const { services } = createTestServices()
 
-		const translations = service.lookupTranslations(spanish, 'Amigos')
+		const translations = services.dictionary.lookupTranslations(spanish, 'Hola')
 
 		expect(translations.map((translation) => translation.format())).toEqual([
-			'friend (n)',
-			'partner (n)',
+			'hello (interj)',
+			'hi (interj)',
 		])
 	})
 
+	it('resolves word forms to their Dictionary entry', () => {
+		const { services } = createTestServices()
+
+		expect(
+			services.dictionary.lookupTranslations(spanish, 'amigos').map((t) => t.format()),
+		).toEqual(['friend (n)'])
+	})
+
 	it('returns the Dictionary entry Translation values on every lookup without reconstructing them', () => {
-		const { dictionaries, service } = setup()
-		const dictionary = dictionaries.get(spanish)!
+		const { services } = createTestServices()
+		const dictionary = services.dictionary.getDictionary(spanish)!
 		const entry = dictionary.lookup('amigos')[0]
 
-		const translations = service.lookupTranslations(spanish, 'amigos')
+		const translations = services.dictionary.lookupTranslations(spanish, 'amigos')
 
 		expect(translations).toEqual(entry.translations)
 		expect(
@@ -71,20 +39,27 @@ describe('dictionary lookups', () => {
 	})
 
 	it('ranks ambiguous translations by lemma frequency', () => {
-		const { service } = setup()
+		const { services } = createTestServices()
 
-		expect(
-			service.lookupTranslations(spanish, 'vino').map((translation) => translation.format()),
-		).toEqual(['to come (v)', 'wine (n)'])
+		expect(services.dictionary.lookupTranslations(spanish, 'vino').map((t) => t.format())).toEqual([
+			'to come (v)',
+			'wine (n)',
+		])
 	})
 
 	it('returns no Translations for an unknown Word or a Language without a Dictionary', () => {
-		const { service } = setup()
+		const { services } = createTestServices()
 
-		expect(service.lookupTranslations(spanish, 'desconocido')).toEqual([])
-		expect(service.lookupTranslations(french, 'amigo')).toEqual([])
-		expect(
-			createDictionaryService(new MockDictionaryRepository()).lookupTranslations(spanish, 'amigo'),
-		).toEqual([])
+		expect(services.dictionary.lookupTranslations(spanish, 'desconocido')).toEqual([])
+		expect(services.dictionary.lookupTranslations(french, 'amigo')).toEqual([])
+		expect(services.dictionary.getDictionary(french)).toBeUndefined()
+		expect(services.dictionary.lookupDictionaryEntries(french, 'amigo')).toEqual([])
+	})
+
+	it('returns undefined and no entries when no Dictionary has been seeded', () => {
+		const { services } = createTestServices({ dictionarySeed: null })
+
+		expect(services.dictionary.getDictionary(spanish)).toBeUndefined()
+		expect(services.dictionary.lookupTranslations(spanish, 'amigo')).toEqual([])
 	})
 })
