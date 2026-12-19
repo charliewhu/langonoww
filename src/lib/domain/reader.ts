@@ -99,11 +99,13 @@ export class Reader {
 	}
 
 	get texts() {
-		return [...this.#texts]
+		const texts: readonly Text[] = [...this.#texts]
+		return texts
 	}
 
 	get words() {
-		return [...this.#words]
+		const words: readonly Word[] = [...this.#words]
+		return words
 	}
 
 	private findOrCreateWord(raw: string) {
@@ -243,7 +245,8 @@ export class Text {
 	}
 
 	get words() {
-		return [...this.#words]
+		const words: readonly TextWord[] = [...this.#words]
+		return words
 	}
 
 	get completed() {
@@ -263,7 +266,8 @@ export class Text {
 	}
 
 	get lastNewlyKnownWordIds() {
-		return [...this.#lastNewlyKnownWordIds]
+		const ids: readonly string[] = [...this.#lastNewlyKnownWordIds]
+		return ids
 	}
 
 	complete() {

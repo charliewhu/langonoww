@@ -4,7 +4,7 @@ import { join } from 'node:path'
 
 const ROOTS = ['src/routes', 'src/lib/app']
 
-// Recursive inference requires an explicit return type.
+// Recursive self-reference prevents TypeScript from inferring the return type.
 function svelteFiles(directory: string): string[] {
 	return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
 		const path = join(directory, entry.name)
