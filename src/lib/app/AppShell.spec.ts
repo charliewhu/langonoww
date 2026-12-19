@@ -4,7 +4,7 @@ import { render } from 'vitest-browser-svelte'
 import { flushSync } from 'svelte'
 import AppShellHarness from '#lib/test-utils/AppShellHarness.svelte'
 import TestRuntime from '#lib/test-utils/TestRuntime.svelte'
-import type { IUnitOfWork, Services } from '#lib/services'
+import type { Services } from '#lib/services'
 
 const mockPageParams = vi.hoisted(() => ({ lang: 'es' }))
 
@@ -34,7 +34,7 @@ describe('AppShell word counts', () => {
 		render(TestRuntime, {
 			props: {
 				component: AppShellHarness,
-				setup: async (_uow: IUnitOfWork, provided: Services) => {
+				setup: async (provided: Services) => {
 					services = provided
 					await provided.text.createText('1:es', { title: 'title', content: 'hola amigo' })
 					resolveReady()

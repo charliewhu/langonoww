@@ -6,12 +6,14 @@
 		createStoreWithSchema,
 		seedDefaults,
 	} from '#lib/adapters/db'
+	import { TinybaseDictionaryRepository } from '#lib/adapters/dictionaryRepository'
+	import { TinybaseRepository } from '#lib/adapters/repository'
+	import { createReactiveReadingTables } from '#lib/adapters/tinybase'
 	import type { DictionaryTinybaseSchema, TinybaseSchema } from '#lib/adapters/tinybase'
-	import { appReadingDefaults } from '#lib/composition/defaults'
-	import { createRuntime } from '#lib/runtime/runtime'
-	import { setUow } from '#lib/runtime/context'
+	import { createUow } from '#lib/adapters/uow'
 	import { setServices } from '#lib/composition/context'
-	import { createServices, type IUnitOfWork, type Services } from '#lib/services'
+	import { appReadingDefaults } from '#lib/composition/defaults'
+	import { createServices, type Services } from '#lib/services'
 
 	let {
 		store = createStoreWithSchema(),
@@ -21,17 +23,18 @@
 	}: {
 		store?: Store<TinybaseSchema>
 		dictionaryStore?: Store<DictionaryTinybaseSchema>
-		setup?: (uow: IUnitOfWork, services: Services) => unknown
+		setup?: (services: Services) => unknown
 		component?: SvelteComponent
 	} = $props()
 
 	const ready = untrack(() => {
 		seedDefaults(store, appReadingDefaults())
-		const runtime = createRuntime(store, dictionaryStore)
-		const services = createServices({ uow: runtime.uow, dictionaries: runtime.dictionaries })
-		setUow(runtime.uow)
+		const readers = new TinybaseRepository(store, createReactiveReadingTables(store))
+		const dictionaries = new TinybaseDictionaryRepository(dictionaryStore)
+		const uow = createUow({ store, readers })
+		const services = createServices({ uow, dictionaries })
 		setServices(services)
-		return setup ? Promise.resolve(setup(runtime.uow, services)) : undefined
+		return setup ? Promise.resolve(setup(services)) : undefined
 	})
 </script>
 

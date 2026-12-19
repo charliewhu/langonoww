@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import * as domain from '#lib/domain'
 import { createDictionaryService } from '#lib/services'
-import { MockDictionaryRepository } from './test-utils'
+import { MockDictionaryRepository } from '#lib/test-utils/services'
 
 const spanish = new domain.Language({ code: 'es', name: 'Spanish' })
 const french = new domain.Language({ code: 'fr', name: 'French' })

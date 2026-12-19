@@ -5,7 +5,7 @@ import { flushSync } from 'svelte'
 
 import Page from './+page.svelte'
 import TestRuntime from '#lib/test-utils/TestRuntime.svelte'
-import type { IUnitOfWork, Services } from '#lib/services'
+import type { Services } from '#lib/services'
 
 const mockPageParams = vi.hoisted(() => {
 	return {
@@ -39,7 +39,7 @@ describe('words list', () => {
 		render(TestRuntime, {
 			props: {
 				component: Page,
-				setup: async (_uow: IUnitOfWork, provided: Services) => {
+				setup: async (provided: Services) => {
 					services = provided
 					const text = await provided.text.createText('1:es', {
 						title: 'hola',

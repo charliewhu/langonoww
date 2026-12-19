@@ -9,8 +9,7 @@ import { appReadingDefaults } from '#lib/composition/defaults'
 import { TinybaseDictionaryRepository } from './dictionaryRepository'
 import { createTestUow } from '#lib/test-utils/uow'
 import * as domain from '#lib/domain'
-import { createDictionaryService } from '#lib/services'
-import * as services from '#lib/services'
+import { createDictionaryService, createTextService, createWordService } from '#lib/services'
 import { createSpanishDictionarySeed } from '#lib/test-utils/dictionary'
 
 const seed = createSpanishDictionarySeed()
@@ -138,11 +137,11 @@ describe('TinybaseDictionaryRepository', () => {
 		const dictionary = createDictionaryServiceFor(stores)
 		const { uow } = createTestUow(stores.store, stores.dictionaryStore)
 
-		const text = await services.createText(uow, '1:es', {
+		const text = await createTextService(uow).createText('1:es', {
 			title: 'Hola',
 			content: 'hola amigo',
 		})
-		await services.markWordKnown(uow, '1:es', text.words[0].word!.id)
+		await createWordService(uow).markWordKnown('1:es', text.words[0].word!.id)
 
 		expect(stores.dictionaryStore.getTables()).toEqual(dictionaryBefore)
 		expect(dictionary.lookupTranslations(spanish, 'amigos').map((t) => t.format())).toEqual([

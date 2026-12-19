@@ -8,7 +8,7 @@ import {
 } from '#lib/adapters/db'
 import { appDictionarySeedConfig, appReadingDefaults } from '#lib/composition/defaults'
 import { createTestUow } from '#lib/test-utils/uow'
-import * as services from '#lib/services'
+import { createTextService, createWordService } from '#lib/services'
 import type { SpanishDictionarySeed } from '#lib/dictionary/conversion'
 import { createSpanishDictionarySeed, dictionaryFixtureEntries } from '#lib/test-utils/dictionary'
 
@@ -372,11 +372,11 @@ describe('persisted reading and Dictionary stores', () => {
 			return originalPut.apply(this, args as never)
 		})
 
-		const text = await services.createText(uow, '1:es', {
+		const text = await createTextService(uow).createText('1:es', {
 			title: 'Hola',
 			content: 'hola amigo',
 		})
-		await services.markWordKnown(uow, '1:es', text.words[0].word!.id)
+		await createWordService(uow).markWordKnown('1:es', text.words[0].word!.id)
 
 		expect(put).toHaveBeenCalled()
 		expect(new Set(writtenDatabases)).toEqual(new Set([readingDb]))
