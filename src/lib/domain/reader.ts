@@ -98,11 +98,11 @@ export class Reader {
 		return newText
 	}
 
-	get texts(): readonly Text[] {
+	get texts() {
 		return [...this.#texts]
 	}
 
-	get words(): readonly Word[] {
+	get words() {
 		return [...this.#words]
 	}
 
@@ -242,7 +242,7 @@ export class Text {
 		})
 	}
 
-	get words(): readonly TextWord[] {
+	get words() {
 		return [...this.#words]
 	}
 
@@ -262,7 +262,7 @@ export class Text {
 		return this.#completionCount
 	}
 
-	get lastNewlyKnownWordIds(): readonly string[] {
+	get lastNewlyKnownWordIds() {
 		return [...this.#lastNewlyKnownWordIds]
 	}
 

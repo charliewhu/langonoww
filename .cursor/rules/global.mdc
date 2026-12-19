@@ -12,7 +12,7 @@ Guidelines for working on this project:
 - Always use typescript
 - Always use svelte 5 and the modern features
 - Always use pnpm as the package manager
-- Do NOT write explicit return types for functions (unless there is a VERY good reason)
+- Do NOT write explicit function return types; `langonoww/no-explicit-function-return-type` enforces this (allowed: overload signatures, type predicates, and recursive inference with an adjacent comment mentioning "recursive inference")
 - Commands:
   - Use `pnpm` for project workflows: any script defined in `package.json` (e.g. `pnpm install`, `pnpm check`, `pnpm format`, `pnpm lint`, `pnpm test`, `pnpm test:unit`, `pnpm test:int`, `pnpm test:e2e`, `pnpm dev`, `pnpm build`, `pnpm preview`) and `pnpm exec` for local binaries.
   - Use `git` for the workflows the task needs: inspect status/diff/log, create or switch branches and worktrees, stage and commit changes, and merge.
