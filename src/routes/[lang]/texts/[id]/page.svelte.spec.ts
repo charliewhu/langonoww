@@ -311,6 +311,20 @@ describe('text reader', () => {
 		expect(await services.word.getKnownWordsCount('1:es')).toEqual(0)
 	})
 
+	it('shows Translations for Italian Words with apostrophe elisions via suffix fallback', async () => {
+		mockPageParams.lang = 'it'
+		await renderTextPage("l'uomo dell'acqua", undefined, {
+			language: 'it',
+			dictionarySeed: createItalianDictionarySeed(),
+		})
+
+		await expect.element(pageTest.getByRole('button', { name: "l'uomo" })).toBeVisible()
+		await expect.element(pageTest.getByRole('button', { name: "dell'acqua" })).toBeVisible()
+		await expect.element(pageTest.getByText('man (n)')).toBeVisible()
+		await expect.element(pageTest.getByText('water (n)')).toBeVisible()
+		await expect.element(pageTest.getByText('2 unfamiliar · 100%')).toBeVisible()
+	})
+
 	it('completes an Italian Text and navigates to its Italian completion route', async () => {
 		mockPageParams.lang = 'it'
 		mockGoto.mockClear()
