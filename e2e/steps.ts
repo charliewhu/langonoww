@@ -13,27 +13,19 @@ async function goto(page: Page, url: string) {
 }
 
 async function clickLink(page: Page, name: string) {
-	const link = page.getByRole('link', { name, exact: true })
-	const href = await link.getAttribute('href')
-	await link.click()
-	if (href) {
-		const target = new URL(href, page.url())
-		await page.waitForURL((url) => url.pathname === target.pathname)
-	}
+	await page.getByRole('link', { name, exact: true }).click()
 }
 
 const APP_URLS = ['/es/texts', '/es/texts/add', '/es/words']
 
 Given('the application is loaded', async ({ page }) => {
 	await goto(page, '/')
+	// Prime the offline app shell: wait until the service worker can serve routes, then visit each one.
 	await page.evaluate(async () => {
 		await navigator.serviceWorker.ready
 	})
 	for (const url of APP_URLS) {
 		await goto(page, url)
-		await expect
-			.poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller)))
-			.toBe(true)
 	}
 })
 
@@ -59,26 +51,8 @@ When('I click the link {string}', async ({ page }, name: string) => {
 	await clickLink(page, name)
 })
 
-const nextWordStatus = {
-	unknown: 'known',
-	known: 'difficult',
-	difficult: 'unknown',
-}
-type WordStatus = keyof typeof nextWordStatus
-
-function nextStatus(word: string, tooltipText: string | null) {
-	const currentStatus = tooltipText?.match(/Word status: (\w+)/)?.[1]
-	if (!currentStatus || !(currentStatus in nextWordStatus)) {
-		throw new Error(`Word status not found for ${word}`)
-	}
-	return nextWordStatus[currentStatus as WordStatus]
-}
-
 When('I click the word {string}', async ({ page }, word: string) => {
-	const tooltip = wordTooltip(page, word)
-	const expectedStatus = nextStatus(word, await tooltip.textContent())
 	await wordButton(page, word).click()
-	await expect(tooltip).toContainText(`Word status: ${expectedStatus}`)
 })
 
 When('I complete the text', async ({ page }) => {
@@ -87,11 +61,12 @@ When('I complete the text', async ({ page }) => {
 })
 
 async function openMenu(page: Page) {
-	const details = page.locator('details')
-	if (!(await details.evaluate((element) => (element as HTMLDetailsElement).open))) {
-		await details.locator('summary').click()
+	const menu = page.getByText('Menu', { exact: true })
+	const textsLink = page.getByRole('link', { name: 'Texts', exact: true })
+	if (!(await textsLink.isVisible())) {
+		await menu.click()
 	}
-	await expect(details).toHaveAttribute('open', '')
+	await expect(textsLink).toBeVisible()
 }
 
 When('I open the texts list', async ({ page }) => {

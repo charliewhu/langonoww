@@ -5,7 +5,7 @@ Non-obvious constraints of the TinyBase adapters. See [ADR-0002](./adr/0002-sepa
 ## Reactive reading tables
 
 - `createReactiveReadingTables` (`src/lib/adapters/tinybase.ts`) builds per-table reactive getters with Svelte's `createSubscriber` and a TinyBase `addTableListener`. Each getter subscribes on read and unsubscribes when the Svelte effect re-runs or is disposed.
-- Create these getters during Svelte runtime initialization (as `bootstrap` does from `src/routes/+layout.svelte`, or `TestRuntime` inside `untrack`), not on demand in arbitrary async code. `TinybaseRepository` accepts the resulting `readTables` callback so reads from reactive Svelte contexts track TinyBase changes; defaulting to `store.getTables()` is non-reactive and for tests only.
+- Create these getters as part of composition setup before services are exposed to Svelte: `bootstrap` creates them after `openPersistedStore` resolves, and `TestRuntime` creates them during initialization inside `untrack`. Do not create them on demand in arbitrary async code. `TinybaseRepository` accepts the resulting `readTables` callback so reads from reactive Svelte contexts track TinyBase changes; defaulting to `store.getTables()` is non-reactive and for tests only.
 - Only reading tables are exposed reactively; the Dictionary store is read through its repository cache, not Svelte reactivity.
 
 ## Store and repository ownership
