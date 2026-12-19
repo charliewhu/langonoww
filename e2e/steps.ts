@@ -3,8 +3,6 @@ import { createBdd } from 'playwright-bdd'
 
 const { Given, When, Then } = createBdd()
 
-const lastCompletionSummaryUrls = new WeakMap<Page, string>()
-
 async function goto(page: Page, url: string) {
 	await page.goto(url)
 	await page.waitForLoadState('networkidle')
@@ -29,42 +27,29 @@ Given('I am offline', async ({ page }) => {
 	await page.context().setOffline(true)
 })
 
-Given('I add content {string} {string}', async ({ page }, arg: string, arg1: string) => {
-	// Step: Given I add content 'hola' 'hola amigo como estas'
-	// From: e2e/sample.feature:31:3
+Given('I add content {string} {string}', async ({ page }, title: string, content: string) => {
 	await goto(page, '/es/texts/add')
-	await page.getByLabel('Title').fill(arg)
-	await page.getByLabel('Content').fill(arg1)
+	await page.getByLabel('Title').fill(title)
+	await page.getByLabel('Content').fill(content)
 	await page.getByRole('button', { name: 'Create' }).click()
 	await expect(page).toHaveURL(/\/es\/texts$/)
 })
 
-When('I navigate to {string}', async ({ page }, arg: string) => {
-	await goto(page, arg)
-})
-
-When('I click the {string} button', async ({ page }, buttonText: string) => {
-	await page.getByRole('button', { name: buttonText }).click()
-})
-
-Then('{string} appears in the list', async ({ page }, arg) => {
-	// Step: Then the 'hola' and 'adios' appear in the document list
+Then('{string} appears in the list', async ({ page }, title: string) => {
 	await goto(page, '/es/texts')
 
-	const word = page.getByText(arg, { exact: false })
-	await expect(word).toBeVisible()
+	await expect(page.getByRole('listitem').filter({ hasText: title })).toBeVisible()
 })
 
-When('I click {string}', async ({ page }, arg: string) => {
-	// Step: And when I click 'hola'
-	if (arg === 'Complete') {
-		await page.getByRole('button', { name: arg }).click()
+When('I click {string}', async ({ page }, name: string) => {
+	if (name === 'Complete') {
+		await page.getByRole('button', { name, exact: true }).click()
 		return
 	}
 
 	const target = page
-		.getByRole('link', { name: arg, exact: true })
-		.or(page.getByRole('button', { name: arg, exact: true }))
+		.getByRole('link', { name, exact: true })
+		.or(page.getByRole('button', { name, exact: true }))
 		.first()
 	await target.waitFor()
 	const isLink = await target.evaluate((element) => element.tagName === 'A')
@@ -76,8 +61,7 @@ When('I click {string}', async ({ page }, arg: string) => {
 })
 
 When('I complete the text', async ({ page }) => {
-	// Step: When I complete the text
-	await page.getByRole('button', { name: 'Complete' }).click()
+	await page.getByRole('button', { name: 'Complete', exact: true }).click()
 })
 
 async function openMenu(page: Page) {
@@ -89,16 +73,12 @@ async function openMenu(page: Page) {
 
 When('I open the texts list', async ({ page }) => {
 	await openMenu(page)
-	await page.getByRole('link', { name: 'Texts' }).click()
-})
-
-When('I click the link {string}', async ({ page }, linkText: string) => {
-	await page.getByRole('link', { name: linkText, exact: true }).click()
+	await page.getByRole('link', { name: 'Texts', exact: true }).click()
 })
 
 When('I open the words list', async ({ page }) => {
 	await openMenu(page)
-	await page.getByRole('link', { name: 'Words' }).click()
+	await page.getByRole('link', { name: 'Words', exact: true }).click()
 })
 
 When('I reload', async ({ page }) => {
@@ -118,23 +98,6 @@ When('I hover over the word {string}', async ({ page }, word: string) => {
 	await wordButton(page, word).hover()
 })
 
-When('I focus the word {string} with the keyboard', async ({ page }, word: string) => {
-	await page.evaluate(() => {
-		const active = document.activeElement
-		if (active instanceof HTMLElement) active.blur()
-	})
-	let focused = false
-	for (let attempt = 0; attempt < 30; attempt += 1) {
-		await page.keyboard.press('Tab')
-		const activeText = await page.evaluate(() => document.activeElement?.textContent?.trim())
-		if (activeText === word) {
-			focused = true
-			break
-		}
-	}
-	expect(focused).toBe(true)
-})
-
 Then('the tooltip for {string} is visible', async ({ page }, word: string) => {
 	const tooltip = wordTooltip(page, word)
 	await expect(tooltip).toBeVisible()
@@ -145,82 +108,18 @@ Then('the tooltip for {string} shows {string}', async ({ page }, word: string, t
 	await expect(wordTooltip(page, word)).toContainText(text)
 })
 
-Then(
-	'the tooltip for {string} lists {string} before {string}',
-	async ({ page }, word: string, first: string, second: string) => {
-		const content = await wordTooltip(page, word).textContent()
-		expect(content).not.toBeNull()
-		const firstIndex = content!.indexOf(first)
-		const secondIndex = content!.indexOf(second)
-		expect(firstIndex).toBeGreaterThanOrEqual(0)
-		expect(secondIndex).toBeGreaterThanOrEqual(0)
-		expect(firstIndex).toBeLessThan(secondIndex)
-	},
-)
-
-When('I directly visit the completion summary', async ({ page }) => {
-	const url = lastCompletionSummaryUrls.get(page)
-	if (!url) throw new Error('No completion summary has been visited yet')
-	await goto(page, url)
-})
-
-When('I directly visit the completion summary for the current text', async ({ page }) => {
-	await goto(page, `${page.url().replace(/\/$/, '')}/completed`)
-})
-
-Then('I am on the add text page', async ({ page }) => {
-	await expect(page).toHaveURL(/\/es\/texts\/add$/)
-	await expect(page.getByRole('heading', { name: 'Add Text' })).toBeVisible()
-})
-
-Then('I am on the words list', async ({ page }) => {
-	await expect(page).toHaveURL(/\/es\/words$/)
-	await expect(page.getByRole('heading', { name: 'Words' })).toBeVisible()
-})
-
-Then('the link {string} is visible', async ({ page }, linkText: string) => {
-	await expect(page.getByRole('link', { name: linkText, exact: true })).toBeVisible()
-})
-
-Then('the heading {string} is visible', async ({ page }, heading: string) => {
-	await expect(page.getByRole('heading', { name: heading })).toBeVisible()
-})
-
-Then('the not found page is shown', async ({ page }) => {
-	await expect(page.getByRole('heading', { name: 'Not found' })).toBeVisible()
-	await expect(page.getByText('This page or Language is not available.')).toBeVisible()
-})
-
-When('I visit the legacy version of the current page', async ({ page }) => {
-	const legacyUrl = page.url().replace('/es/', '/')
-	await goto(page, legacyUrl)
-})
-
-Then('{string} is visible', async ({ page }, arg: string) => {
-	// Step: Then 'hola amigo como estas' is visible
-	// split text to avoid playwright caring about spaces etc
-	const wordList = arg.split(' ')
-	for (const word of wordList) {
-		const text = page.getByText(word)
-		await expect(text).toBeVisible()
+Then('{string} is visible', async ({ page }, content: string) => {
+	for (const word of content.split(' ')) {
+		await expect(page.getByText(word)).toBeVisible()
 	}
 })
 
-Then('my known words is {int}', async ({ page }, arg: number) => {
-	// Step: Then my known words is 0
-	const knownWords = page.getByTestId('known-words')
-	await expect(knownWords).toContainText(String(arg))
+Then('my known words is {int}', async ({ page }, count: number) => {
+	await expect(page.getByTestId('known-words')).toContainText(String(count))
 })
 
-Then('my difficult words is {int}', async ({ page }, arg: number) => {
-	// Step: Then my difficult words is 0
-	const words = page.getByTestId('difficult-words')
-	await expect(words).toContainText(String(arg))
-})
-
-Then('the {string} row shows {string}', async ({ page }, title: string, stat: string) => {
-	const row = page.getByRole('listitem').filter({ hasText: title })
-	await expect(row).toContainText(stat)
+Then('my difficult words is {int}', async ({ page }, count: number) => {
+	await expect(page.getByTestId('difficult-words')).toContainText(String(count))
 })
 
 Then('the {string} row shows a Completed badge dated today', async ({ page }, title: string) => {
@@ -229,72 +128,15 @@ Then('the {string} row shows a Completed badge dated today', async ({ page }, ti
 	await expect(row).toContainText(`Completed · ${today}`)
 })
 
-Then('the {string} button is visible', async ({ page }, buttonText: string) => {
-	await expect(page.getByRole('button', { name: buttonText })).toBeVisible()
-})
-
-Then('the stat {string} is shown', async ({ page }, stat: string) => {
-	await expect(page.getByTestId('text-stats')).toHaveText(stat)
-})
-
 Then('the word {string} shows {string}', async ({ page }, word: string, text: string) => {
 	const row = page.getByTestId('word-row').filter({ hasText: `${word} - ` })
 	await expect(row).toHaveText(text)
-})
-
-Then(
-	'the words list contains only {string} and {string}',
-	async ({ page }, first: string, second: string) => {
-		const rows = page.getByTestId('word-row')
-		await expect(rows).toHaveCount(2)
-		const texts = await rows.allTextContents()
-		const names = texts.map((text) => text.split(' - ')[0]).sort()
-		expect(names).toEqual([first, second].sort())
-	},
-)
-
-Then('I am on the completion summary for the text', async ({ page }) => {
-	await expect(page).toHaveURL(/\/es\/texts\/[^/]+\/completed$/)
-	lastCompletionSummaryUrls.set(page, page.url())
-})
-
-Then('I am on the text page', async ({ page }) => {
-	await expect(page).toHaveURL(/\/es\/texts\/[^/]+$/)
-})
-
-Then('I am on the texts list', async ({ page }) => {
-	await expect(page).toHaveURL(/\/es\/texts$/)
 })
 
 Then('the completion summary shows {int} newly known words', async ({ page }, count: number) => {
 	await expect(page.getByTestId('summary-newly-known')).toHaveText(`${count} newly known`)
 })
 
-Then(
-	'the completion summary shows {int} difficult words remaining',
-	async ({ page }, count: number) => {
-		await expect(page.getByTestId('summary-remaining-difficult')).toHaveText(
-			`${count} difficult remaining`,
-		)
-	},
-)
-
 Then('the completion summary shows {int}% unfamiliar', async ({ page }, percentage: number) => {
 	await expect(page.getByTestId('summary-unfamiliar')).toHaveText(`${percentage}% unfamiliar`)
-})
-
-Then('the completion summary lists newly known words {string}', async ({ page }, words: string) => {
-	const expected = words
-		.split(',')
-		.map((word) => word.trim())
-		.filter(Boolean)
-	await expect(page.getByTestId('newly-known-word')).toHaveText(expected)
-})
-
-Then('the completion summary lists no newly known words', async ({ page }) => {
-	await expect(page.getByTestId('newly-known-word')).toHaveCount(0)
-})
-
-Then('the completion summary shows the text has not been completed yet', async ({ page }) => {
-	await expect(page.getByText('This text has not been completed yet.')).toBeVisible()
 })

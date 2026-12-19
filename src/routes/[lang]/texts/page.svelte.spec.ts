@@ -125,4 +125,29 @@ describe('texts list', () => {
 		const openRow = pageTest.getByRole('listitem').filter({ hasText: 'open' })
 		await expect.element(openRow.getByText('Completed', { exact: false })).not.toBeInTheDocument()
 	})
+
+	it('keeps a Completed text marked completed while its unfamiliar stats update after word changes', async () => {
+		const completedAt = Date.parse('2026-01-03T12:00:00.000Z')
+		await renderTextsPage(async (services) => {
+			const text = await services.text.createText('1:es', {
+				title: 'title',
+				content: 'new content',
+			})
+			const now = vi.spyOn(Date, 'now')
+			try {
+				now.mockReturnValue(completedAt)
+				await services.text.completeText('1:es', text.id)
+			} finally {
+				now.mockRestore()
+			}
+			const word = (await services.word.getWords('1:es')).find((word) => word.name === 'new')!
+			await services.word.markWordDifficult('1:es', word.id)
+		})
+
+		const row = pageTest.getByRole('listitem').filter({ hasText: 'title' })
+		await expect
+			.element(row.getByText(`Completed · ${new Date(completedAt).toLocaleDateString()}`))
+			.toBeVisible()
+		await expect.element(row.getByText('1 unfamiliar · 50%')).toBeVisible()
+	})
 })

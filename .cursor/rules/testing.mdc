@@ -36,6 +36,8 @@ alwaysApply: false
 ## e2e tests
 
 - Belong in the `e2e/` folder and are written using a BDD style (`.feature` files with Playwright steps).
+- Keep e2e capped at ~4–6 critical cross-layer journeys in total: e.g. add Text → read → complete → persists across reload; Word status cycle persists; Dictionary Translation shown; offline persistence. New features do not add e2e unless they introduce a new critical cross-layer journey.
+- Other Reader-visible behaviour goes to route `page.svelte.spec.ts` files: unfamiliar-stat updates, completion summary details, links/back navigation, direct-visit/refresh variations, and routing scenarios.
 - Assume no knowledge of the implementation and interact exclusively through the user interface.
 - Write scenarios in terms of Reader-visible behaviour with as little reference to low-level details as possible.
 - Each scenario sets up its own data through visible UI steps and starts from a clean, independent state. Do not depend on test order or hidden state shared between scenarios (e.g. module-level caches, WeakMaps, or data left over from an earlier scenario).
@@ -51,6 +53,4 @@ alwaysApply: false
 - Avoid hidden cross-scenario state:
   - Prefer: each scenario creates its own Text and Words (e.g. "Given I add content 'summary' 'hola amigo'") and finds the links, rows, and words it needs from visible content.
   - Avoid: storing a URL or id in module state for a later scenario, or relying on a previous scenario's Text or Word status.
-- Direct-visit and refresh coverage is still allowed and encouraged where the behaviour matters:
-  - Reloading a page should keep showing the same visible results (e.g. a Completed badge or completion summary).
-  - Directly visiting a page URL is fine for deep-link or persistence scenarios; after visiting, assert the visible content and feedback rather than the URL form.
+- Reload persistence belongs inside a critical journey (e.g. reload after completing a Text or marking a Word). Direct-visit and refresh variations belong in route page specs, where the page is rendered directly with the required state.
