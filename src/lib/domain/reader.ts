@@ -1,6 +1,6 @@
-import * as language from './language'
-import * as user from './user'
-import * as validation from './validation'
+import * as language from '#lib/domain/language'
+import * as user from '#lib/domain/user'
+import * as validation from '#lib/domain/validation'
 
 export function readerIdFor(userId: string, languageCode: string) {
 	validation.assertNonEmptyString(userId, 'user id')

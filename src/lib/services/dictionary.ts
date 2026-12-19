@@ -1,5 +1,5 @@
 import type * as domain from '#lib/domain'
-import type { IDictionaryRepository } from './ports'
+import type { IDictionaryRepository } from '#lib/services/ports'
 
 export function createDictionaryService(dictionaries: IDictionaryRepository) {
 	function getDictionary(language: domain.Language) {

@@ -1,0 +1,90 @@
+import { readdirSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { parse as parseSvelte } from 'svelte/compiler'
+import ts from 'typescript'
+import { describe, expect, it } from 'vitest'
+
+function addLiteral(node: ts.Node | undefined, specifiers: Set<string>) {
+	if (!node) return
+	if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) {
+		specifiers.add(node.text)
+	}
+}
+
+function collectTypeScriptSpecifiers(source: string, fileName: string, specifiers: Set<string>) {
+	const sourceFile = ts.createSourceFile(
+		fileName,
+		source,
+		ts.ScriptTarget.Latest,
+		true,
+		ts.ScriptKind.TS,
+	)
+	const visit = (node: ts.Node) => {
+		if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) {
+			addLiteral(node.moduleSpecifier, specifiers)
+		}
+		if (ts.isImportTypeNode(node) && ts.isLiteralTypeNode(node.argument)) {
+			addLiteral(node.argument.literal, specifiers)
+		}
+		if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword) {
+			addLiteral(node.arguments[0], specifiers)
+		}
+		ts.forEachChild(node, visit)
+	}
+	visit(sourceFile)
+}
+
+function collectSvelteSpecifiers(source: string, fileName: string, specifiers: Set<string>) {
+	const ast = parseSvelte(source, { modern: true, filename: fileName })
+	for (const script of [ast.module, ast.instance]) {
+		if (!script) continue
+		const content = script.content
+		if (
+			!content ||
+			typeof content !== 'object' ||
+			!('start' in content) ||
+			typeof content.start !== 'number' ||
+			!('end' in content) ||
+			typeof content.end !== 'number'
+		) {
+			continue
+		}
+		collectTypeScriptSpecifiers(
+			source.slice(content.start, content.end),
+			`${fileName}.ts`,
+			specifiers,
+		)
+	}
+}
+
+function collectSpecifiers(filePath: string) {
+	const source = readFileSync(filePath, 'utf8')
+	const specifiers = new Set<string>()
+	if (filePath.endsWith('.svelte')) {
+		collectSvelteSpecifiers(source, filePath, specifiers)
+	} else {
+		collectTypeScriptSpecifiers(source, filePath, specifiers)
+	}
+	return [...specifiers].filter((specifier) => specifier.startsWith('#lib'))
+}
+
+describe('library package imports', () => {
+	it('declares an explicit import mapping for every #lib path used by production source', () => {
+		const packageJson = JSON.parse(readFileSync('package.json', 'utf8'))
+		const importKeys = new Set(Object.keys(packageJson.imports))
+		const productionFiles = readdirSync('src', { recursive: true, withFileTypes: true })
+			.filter((entry) => entry.isFile() && /\.(?:[cm]?[jt]s|svelte)$/.test(entry.name))
+			.map((entry) => join(entry.parentPath, entry.name))
+			.filter(
+				(file) =>
+					!/(?:\.(?:test|spec)|\.svelte\.(?:test|spec))\.(?:[cm]?[jt]s)$/.test(file) &&
+					!file.startsWith(join('src', 'lib', 'test-utils')),
+			)
+
+		const usedSpecifiers = new Set(productionFiles.flatMap(collectSpecifiers))
+		const missing = [...usedSpecifiers].filter((specifier) => !importKeys.has(specifier))
+
+		expect(usedSpecifiers.has('#lib/app/AppShell.svelte')).toBe(true)
+		expect(missing).toEqual([])
+	})
+})

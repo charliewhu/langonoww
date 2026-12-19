@@ -1,7 +1,7 @@
 import * as domain from '#lib/domain'
 import type { IDictionaryRepository } from '#lib/services/ports'
-import type { DictionaryStore } from './dictionaryStore'
-import * as parseStringArray from './parseStringArray'
+import type { DictionaryStore } from '#lib/adapters/dictionaryStore'
+import * as parseStringArray from '#lib/adapters/parseStringArray'
 
 export class TinybaseDictionaryRepository implements IDictionaryRepository {
 	private store: DictionaryStore

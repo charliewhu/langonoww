@@ -7,6 +7,7 @@ import { defineConfig } from 'eslint/config'
 import globals from 'globals'
 import ts from 'typescript-eslint'
 import noNamedInternalImports from './eslint-rules/no-named-internal-imports.ts'
+import noRelativeLibraryImports from './eslint-rules/no-relative-library-imports.ts'
 
 const gitignorePath = fileURLToPath(new URL('./.gitignore', import.meta.url))
 
@@ -140,11 +141,21 @@ export default defineConfig(
 		ignores: [...testFiles, 'src/lib/test-utils/**'],
 		plugins: {
 			langonoww: {
-				rules: { 'no-named-internal-imports': noNamedInternalImports },
+				rules: {
+					'no-named-internal-imports': noNamedInternalImports,
+					'no-relative-library-imports': noRelativeLibraryImports,
+				},
 			},
 		},
 		rules: {
 			'langonoww/no-named-internal-imports': 'error',
+		},
+	},
+	{
+		files: ['src/lib/**/*.{ts,js,svelte}'],
+		ignores: [...testFiles, 'src/lib/test-utils/**'],
+		rules: {
+			'langonoww/no-relative-library-imports': 'error',
 		},
 	},
 	{

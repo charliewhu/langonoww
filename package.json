@@ -68,6 +68,7 @@
 		"#lib/adapters/dictionaryRepository": "./src/lib/adapters/dictionaryRepository.ts",
 		"#lib/adapters/repository": "./src/lib/adapters/repository.ts",
 		"#lib/adapters/tinybase": "./src/lib/adapters/tinybase.ts",
+		"#lib/app/AppShell.svelte": "./src/lib/app/AppShell.svelte",
 		"#lib/app/languageScope": "./src/lib/app/languageScope.ts",
 		"#lib/app/languages": "./src/lib/app/languages.ts",
 		"#lib/dictionary/conversion": "./src/lib/dictionary/conversion.ts",
@@ -87,6 +88,21 @@
 		"#lib/composition/ServicesProvider.svelte": "./src/lib/composition/ServicesProvider.svelte",
 		"#lib/adapters/readingStore": "./src/lib/adapters/readingStore.ts",
 		"#lib/adapters/dictionaryStore": "./src/lib/adapters/dictionaryStore.ts",
-		"#lib/adapters/persistedStore": "./src/lib/adapters/persistedStore.ts"
+		"#lib/adapters/persistedStore": "./src/lib/adapters/persistedStore.ts",
+		"#lib/adapters/parseStringArray": "./src/lib/adapters/parseStringArray.ts",
+		"#lib/adapters/storeConnection": "./src/lib/adapters/storeConnection.ts",
+		"#lib/dictionary/spanish-en.seed.json": "./src/lib/dictionary/spanish-en.seed.json",
+		"#lib/domain/compareText": "./src/lib/domain/compareText.ts",
+		"#lib/domain/dictionary": "./src/lib/domain/dictionary.ts",
+		"#lib/domain/language": "./src/lib/domain/language.ts",
+		"#lib/domain/reader": "./src/lib/domain/reader.ts",
+		"#lib/domain/user": "./src/lib/domain/user.ts",
+		"#lib/domain/validation": "./src/lib/domain/validation.ts",
+		"#lib/services/container": "./src/lib/services/container.ts",
+		"#lib/services/dictionary": "./src/lib/services/dictionary.ts",
+		"#lib/services/errors": "./src/lib/services/errors.ts",
+		"#lib/services/reader": "./src/lib/services/reader.ts",
+		"#lib/services/text": "./src/lib/services/text.ts",
+		"#lib/services/word": "./src/lib/services/word.ts"
 	}
 }

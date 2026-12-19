@@ -22,7 +22,7 @@ Guidelines for working on this project:
 
 ## Internal imports
 
-Production source under `src/` (excluding tests, `*.spec.ts`, and `src/lib/test-utils/`) imports internal modules (`#lib/...` and relative paths, including exact `.` and `..`) as namespaces so every call site shows where the functionality comes from:
+Production source under `src/` (excluding tests, `*.spec.ts`, and `src/lib/test-utils/`) imports internal modules (`#lib/...` paths and relative paths, including exact `.` and `..`) as namespaces so every call site shows where the functionality comes from:
 
 ```ts
 import * as domain from '#lib/domain'
@@ -32,11 +32,12 @@ import * as validation from '#lib/domain/validation'
 - Call sites use module-qualified names: `domain.Reader`, `validation.assertNonEmptyString()`.
 - Mixed value/type imports from an internal module use the namespace form too; reference types through the namespace (`services.Services`).
 - Pure `import type { ... }` imports stay named and are exempt from the namespace rule.
-- Leave external/platform imports (`svelte`, `tinybase`, `$app/*`, etc.), default component imports, side-effect imports, and barrel re-exports unchanged.
+- Production library modules (`src/lib/**/*.{ts,svelte}`, excluding tests and `src/lib/test-utils/`) must use `#lib/...` paths for all internal imports, including pure `import type { ... }` imports and dynamic imports; relative paths (including exact `.` and `..`) are forbidden there. Routes are outside `#lib` and may keep relative imports. Every `#lib/...` path used by production source under `src/` needs an explicit entry in the `package.json` `imports` map.
+- Leave external/platform imports (`svelte`, `tinybase`, `$app/*`, etc.), default component imports, side-effect imports, and barrel re-exports unchanged, except that production library module specifiers still use `#lib/...`.
 - Named internal re-exports are allowed only in library barrel files (`src/lib/index.ts` and `src/lib/*/index.ts`). Non-barrel production modules must not add named internal re-exports.
 - If the module namespace name collides with a local variable, keep the namespace name and rename the local semantically (for example, module `services` and local `service`).
-- Tests and test utilities may keep named internal imports.
-- ESLint enforces this with `langonoww/no-named-internal-imports` (including exact `.`/`..` specifiers and named internal re-exports outside barrels).
+- Tests and test utilities may keep named internal imports and relative paths.
+- ESLint enforces namespace imports with `langonoww/no-named-internal-imports` (including exact `.`/`..` specifiers and named internal re-exports outside barrels) and the production library relative-import ban with `langonoww/no-relative-library-imports` (including exact `.`/`..` specifiers).
 
 ## Plans
 - Make the plan extremely concise. Sacrifice grammar for concision.

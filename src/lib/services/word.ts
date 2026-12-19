@@ -1,7 +1,7 @@
 import type * as domain from '#lib/domain'
-import type { IUnitOfWork } from './ports'
-import * as errors from './errors'
-import * as reader from './reader'
+import type { IUnitOfWork } from '#lib/services/ports'
+import * as errors from '#lib/services/errors'
+import * as reader from '#lib/services/reader'
 
 function getRequiredWord(currentReader: domain.Reader, id: string) {
 	const word = currentReader.words.find((w) => w.id === id)

@@ -1,4 +1,4 @@
-import * as validation from './validation'
+import * as validation from '#lib/domain/validation'
 
 export class Language {
 	readonly code: string

@@ -1,6 +1,6 @@
 import { createStore } from 'tinybase/with-schemas'
 import type { Language, User } from '#lib/domain'
-import * as storeConnection from './storeConnection'
+import * as storeConnection from '#lib/adapters/storeConnection'
 
 export const READING_DATABASE_NAME = 'langonoww'
 

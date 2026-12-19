@@ -1,7 +1,7 @@
-import type { ReadingDefaults } from './readingStore'
-import type { DictionarySeed, DictionarySeedEntry } from './dictionaryStore'
-import * as dictionaryStore from './dictionaryStore'
-import * as readingStore from './readingStore'
+import type { ReadingDefaults } from '#lib/adapters/readingStore'
+import type { DictionarySeed, DictionarySeedEntry } from '#lib/adapters/dictionaryStore'
+import * as dictionaryStore from '#lib/adapters/dictionaryStore'
+import * as readingStore from '#lib/adapters/readingStore'
 
 export type { DictionarySeed, DictionarySeedEntry, ReadingDefaults }
 

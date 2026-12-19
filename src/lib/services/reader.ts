@@ -1,5 +1,5 @@
-import * as errors from './errors'
-import type { IUnitOfWork } from './ports'
+import * as errors from '#lib/services/errors'
+import type { IUnitOfWork } from '#lib/services/ports'
 
 export function createReaderService(uow: IUnitOfWork) {
 	return {

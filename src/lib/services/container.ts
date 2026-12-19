@@ -1,8 +1,8 @@
-import * as dictionary from './dictionary'
-import type { IDictionaryRepository, IUnitOfWork } from './ports'
-import * as reader from './reader'
-import * as text from './text'
-import * as word from './word'
+import * as dictionary from '#lib/services/dictionary'
+import type { IDictionaryRepository, IUnitOfWork } from '#lib/services/ports'
+import * as reader from '#lib/services/reader'
+import * as text from '#lib/services/text'
+import * as word from '#lib/services/word'
 
 export function createServices({
 	uow,

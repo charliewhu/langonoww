@@ -1,8 +1,8 @@
 import { createSubscriber } from 'svelte/reactivity'
 import type { Store, Tables } from 'tinybase/with-schemas'
 import type { NoValuesSchema } from 'tinybase'
-import type { dictionaryTablesSchema } from './dictionaryStore'
-import type { readingTablesSchema } from './readingStore'
+import type { dictionaryTablesSchema } from '#lib/adapters/dictionaryStore'
+import type { readingTablesSchema } from '#lib/adapters/readingStore'
 
 export type TinybaseSchema = [typeof readingTablesSchema, NoValuesSchema]
 export type DictionaryTinybaseSchema = [typeof dictionaryTablesSchema, NoValuesSchema]
