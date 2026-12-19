@@ -71,6 +71,7 @@
 		"#lib/app/AppShell.svelte": "./src/lib/app/AppShell.svelte",
 		"#lib/app/languageScope": "./src/lib/app/languageScope.ts",
 		"#lib/app/languages": "./src/lib/app/languages.ts",
+		"#lib/app/languagePreference": "./src/lib/app/languagePreference.ts",
 		"#lib/dictionary/conversion": "./src/lib/dictionary/conversion.ts",
 		"#lib/dictionary/seed": "./src/lib/dictionary/seed.ts",
 		"#lib/dictionary/config": "./src/lib/dictionary/config.ts",
