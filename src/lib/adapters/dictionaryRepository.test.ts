@@ -5,6 +5,7 @@ import {
 	seedDefaults,
 	seedDictionary,
 } from '#lib/adapters/db'
+import { appReadingDefaults } from '#lib/composition/defaults'
 import { TinybaseDictionaryRepository } from './dictionaryRepository'
 import { createTestUow } from '#lib/test-utils/uow'
 import * as domain from '#lib/domain'
@@ -17,7 +18,7 @@ const french = new domain.Language({ code: 'fr', name: 'French' })
 
 function createSeededStores() {
 	const store = createStoreWithSchema()
-	seedDefaults(store)
+	seedDefaults(store, appReadingDefaults())
 	const dictionaryStore = createDictionaryStoreWithSchema()
 	seedDictionary(dictionaryStore, seed)
 	return { store, dictionaryStore }
@@ -49,7 +50,7 @@ describe('TinybaseDictionaryRepository', () => {
 
 	it('returns undefined when the Language has no seeded Dictionary', () => {
 		const store = createStoreWithSchema()
-		seedDefaults(store)
+		seedDefaults(store, appReadingDefaults())
 		const dictionaryStore = createDictionaryStoreWithSchema()
 		const repo = new TinybaseDictionaryRepository(dictionaryStore)
 

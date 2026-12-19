@@ -1,11 +1,5 @@
 import { createStore } from 'tinybase/with-schemas'
-import {
-	DEFAULT_LANGUAGE_CODE,
-	DEFAULT_READER_ID,
-	DEFAULT_USER,
-	supportedLanguages,
-} from '#lib/app/languages'
-import { readerIdFor } from '#lib/domain'
+import type { Language, User } from '#lib/domain'
 import { connectPersistedStore } from './storeConnection'
 
 export const READING_DATABASE_NAME = 'langonoww'
@@ -55,28 +49,35 @@ export function createStoreWithSchema() {
 export type TinybaseStore = ReturnType<typeof createStoreWithSchema>
 export type ReadingStore = TinybaseStore
 
-export function seedDefaults(store: ReadingStore) {
-	if (!store.hasRow('users', DEFAULT_USER.id)) {
-		store.setRow('users', DEFAULT_USER.id, { id: DEFAULT_USER.id })
+export interface ReadingDefaults {
+	readonly user: User
+	readonly defaultLanguage: Language
+	readonly languages: readonly Language[]
+	readonly defaultReaderId: string
+}
+
+export function seedDefaults(store: ReadingStore, defaults: ReadingDefaults) {
+	if (!store.hasRow('users', defaults.user.id)) {
+		store.setRow('users', defaults.user.id, { id: defaults.user.id })
 	}
 
-	for (const language of supportedLanguages()) {
+	for (const language of defaults.languages) {
 		if (!store.hasRow('languages', language.code)) {
 			store.setRow('languages', language.code, { code: language.code, name: language.name })
 		}
 	}
 
-	if (!store.hasRow('readers', DEFAULT_READER_ID)) {
-		store.setRow('readers', DEFAULT_READER_ID, {
-			id: DEFAULT_READER_ID,
-			user: DEFAULT_USER.id,
-			language: DEFAULT_LANGUAGE_CODE,
+	if (!store.hasRow('readers', defaults.defaultReaderId)) {
+		store.setRow('readers', defaults.defaultReaderId, {
+			id: defaults.defaultReaderId,
+			user: defaults.user.id,
+			language: defaults.defaultLanguage.code,
 		})
 	}
 }
 
-export function migrateLegacyData(store: ReadingStore) {
-	const readerId = readerIdFor(DEFAULT_USER.id, DEFAULT_LANGUAGE_CODE)
+export function migrateLegacyData(store: ReadingStore, defaults: ReadingDefaults) {
+	const readerId = defaults.defaultReaderId
 	const scopedReaderIds = new Set<string>()
 	const legacyReaderIds = new Set<string>()
 
@@ -111,16 +112,18 @@ export function migrateLegacyData(store: ReadingStore) {
 		}
 	}
 
-	seedDefaults(store)
+	seedDefaults(store, defaults)
 }
 
 export interface OpenReadingStoreOptions {
 	databaseName?: string
+	defaults: ReadingDefaults
 }
 
 export async function openReadingStore({
 	databaseName = READING_DATABASE_NAME,
-}: OpenReadingStoreOptions = {}) {
+	defaults,
+}: OpenReadingStoreOptions) {
 	return connectPersistedStore({
 		createStore: createStoreWithSchema,
 		databaseName,
@@ -129,7 +132,7 @@ export async function openReadingStore({
 			const persistedTableNames = await getPersistedTableNames()
 			const hasStaleTables = persistedTableNames.some((name) => !readingTableNames.has(name))
 			const before = JSON.stringify(store.getTables())
-			migrateLegacyData(store)
+			migrateLegacyData(store, defaults)
 			const changed = JSON.stringify(store.getTables()) !== before
 			if (changed || hasStaleTables) await persist()
 		},
