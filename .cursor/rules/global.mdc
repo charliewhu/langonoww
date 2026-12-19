@@ -22,7 +22,7 @@ Guidelines for working on this project:
 
 ## Internal imports
 
-Production source under `src/` (excluding tests, `*.spec.ts`, and `src/lib/test-utils/`) imports internal modules (`#lib/...`, `./...`, `../...`) as namespaces so every call site shows where the functionality comes from:
+Production source under `src/` (excluding tests, `*.spec.ts`, and `src/lib/test-utils/`) imports internal modules (`#lib/...` and relative paths, including exact `.` and `..`) as namespaces so every call site shows where the functionality comes from:
 
 ```ts
 import * as domain from '#lib/domain'
@@ -31,10 +31,12 @@ import * as validation from '#lib/domain/validation'
 
 - Call sites use module-qualified names: `domain.Reader`, `validation.assertNonEmptyString()`.
 - Mixed value/type imports from an internal module use the namespace form too; reference types through the namespace (`services.Services`).
-- Leave external/platform imports (`svelte`, `tinybase`, `$app/*`, etc.), default component imports, side-effect imports, pure `import type { ... }` imports, and barrel re-exports unchanged.
+- Pure `import type { ... }` imports stay named and are exempt from the namespace rule.
+- Leave external/platform imports (`svelte`, `tinybase`, `$app/*`, etc.), default component imports, side-effect imports, and barrel re-exports unchanged.
+- Named internal re-exports are allowed only in library barrel files (`src/lib/index.ts` and `src/lib/*/index.ts`). Non-barrel production modules must not add named internal re-exports.
 - If the module namespace name collides with a local variable, keep the namespace name and rename the local semantically (for example, module `services` and local `service`).
 - Tests and test utilities may keep named internal imports.
-- ESLint enforces this with `langonoww/no-named-internal-imports`; use `scripts/convert-internal-imports.ts` for bulk migration.
+- ESLint enforces this with `langonoww/no-named-internal-imports` (including exact `.`/`..` specifiers and named internal re-exports outside barrels).
 
 ## Plans
 - Make the plan extremely concise. Sacrifice grammar for concision.

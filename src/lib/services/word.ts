@@ -28,6 +28,15 @@ export function createWordService(uow: IUnitOfWork) {
 		return (await getWords(readerId)).filter((w) => w.status === 'known')
 	}
 
+	async function markWord(readerId: string, id: string, mark: (word: domain.Word) => void) {
+		await uow.execute(async (uow) => {
+			const currentReader = reader.getRequiredReader(uow, readerId)
+
+			mark(getRequiredWord(currentReader, id))
+			uow.readers.save(currentReader)
+		})
+	}
+
 	return {
 		getWord,
 		getWords,
@@ -44,30 +53,15 @@ export function createWordService(uow: IUnitOfWork) {
 		},
 
 		async markWordDifficult(readerId: string, id: string) {
-			await uow.execute(async (uow) => {
-				const currentReader = reader.getRequiredReader(uow, readerId)
-
-				getRequiredWord(currentReader, id).markAsDifficult()
-				uow.readers.save(currentReader)
-			})
+			await markWord(readerId, id, (word) => word.markAsDifficult())
 		},
 
 		async markWordKnown(readerId: string, id: string) {
-			await uow.execute(async (uow) => {
-				const currentReader = reader.getRequiredReader(uow, readerId)
-
-				getRequiredWord(currentReader, id).markAsKnown()
-				uow.readers.save(currentReader)
-			})
+			await markWord(readerId, id, (word) => word.markAsKnown())
 		},
 
 		async markWordUnknown(readerId: string, id: string) {
-			await uow.execute(async (uow) => {
-				const currentReader = reader.getRequiredReader(uow, readerId)
-
-				getRequiredWord(currentReader, id).markAsUnknown()
-				uow.readers.save(currentReader)
-			})
+			await markWord(readerId, id, (word) => word.markAsUnknown())
 		},
 	}
 }
