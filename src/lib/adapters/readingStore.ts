@@ -49,7 +49,6 @@ export type ReadingStore = TinybaseStore
 
 export interface ReadingDefaults {
 	readonly user: domain.User
-	readonly defaultLanguage: domain.Language
 	readonly languages: readonly domain.Language[]
 }
 

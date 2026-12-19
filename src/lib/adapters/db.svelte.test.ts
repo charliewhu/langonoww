@@ -7,7 +7,7 @@ import {
 	openReadingStore,
 } from '#lib/adapters/db'
 import type { DictionarySeed } from '#lib/dictionary/conversion'
-import type { DictionarySeedConfig } from '#lib/dictionary/seed'
+import type { DictionarySeedConfig } from '#lib/dictionary/config'
 import { appReadingDefaults } from '#lib/composition/defaults'
 import { createTestUow } from '#lib/test-utils/uow'
 import { createTextService, createWordService } from '#lib/services'

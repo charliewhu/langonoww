@@ -6,7 +6,6 @@ describe('appReadingDefaults', () => {
 	it('returns the ReadingDefaults contract for every supported Language', () => {
 		const defaults = appReadingDefaults()
 		expectTypeOf(defaults).toEqualTypeOf<ReadingDefaults>()
-		expect(defaults.defaultLanguage.code).toEqual('es')
 		expect(
 			defaults.languages.map((language) => ({ code: language.code, name: language.name })),
 		).toEqual([

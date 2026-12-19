@@ -8,7 +8,6 @@ const supportedLanguageList: readonly domain.Language[] = [
 export const DEFAULT_USER = domain.User.reconstitute({ id: '1' })
 export const DEFAULT_LANGUAGE = supportedLanguageList[0]
 export const DEFAULT_LANGUAGE_CODE = DEFAULT_LANGUAGE.code
-export const DEFAULT_READER_ID = domain.readerIdFor(DEFAULT_USER.id, DEFAULT_LANGUAGE_CODE)
 
 export function supportedLanguages() {
 	return [...supportedLanguageList]

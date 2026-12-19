@@ -3,6 +3,7 @@
 	import { resolve } from '$app/paths'
 	import { page } from '$app/state'
 	import type { Snippet } from 'svelte'
+	import * as languageNavigation from '#lib/app/languageNavigation'
 	import * as languagePreference from '#lib/app/languagePreference'
 	import * as languageScope from '#lib/app/languageScope'
 	import * as languages from '#lib/app/languages'
@@ -21,36 +22,11 @@
 	let difficultWordsCount = $derived(services.word.getDifficultWordsCount(readerId))
 
 	function languageHref(targetLanguageCode: string) {
-		const targetIsCurrentLanguage = targetLanguageCode === languageCode
-		const suffix = pathname.slice(languageCode.length + 1)
-
-		if (!targetIsCurrentLanguage) {
-			if (suffix === '/texts/add') return resolve('/[lang]/texts/add', { lang: targetLanguageCode })
-			if (suffix === '/words') return resolve('/[lang]/words', { lang: targetLanguageCode })
-			return resolve('/[lang]/texts', { lang: targetLanguageCode })
-		}
-
-		if (suffix === '/texts') return resolve('/[lang]/texts', { lang: languageCode })
-		if (suffix === '/texts/add') return resolve('/[lang]/texts/add', { lang: languageCode })
-		if (suffix === '/words') return resolve('/[lang]/words', { lang: languageCode })
-
-		const completed = suffix.match(/^\/texts\/([^/]+)\/completed$/)
-		if (completed) {
-			return resolve('/[lang]/texts/[id]/completed', {
-				lang: languageCode,
-				id: decodeURIComponent(completed[1]),
-			})
-		}
-
-		const detail = suffix.match(/^\/texts\/([^/]+)$/)
-		if (detail) {
-			return resolve('/[lang]/texts/[id]', {
-				lang: languageCode,
-				id: decodeURIComponent(detail[1]),
-			})
-		}
-
-		return resolve('/[lang]/texts', { lang: languageCode })
+		return languageNavigation.languageHref({
+			pathname,
+			currentLanguageCode: languageCode,
+			targetLanguageCode,
+		})
 	}
 
 	function selectLanguage(event: MouseEvent, targetLanguageCode: string) {

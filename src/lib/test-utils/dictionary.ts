@@ -1,4 +1,4 @@
-import type { ItalianDictionaryEntry, SpanishDictionaryEntry } from '#lib/dictionary/conversion'
+import type { DictionaryEntry } from '#lib/dictionary/conversion'
 
 export const dictionaryFixtureEntries = {
 	hola: {
@@ -29,7 +29,7 @@ export const dictionaryFixtureEntries = {
 		translations: ['wine'],
 		forms: ['vino', 'vinos'],
 	},
-} as const satisfies Record<string, SpanishDictionaryEntry>
+} as const satisfies Record<string, DictionaryEntry>
 
 export const italianDictionaryFixtureEntries = {
 	uomo: {
@@ -60,7 +60,7 @@ export const italianDictionaryFixtureEntries = {
 		translations: ['water'],
 		forms: ['acqua', 'acque'],
 	},
-} as const satisfies Record<string, ItalianDictionaryEntry>
+} as const satisfies Record<string, DictionaryEntry>
 
 const fixtureSource = {
 	repository: 'fixture',
@@ -74,7 +74,7 @@ export function createSpanishDictionarySeed({
 	entries = Object.values(dictionaryFixtureEntries),
 }: {
 	version?: number
-	entries?: readonly SpanishDictionaryEntry[]
+	entries?: readonly DictionaryEntry[]
 } = {}) {
 	return {
 		version,
@@ -89,7 +89,7 @@ export function createItalianDictionarySeed({
 	entries = Object.values(italianDictionaryFixtureEntries),
 }: {
 	version?: number
-	entries?: readonly ItalianDictionaryEntry[]
+	entries?: readonly DictionaryEntry[]
 } = {}) {
 	return {
 		version,

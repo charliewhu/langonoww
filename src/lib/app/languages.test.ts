@@ -3,7 +3,6 @@ import { Language } from '#lib/domain'
 import {
 	DEFAULT_LANGUAGE,
 	DEFAULT_LANGUAGE_CODE,
-	DEFAULT_READER_ID,
 	DEFAULT_USER,
 	findLanguage,
 	supportedLanguages,
@@ -32,7 +31,6 @@ describe('app supported Languages', () => {
 		expect(DEFAULT_USER.id).toEqual('1')
 		expect(DEFAULT_LANGUAGE.code).toEqual('es')
 		expect(DEFAULT_LANGUAGE_CODE).toEqual('es')
-		expect(DEFAULT_READER_ID).toEqual('1:es')
 	})
 })
 

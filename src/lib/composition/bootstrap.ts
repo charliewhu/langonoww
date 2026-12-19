@@ -1,6 +1,6 @@
 import * as db from '#lib/adapters/db'
 import * as dictionaryRepository from '#lib/adapters/dictionaryRepository'
-import type { DictionarySeedConfig } from '#lib/dictionary/seed'
+import type { DictionarySeedConfig } from '#lib/dictionary/config'
 import * as repository from '#lib/adapters/repository'
 import * as tinybase from '#lib/adapters/tinybase'
 import * as uow from '#lib/adapters/uow'

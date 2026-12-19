@@ -9,11 +9,14 @@ export const WIKTIONARY_DICTIONARIES_ATTRIBUTION =
 export const WIKTIONARY_DICTIONARIES_LICENSE =
 	'CC BY-SA 3.0 and GFDL (Wiktionary); Vuizur/Wiktionary-Dictionaries has no separate LICENSE file (README terms recorded)'
 
-export interface DictionaryBuildConfig {
+export interface DictionarySeedConfig {
 	readonly language: string
 	readonly version: number
+	readonly loadSeed: () => Promise<conversion.DictionarySeed>
+}
+
+export interface DictionaryConfig extends DictionarySeedConfig {
 	readonly inputFile: string
-	readonly alternateInputFiles?: readonly string[]
 	readonly outputFile: string
 	readonly source: DictionarySource
 }
@@ -25,23 +28,37 @@ const wiktionarySource: DictionarySource = {
 	license: WIKTIONARY_DICTIONARIES_LICENSE,
 }
 
-export const dictionaryBuildConfigs = {
+export async function loadSpanishDictionarySeed() {
+	const { default: seed } = await import('#lib/dictionary/spanish-en.seed.json')
+	return seed as conversion.DictionarySeed
+}
+
+export async function loadItalianDictionarySeed() {
+	const { default: seed } = await import('#lib/dictionary/italian-en.seed.json')
+	return seed as conversion.DictionarySeed
+}
+
+export const dictionaryConfigs = {
 	es: {
 		language: conversion.SPANISH_DICTIONARY_LANGUAGE,
 		version: conversion.SPANISH_DICTIONARY_SEED_VERSION,
-		inputFile: 'Spanish-English Wiktionary dictionary.tsv',
-		alternateInputFiles: ['Spanish.tsv'],
+		inputFile: 'Spanish.tsv',
 		outputFile: 'src/lib/dictionary/spanish-en.seed.json',
 		source: wiktionarySource,
+		loadSeed: loadSpanishDictionarySeed,
 	},
 	it: {
 		language: conversion.ITALIAN_DICTIONARY_LANGUAGE,
 		version: conversion.ITALIAN_DICTIONARY_SEED_VERSION,
-		inputFile: 'Italian-English Wiktionary dictionary.tsv',
-		alternateInputFiles: ['Italian.tsv'],
+		inputFile: 'Italian.tsv',
 		outputFile: 'src/lib/dictionary/italian-en.seed.json',
 		source: wiktionarySource,
+		loadSeed: loadItalianDictionarySeed,
 	},
-} as const satisfies Record<string, DictionaryBuildConfig>
+} as const satisfies Record<string, DictionaryConfig>
 
-export type SupportedDictionaryLanguage = keyof typeof dictionaryBuildConfigs
+export type SupportedDictionaryLanguage = keyof typeof dictionaryConfigs
+
+export function findDictionaryConfig(languageCode: string) {
+	return Object.entries(dictionaryConfigs).find(([code]) => code === languageCode)?.[1]
+}

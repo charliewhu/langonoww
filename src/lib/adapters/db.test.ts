@@ -132,7 +132,6 @@ describe('seedDefaults', () => {
 
 		seedDefaults(store, {
 			user,
-			defaultLanguage: french,
 			languages: [french],
 		})
 

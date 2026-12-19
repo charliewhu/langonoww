@@ -27,12 +27,6 @@ export interface DictionarySeed {
 	readonly entries: readonly DictionaryEntry[]
 }
 
-export type SpanishDictionarySource = DictionarySource
-export type SpanishDictionaryEntry = DictionaryEntry
-export type SpanishDictionarySeed = DictionarySeed
-export type ItalianDictionaryEntry = DictionaryEntry
-export type ItalianDictionarySeed = DictionarySeed
-
 const PART_OF_SPEECH_LABELS: Readonly<Record<string, string>> = {
 	noun: 'n',
 	verb: 'v',
@@ -143,7 +137,7 @@ export function convertWiktionaryDictionary({
 			headword: accumulator.headword,
 			partOfSpeech: accumulator.partOfSpeech,
 			frequency: 0,
-			translations: [...accumulator.translations],
+			translations: [...accumulator.translations].sort(domain.compareText),
 			forms: [...accumulator.forms].sort(domain.compareText),
 		}))
 		.sort(
@@ -163,6 +157,3 @@ export function convertWiktionaryDictionary({
 export function serializeDictionarySeed(seed: DictionarySeed) {
 	return JSON.stringify(seed)
 }
-
-export const serializeSpanishDictionarySeed = serializeDictionarySeed
-export const serializeItalianDictionarySeed = serializeDictionarySeed

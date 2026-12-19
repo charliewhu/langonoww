@@ -91,7 +91,7 @@ describe('convertWiktionaryDictionary', () => {
 			(entry) => entry.headword === 'amigo' && entry.partOfSpeech === 'n',
 		)
 
-		expect(amigoNoun?.translations).toEqual(['friend', '(slang) pal', 'partner'])
+		expect(amigoNoun?.translations).toEqual(['(slang) pal', 'friend', 'partner'])
 		expect(amigoNoun?.forms).toEqual(['amiga', 'amigo', 'amigos'])
 		expect(
 			seed.entries.filter((entry) => entry.headword === 'amigo' && entry.partOfSpeech === 'n'),
@@ -170,12 +170,13 @@ describe('convertWiktionaryDictionary', () => {
 		expect(seed.entries.every((entry) => entry.frequency === 0)).toEqual(true)
 	})
 
-	it('sorts entries by headword then part of speech and serializes compact deterministic JSON', () => {
+	it('sorts entries by headword then part of speech, entries translations and forms, and serializes compact deterministic JSON', () => {
 		const seed = convert()
 		const keys = seed.entries.map((entry) => `${entry.headword}\u0000${entry.partOfSpeech}`)
 
 		expect(keys).toEqual([...keys].sort())
 		for (const entry of seed.entries) {
+			expect(entry.translations).toEqual([...entry.translations].sort())
 			expect(entry.forms).toEqual([...entry.forms].sort())
 		}
 
