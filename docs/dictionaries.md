@@ -1,6 +1,8 @@
 # Spanish → English Dictionary seed
 
-The bundled Spanish Dictionary is generated from the full [Vuizur/Wiktionary-Dictionaries](https://github.com/Vuizur/Wiktionary-Dictionaries) Spanish–English TSV at the pinned commit `be0cfb8d614470bc8b9d9006ddff8b921cd5c2e3`. The app imports the checked-in `src/lib/dictionary/spanish-en.seed.json` artifact directly; neither the app nor the build fetches upstream data at runtime or build time.
+The bundled Spanish Dictionary is generated from the full [Vuizur/Wiktionary-Dictionaries](https://github.com/Vuizur/Wiktionary-Dictionaries) Spanish–English TSV at the pinned commit `be0cfb8d614470bc8b9d9006ddff8b921cd5c2e3`. The app fetches the checked-in `static/dictionaries/spanish-en.seed` JSON asset at runtime; neither the app nor the build fetches upstream data at runtime or build time.
+
+Seeds are served as raw JSON assets and loaded with `fetch` + `response.json()` rather than imported as JSON modules, because Vite's dev transform turns large JSON imports into huge JS array literals that overflow the smaller iOS Safari parser stack (`Maximum call stack size exceeded`).
 
 ## Contents
 

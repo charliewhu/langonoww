@@ -7,4 +7,3 @@ bun.lockb
 
 # Miscellaneous
 /static/
-/src/lib/dictionary/spanish-en.seed.json

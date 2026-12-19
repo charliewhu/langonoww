@@ -1,8 +1,10 @@
+import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import seedJson from './spanish-en.seed.json'
 import type { DictionarySeed } from './conversion'
 
-const seed = seedJson as DictionarySeed
+const seed = JSON.parse(
+	readFileSync(new URL('../../../static/dictionaries/spanish-en.seed', import.meta.url), 'utf8'),
+) as DictionarySeed
 
 describe('Spanish dictionary seed artifact', () => {
 	it('declares its language, version, pinned source, attribution and license', () => {

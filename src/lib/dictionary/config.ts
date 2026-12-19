@@ -28,9 +28,16 @@ const wiktionarySource: DictionarySource = {
 	license: WIKTIONARY_DICTIONARIES_LICENSE,
 }
 
-export async function loadSpanishDictionarySeed() {
-	const { default: seed } = await import('#lib/dictionary/spanish-en.seed.json')
-	return seed as conversion.DictionarySeed
+async function loadSeedFromUrl(url: string) {
+	const response = await fetch(url)
+	if (!response.ok) {
+		throw new Error(`Failed to load dictionary seed ${url}: ${response.status}`)
+	}
+	return (await response.json()) as conversion.DictionarySeed
+}
+
+export function loadSpanishDictionarySeed() {
+	return loadSeedFromUrl('/dictionaries/spanish-en.seed')
 }
 
 export const dictionaryConfigs = {
@@ -38,7 +45,7 @@ export const dictionaryConfigs = {
 		language: conversion.SPANISH_DICTIONARY_LANGUAGE,
 		version: conversion.SPANISH_DICTIONARY_SEED_VERSION,
 		inputFile: 'Spanish.tsv',
-		outputFile: 'src/lib/dictionary/spanish-en.seed.json',
+		outputFile: 'static/dictionaries/spanish-en.seed',
 		source: wiktionarySource,
 		loadSeed: loadSpanishDictionarySeed,
 	},
