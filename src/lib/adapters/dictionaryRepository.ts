@@ -1,7 +1,7 @@
 import * as domain from '#lib/domain'
 import type { IDictionaryRepository } from '#lib/services/ports'
 import type { DictionaryStore } from './dictionaryStore'
-import { parseStringArray } from './parseStringArray'
+import * as parseStringArray from './parseStringArray'
 
 export class TinybaseDictionaryRepository implements IDictionaryRepository {
 	private store: DictionaryStore
@@ -28,9 +28,9 @@ export class TinybaseDictionaryRepository implements IDictionaryRepository {
 		const entries = Object.entries(this.store.getTable('dictionary_entries'))
 			.filter(([, entryRow]) => entryRow.dictionary === language.code)
 			.map(([, entryRow]) => {
-				const translations = parseStringArray(entryRow.translations)
+				const translations = parseStringArray.parseStringArray(entryRow.translations)
 				if (!translations) throw new Error('Invalid dictionary translations')
-				const forms = parseStringArray(entryRow.forms)
+				const forms = parseStringArray.parseStringArray(entryRow.forms)
 				if (!forms) throw new Error('Invalid dictionary forms')
 
 				return domain.DictionaryEntry.reconstitute({

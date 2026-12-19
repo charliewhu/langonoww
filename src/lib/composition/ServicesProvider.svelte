@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { untrack, type Snippet } from 'svelte'
 	import type { Services } from '#lib/services'
-	import { setServices } from './context'
+	import * as context from './context'
 
 	let {
 		services,
@@ -12,7 +12,7 @@
 	} = $props()
 
 	untrack(() => {
-		setServices(services)
+		context.setServices(services)
 	})
 </script>
 

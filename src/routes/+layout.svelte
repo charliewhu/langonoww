@@ -2,12 +2,12 @@
 	import './layout.css'
 	import favicon from '#lib/assets/favicon.svg'
 	import AppShell from '#lib/app/AppShell.svelte'
-	import { bootstrap } from '#lib/composition/bootstrap'
+	import * as bootstrap from '#lib/composition/bootstrap'
 	import ServicesProvider from '#lib/composition/ServicesProvider.svelte'
 
 	let { children } = $props()
 
-	const bootstrapPromise = bootstrap()
+	const bootstrapPromise = bootstrap.bootstrap()
 </script>
 
 <svelte:head><link rel="icon" href={favicon} /></svelte:head>

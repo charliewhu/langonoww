@@ -1,18 +1,10 @@
-import { Language } from './language'
-import { User } from './user'
-import {
-	assertArray,
-	assertNonEmptyString,
-	assertOptionalTimestamp,
-	assertOrder,
-	assertPresentString,
-	assertStringArray,
-	assertUniqueIds,
-} from './validation'
+import * as language from './language'
+import * as user from './user'
+import * as validation from './validation'
 
 export function readerIdFor(userId: string, languageCode: string) {
-	assertNonEmptyString(userId, 'user id')
-	assertNonEmptyString(languageCode, 'language code')
+	validation.assertNonEmptyString(userId, 'user id')
+	validation.assertNonEmptyString(languageCode, 'language code')
 	return `${userId}:${languageCode}`
 }
 
@@ -29,62 +21,68 @@ const WORD_STATUSES: readonly WordStatus[] = ['known', 'unknown', 'difficult']
 
 export class Reader {
 	readonly id: string
-	readonly user: User
-	readonly language: Language
+	readonly user: user.User
+	readonly language: language.Language
 	#texts: Text[]
 	#words: Word[]
 
 	private constructor({
-		user,
-		language,
+		user: currentUser,
+		language: currentLanguage,
 		texts,
 		words,
 	}: {
-		user: User
-		language: Language
+		user: user.User
+		language: language.Language
 		texts: readonly Text[]
 		words: readonly Word[]
 	}) {
-		this.user = user
-		this.language = language
-		this.id = readerIdFor(user.id, language.code)
+		this.user = currentUser
+		this.language = currentLanguage
+		this.id = readerIdFor(currentUser.id, currentLanguage.code)
 		this.#texts = [...texts]
 		this.#words = [...words]
 	}
 
-	static create({ user, language }: { user: User; language: Language }) {
-		if (!(user instanceof User)) throw new Error('Invalid reader user')
-		if (!(language instanceof Language)) throw new Error('Invalid reader language')
+	static create({
+		user: currentUser,
+		language: currentLanguage,
+	}: {
+		user: user.User
+		language: language.Language
+	}) {
+		if (!(currentUser instanceof user.User)) throw new Error('Invalid reader user')
+		if (!(currentLanguage instanceof language.Language)) throw new Error('Invalid reader language')
 
-		return new Reader({ user, language, texts: [], words: [] })
+		return new Reader({ user: currentUser, language: currentLanguage, texts: [], words: [] })
 	}
 
 	static reconstitute({
-		user,
-		language,
+		user: currentUser,
+		language: currentLanguage,
 		texts,
 		words,
 	}: {
-		user: User
-		language: Language
+		user: user.User
+		language: language.Language
 		texts: readonly Text[]
 		words: readonly Word[]
 	}) {
-		if (!(user instanceof User)) throw new Error('Invalid reader user')
-		if (!(language instanceof Language)) throw new Error('Invalid reader language')
-		assertArray(texts, 'reader texts')
-		assertArray(words, 'reader words')
+		if (!(currentUser instanceof user.User)) throw new Error('Invalid reader user')
+		if (!(currentLanguage instanceof language.Language)) throw new Error('Invalid reader language')
+		validation.assertArray(texts, 'reader texts')
+		validation.assertArray(words, 'reader words')
 		if (!texts.every((text) => text instanceof Text)) throw new Error('Invalid reader texts')
 		if (!words.every((word) => word instanceof Word)) throw new Error('Invalid reader words')
-		assertUniqueIds(texts, 'text')
-		assertUniqueIds(words, 'word')
+		validation.assertUniqueIds(texts, 'text')
+		validation.assertUniqueIds(words, 'word')
 
-		return new Reader({ user, language, texts, words })
+		return new Reader({ user: currentUser, language: currentLanguage, texts, words })
 	}
 
 	addText({ id, title, content }: { id?: string; title: string; content: string }) {
-		assertNonEmptyString(title, 'text title')
-		assertPresentString(content, 'text content')
+		validation.assertNonEmptyString(title, 'text title')
+		validation.assertPresentString(content, 'text content')
 
 		const tokens = tokenize(content)
 		const words = tokens.map(({ kind, value }, index) =>
@@ -169,9 +167,9 @@ export class Text {
 		if (!Number.isInteger(completionCount) || completionCount < 0) {
 			throw new Error('Invalid text completion count')
 		}
-		assertOptionalTimestamp(firstCompletedAt, 'text first completion timestamp')
-		assertOptionalTimestamp(lastCompletedAt, 'text last completion timestamp')
-		assertStringArray(lastNewlyKnownWordIds, 'text newly known word ids')
+		validation.assertOptionalTimestamp(firstCompletedAt, 'text first completion timestamp')
+		validation.assertOptionalTimestamp(lastCompletedAt, 'text last completion timestamp')
+		validation.assertStringArray(lastNewlyKnownWordIds, 'text newly known word ids')
 		if (completionCount > 0 && (firstCompletedAt === undefined || lastCompletedAt === undefined)) {
 			throw new Error('Completed text must have completion timestamps')
 		}
@@ -197,10 +195,10 @@ export class Text {
 		content: string
 		words?: readonly TextWord[]
 	}) {
-		assertNonEmptyString(id, 'text id')
-		assertNonEmptyString(title, 'text title')
-		assertPresentString(content, 'text content')
-		assertArray(words, 'text words')
+		validation.assertNonEmptyString(id, 'text id')
+		validation.assertNonEmptyString(title, 'text title')
+		validation.assertPresentString(content, 'text content')
+		validation.assertArray(words, 'text words')
 		if (!words.every((word) => word instanceof TextWord)) throw new Error('Invalid text words')
 
 		return new Text({ id, title, content, words })
@@ -225,12 +223,12 @@ export class Text {
 		completionCount?: number
 		lastNewlyKnownWordIds?: readonly string[]
 	}) {
-		assertNonEmptyString(id, 'text id')
-		assertNonEmptyString(title, 'text title')
-		assertPresentString(content, 'text content')
-		assertArray(words, 'text words')
+		validation.assertNonEmptyString(id, 'text id')
+		validation.assertNonEmptyString(title, 'text title')
+		validation.assertPresentString(content, 'text content')
+		validation.assertArray(words, 'text words')
 		if (!words.every((word) => word instanceof TextWord)) throw new Error('Invalid text words')
-		assertUniqueIds(words, 'text word')
+		validation.assertUniqueIds(words, 'text word')
 
 		return new Text({
 			id,
@@ -327,9 +325,9 @@ export class TextWord {
 		order: number
 		word?: Word
 	}) {
-		assertNonEmptyString(id, 'text word id')
-		assertPresentString(name, 'text word name')
-		assertOrder(order, 'text word order')
+		validation.assertNonEmptyString(id, 'text word id')
+		validation.assertPresentString(name, 'text word name')
+		validation.assertOrder(order, 'text word order')
 		if (word !== undefined && !(word instanceof Word)) throw new Error('Invalid text word')
 
 		return new TextWord({ id, name, order, word })
@@ -346,9 +344,9 @@ export class TextWord {
 		order: number
 		word?: Word
 	}) {
-		assertNonEmptyString(id, 'text word id')
-		assertPresentString(name, 'text word name')
-		assertOrder(order, 'text word order')
+		validation.assertNonEmptyString(id, 'text word id')
+		validation.assertPresentString(name, 'text word name')
+		validation.assertOrder(order, 'text word order')
 		if (word !== undefined && !(word instanceof Word)) throw new Error('Invalid text word')
 
 		return new TextWord({ id, name, order, word })
@@ -381,8 +379,8 @@ export class Word {
 	}
 
 	static create({ id = crypto.randomUUID(), name }: { id?: string; name: string }) {
-		assertNonEmptyString(id, 'word id')
-		assertNonEmptyString(name, 'word name')
+		validation.assertNonEmptyString(id, 'word id')
+		validation.assertNonEmptyString(name, 'word name')
 
 		return new Word({ id, name, status: 'unknown' })
 	}
@@ -398,8 +396,8 @@ export class Word {
 		status: WordStatus
 		seenCount?: number
 	}) {
-		assertNonEmptyString(id, 'word id')
-		assertNonEmptyString(name, 'word name')
+		validation.assertNonEmptyString(id, 'word id')
+		validation.assertNonEmptyString(name, 'word name')
 		if (!WORD_STATUSES.includes(status)) throw new Error(`Invalid word status: ${status}`)
 
 		return new Word({ id, name, status, seenCount })

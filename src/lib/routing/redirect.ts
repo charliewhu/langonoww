@@ -1,6 +1,6 @@
 import { redirect } from '@sveltejs/kit'
-import { DEFAULT_LANGUAGE_CODE } from '#lib/app/languages'
+import * as languages from '#lib/app/languages'
 
 export function redirectToDefaultLanguage(path: string) {
-	redirect(307, `/${DEFAULT_LANGUAGE_CODE}${path}`)
+	redirect(307, `/${languages.DEFAULT_LANGUAGE_CODE}${path}`)
 }

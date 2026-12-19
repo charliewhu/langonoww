@@ -6,6 +6,7 @@ import svelte from 'eslint-plugin-svelte'
 import { defineConfig } from 'eslint/config'
 import globals from 'globals'
 import ts from 'typescript-eslint'
+import noNamedInternalImports from './eslint-rules/no-named-internal-imports.ts'
 
 const gitignorePath = fileURLToPath(new URL('./.gitignore', import.meta.url))
 
@@ -132,6 +133,18 @@ export default defineConfig(
 				'Production code must not import test utilities.',
 				productionTestUtilsForbiddenImports,
 			),
+		},
+	},
+	{
+		files: ['src/**/*.{ts,js,svelte}'],
+		ignores: [...testFiles, 'src/lib/test-utils/**'],
+		plugins: {
+			langonoww: {
+				rules: { 'no-named-internal-imports': noNamedInternalImports },
+			},
+		},
+		rules: {
+			'langonoww/no-named-internal-imports': 'error',
 		},
 	},
 	{

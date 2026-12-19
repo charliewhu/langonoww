@@ -1,4 +1,4 @@
-import { compareText } from '#lib/domain'
+import * as domain from '#lib/domain'
 
 export const SPANISH_DICTIONARY_SEED_VERSION = 2
 export const SPANISH_DICTIONARY_LEMMA_LIMIT = 10000
@@ -168,7 +168,9 @@ export function convertSpanishDictionary({
 	}
 
 	const selected = [...candidates]
-		.sort((a, b) => (frequencies.get(b) ?? 0) - (frequencies.get(a) ?? 0) || compareText(a, b))
+		.sort(
+			(a, b) => (frequencies.get(b) ?? 0) - (frequencies.get(a) ?? 0) || domain.compareText(a, b),
+		)
 		.slice(0, Math.max(0, lemmaLimit))
 	const selectedSet = new Set(selected)
 
@@ -218,11 +220,13 @@ export function convertSpanishDictionary({
 	}
 
 	for (const entry of entries) {
-		entry.forms = [...new Set(entry.forms)].sort(compareText)
+		entry.forms = [...new Set(entry.forms)].sort(domain.compareText)
 	}
 
 	entries.sort(
-		(a, b) => compareText(a.headword, b.headword) || compareText(a.partOfSpeech, b.partOfSpeech),
+		(a, b) =>
+			domain.compareText(a.headword, b.headword) ||
+			domain.compareText(a.partOfSpeech, b.partOfSpeech),
 	)
 
 	return {

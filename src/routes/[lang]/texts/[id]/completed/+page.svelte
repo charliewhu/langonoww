@@ -1,11 +1,11 @@
 <script lang="ts">
 	import { resolve } from '$app/paths'
 	import { page } from '$app/state'
-	import { languageScope } from '#lib/app/languageScope'
-	import { getServices } from '#lib/composition/context'
+	import * as languageScope from '#lib/app/languageScope'
+	import * as context from '#lib/composition/context'
 
-	const services = getServices()
-	let scope = $derived(languageScope(page.params.lang))
+	const services = context.getServices()
+	let scope = $derived(languageScope.languageScope(page.params.lang))
 	let languageCode = $derived(scope.languageCode)
 	let id = $derived(page.params.id!)
 	let readerId = $derived(scope.readerId)

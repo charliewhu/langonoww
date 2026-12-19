@@ -1,6 +1,6 @@
 import { createStore } from 'tinybase/with-schemas'
 import type { Language, User } from '#lib/domain'
-import { connectPersistedStore } from './storeConnection'
+import * as storeConnection from './storeConnection'
 
 export const READING_DATABASE_NAME = 'langonoww'
 
@@ -124,7 +124,7 @@ export async function openReadingStore({
 	databaseName = READING_DATABASE_NAME,
 	defaults,
 }: OpenReadingStoreOptions) {
-	return connectPersistedStore({
+	return storeConnection.connectPersistedStore({
 		createStore: createStoreWithSchema,
 		databaseName,
 		errorMessage: 'Failed to initialize database:',

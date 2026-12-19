@@ -1,16 +1,16 @@
 import type * as domain from '#lib/domain'
 import type { IUnitOfWork } from './ports'
-import { NotFoundError } from './errors'
-import { buildTextCompletionSummary } from './readModels'
-import { createReaderService, getRequiredReader } from './reader'
+import * as errors from './errors'
+import * as readModels from './readModels'
+import * as reader from './reader'
 
 export function createTextService(uow: IUnitOfWork) {
-	const readers = createReaderService(uow)
+	const readers = reader.createReaderService(uow)
 
 	async function getText(readerId: string, id: string) {
-		const reader = readers.getReader(readerId)
+		const currentReader = readers.getReader(readerId)
 
-		return reader?.texts.find((t) => t.id === id)
+		return currentReader?.texts.find((t) => t.id === id)
 	}
 
 	return {
@@ -20,31 +20,31 @@ export function createTextService(uow: IUnitOfWork) {
 			const text = await getText(readerId, id)
 			if (!text) return undefined
 
-			return buildTextCompletionSummary(text)
+			return readModels.buildTextCompletionSummary(text)
 		},
 
 		async completeText(readerId: string, id: string) {
 			return uow.execute(async (uow) => {
-				const reader = getRequiredReader(uow, readerId)
+				const currentReader = reader.getRequiredReader(uow, readerId)
 
-				const text = reader.texts.find((t) => t.id === id)
-				if (!text) throw new NotFoundError('Text')
+				const text = currentReader.texts.find((t) => t.id === id)
+				if (!text) throw new errors.NotFoundError('Text')
 
 				text.complete()
-				const summary = buildTextCompletionSummary(text)
+				const summary = readModels.buildTextCompletionSummary(text)
 
-				uow.readers.save(reader)
+				uow.readers.save(currentReader)
 				return summary
 			})
 		},
 
 		async createText(id: string, payload: Parameters<domain.Reader['addText']>[0]) {
 			const text = await uow.execute(async (uow) => {
-				const reader = getRequiredReader(uow, id)
+				const currentReader = reader.getRequiredReader(uow, id)
 
-				const text = reader.addText(payload)
+				const text = currentReader.addText(payload)
 
-				uow.readers.save(reader)
+				uow.readers.save(currentReader)
 				return text
 			})
 
