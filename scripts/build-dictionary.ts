@@ -1,6 +1,10 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
-import { dictionaryBuildConfigs } from '../src/lib/dictionary/config.ts'
+import {
+	dictionaryConfigs,
+	findDictionaryConfig,
+	type DictionaryConfig,
+} from '../src/lib/dictionary/config.ts'
 import {
 	convertWiktionaryDictionary,
 	serializeDictionarySeed,
@@ -15,39 +19,48 @@ function readArgument(name: string) {
 	return values.at(-1)
 }
 
-function resolveInputFile(
-	config: (typeof dictionaryBuildConfigs)[keyof typeof dictionaryBuildConfigs],
-) {
+function printUsage() {
+	console.error(
+		`Usage: pnpm dictionary:build -- --language <${Object.keys(dictionaryConfigs).join('|')}> (--source <file> | --source-dir <dir>)`,
+	)
+}
+
+function resolveInputPath(config: DictionaryConfig) {
 	const source = readArgument('source')
 	if (source) return resolve(source)
 
 	const sourceDir = readArgument('source-dir')
 	if (!sourceDir) return undefined
-
-	const candidates = [config.inputFile, ...(config.alternateInputFiles ?? [])].map((file) =>
-		resolve(sourceDir, file),
-	)
-	return candidates.find((candidate) => existsSync(candidate)) ?? candidates[0]
+	return resolve(sourceDir, config.inputFile)
 }
 
 function main() {
-	const requestedLanguage = readArgument('language') ?? 'es'
-	const config = dictionaryBuildConfigs[requestedLanguage as keyof typeof dictionaryBuildConfigs]
-	if (!config) {
-		console.error(
-			`Unknown dictionary language "${requestedLanguage}". Supported: ${Object.keys(dictionaryBuildConfigs).join(', ')}`,
-		)
+	const requestedLanguage = readArgument('language')
+	if (!requestedLanguage) {
+		printUsage()
 		process.exitCode = 1
 		return
 	}
 
-	const inputPath = resolveInputFile(config)
-	if (!inputPath) {
+	const config = findDictionaryConfig(requestedLanguage)
+	if (!config) {
 		console.error(
-			'Usage: node scripts/build-dictionary.ts --language <code> (--source <file> | --source-dir <dir>) [--out <path>]',
+			`Unknown dictionary language "${requestedLanguage}". Supported: ${Object.keys(dictionaryConfigs).join(', ')}`,
 		)
+		printUsage()
+		process.exitCode = 1
+		return
+	}
+
+	const inputPath = resolveInputPath(config)
+	if (!inputPath) {
+		printUsage()
+		process.exitCode = 1
+		return
+	}
+	if (!existsSync(inputPath)) {
 		console.error(
-			`Expected source directory to contain ${config.inputFile} (pinned commit ${config.source.commit})`,
+			`Source file not found: ${inputPath}. Expected ${config.inputFile} at pinned commit ${config.source.commit}.`,
 		)
 		process.exitCode = 1
 		return
@@ -60,7 +73,7 @@ function main() {
 		source: config.source,
 	})
 
-	const outputPath = resolve(readArgument('out') ?? config.outputFile)
+	const outputPath = resolve(config.outputFile)
 	mkdirSync(dirname(outputPath), { recursive: true })
 	writeFileSync(outputPath, serializeDictionarySeed(seed))
 

@@ -58,7 +58,7 @@ async function openLanguageDropdown(currentLanguage: string) {
 	flushSync()
 }
 
-describe('AppShell word counts', () => {
+describe('AppShell', () => {
 	beforeEach(() => {
 		localStorage.clear()
 		setPage('es', '/es/texts')
@@ -71,179 +71,173 @@ describe('AppShell word counts', () => {
 		setPage('es', '/es/texts')
 	})
 
-	it('reads Known and Difficult counts through injected services and updates reactively', async () => {
-		const services = await renderShell()
+	describe('word counts', () => {
+		it('reads Known and Difficult counts through injected services and updates reactively', async () => {
+			const services = await renderShell()
 
-		await expect.element(pageTest.getByTestId('known-words')).toHaveTextContent('Known Words: 0')
-		await expect
-			.element(pageTest.getByTestId('difficult-words'))
-			.toHaveTextContent('Difficult Words: 0')
+			await expect.element(pageTest.getByTestId('known-words')).toHaveTextContent('Known Words: 0')
+			await expect
+				.element(pageTest.getByTestId('difficult-words'))
+				.toHaveTextContent('Difficult Words: 0')
 
-		const words = await services.word.getWords('1:es')
-		await services.word.markWordKnown('1:es', words[0].id)
-		flushSync()
+			const words = await services.word.getWords('1:es')
+			await services.word.markWordKnown('1:es', words[0].id)
+			flushSync()
 
-		await expect.element(pageTest.getByTestId('known-words')).toHaveTextContent('Known Words: 1')
+			await expect.element(pageTest.getByTestId('known-words')).toHaveTextContent('Known Words: 1')
 
-		await services.word.markWordDifficult('1:es', words[0].id)
-		flushSync()
+			await services.word.markWordDifficult('1:es', words[0].id)
+			flushSync()
 
-		await expect.element(pageTest.getByTestId('known-words')).toHaveTextContent('Known Words: 0')
-		await expect
-			.element(pageTest.getByTestId('difficult-words'))
-			.toHaveTextContent('Difficult Words: 1')
+			await expect.element(pageTest.getByTestId('known-words')).toHaveTextContent('Known Words: 0')
+			await expect
+				.element(pageTest.getByTestId('difficult-words'))
+				.toHaveTextContent('Difficult Words: 1')
+		})
+
+		it('keeps navigation links within the current Language section', async () => {
+			await renderShell()
+
+			await expect
+				.element(pageTest.getByRole('link', { name: 'Langonow' }))
+				.toHaveAttribute('href', '/es/texts')
+			await pageTest.getByText('Menu').click()
+			flushSync()
+			await expect
+				.element(pageTest.getByRole('link', { name: 'Texts' }))
+				.toHaveAttribute('href', '/es/texts')
+			await expect
+				.element(pageTest.getByRole('link', { name: 'Words' }))
+				.toHaveAttribute('href', '/es/words')
+		})
 	})
 
-	it('keeps navigation links within the current Language section', async () => {
-		await renderShell()
+	describe('Language dropdown', () => {
+		it('shows the current Language and links to each supported Language', async () => {
+			await renderShell()
 
-		await expect
-			.element(pageTest.getByRole('link', { name: 'Langonow' }))
-			.toHaveAttribute('href', '/es/texts')
-		await pageTest.getByText('Menu').click()
-		flushSync()
-		await expect
-			.element(pageTest.getByRole('link', { name: 'Texts' }))
-			.toHaveAttribute('href', '/es/texts')
-		await expect
-			.element(pageTest.getByRole('link', { name: 'Words' }))
-			.toHaveAttribute('href', '/es/words')
-	})
-})
+			await expect
+				.element(pageTest.getByRole('button', { name: 'Language: Spanish' }))
+				.toBeVisible()
+			await openLanguageDropdown('Spanish')
+			await expect
+				.element(pageTest.getByRole('link', { name: 'Spanish', exact: true }))
+				.toHaveAttribute('href', '/es/texts')
+			await expect
+				.element(pageTest.getByRole('link', { name: 'Italian', exact: true }))
+				.toHaveAttribute('href', '/it/texts')
+		})
 
-describe('AppShell Language dropdown', () => {
-	beforeEach(() => {
-		localStorage.clear()
-		setPage('es', '/es/texts')
-	})
+		it('stores the selected Language and navigates to its target', async () => {
+			await renderShell()
+			await openLanguageDropdown('Spanish')
 
-	afterEach(() => {
-		flushSync()
-		mockGoto.mockClear()
-		localStorage.clear()
-		setPage('es', '/es/texts')
-	})
+			await pageTest.getByRole('link', { name: 'Italian', exact: true }).click()
+			flushSync()
 
-	it('shows the current Language and links to each supported Language', async () => {
-		await renderShell()
+			expect(localStorage.getItem(LANGUAGE_PREFERENCE_KEY)).toBe('it')
+			expect(mockGoto).toHaveBeenCalledWith('/it/texts')
+		})
 
-		await expect.element(pageTest.getByRole('button', { name: 'Language: Spanish' })).toBeVisible()
-		await openLanguageDropdown('Spanish')
-		await expect
-			.element(pageTest.getByRole('link', { name: 'Spanish', exact: true }))
-			.toHaveAttribute('href', '/es/texts')
-		await expect
-			.element(pageTest.getByRole('link', { name: 'Italian', exact: true }))
-			.toHaveAttribute('href', '/it/texts')
-	})
+		it('preserves the Add Text section when switching Languages', async () => {
+			setPage('es', '/es/texts/add')
+			await renderShell()
+			await openLanguageDropdown('Spanish')
 
-	it('stores the selected Language and navigates to its target', async () => {
-		await renderShell()
-		await openLanguageDropdown('Spanish')
+			await expect
+				.element(pageTest.getByRole('link', { name: 'Italian', exact: true }))
+				.toHaveAttribute('href', '/it/texts/add')
 
-		await pageTest.getByRole('link', { name: 'Italian', exact: true }).click()
-		flushSync()
+			await pageTest.getByRole('link', { name: 'Italian', exact: true }).click()
+			flushSync()
 
-		expect(localStorage.getItem(LANGUAGE_PREFERENCE_KEY)).toBe('it')
-		expect(mockGoto).toHaveBeenCalledWith('/it/texts')
-	})
+			expect(mockGoto).toHaveBeenCalledWith('/it/texts/add')
+		})
 
-	it('preserves the Add Text section when switching Languages', async () => {
-		setPage('es', '/es/texts/add')
-		await renderShell()
-		await openLanguageDropdown('Spanish')
+		it('preserves the Words section when switching Languages', async () => {
+			setPage('es', '/es/words')
+			await renderShell()
+			await openLanguageDropdown('Spanish')
 
-		await expect
-			.element(pageTest.getByRole('link', { name: 'Italian', exact: true }))
-			.toHaveAttribute('href', '/it/texts/add')
+			await expect
+				.element(pageTest.getByRole('link', { name: 'Italian', exact: true }))
+				.toHaveAttribute('href', '/it/words')
 
-		await pageTest.getByRole('link', { name: 'Italian', exact: true }).click()
-		flushSync()
+			await pageTest.getByRole('link', { name: 'Italian', exact: true }).click()
+			flushSync()
 
-		expect(mockGoto).toHaveBeenCalledWith('/it/texts/add')
-	})
+			expect(mockGoto).toHaveBeenCalledWith('/it/words')
+		})
 
-	it('preserves the Words section when switching Languages', async () => {
-		setPage('es', '/es/words')
-		await renderShell()
-		await openLanguageDropdown('Spanish')
+		it('sends Readers from a Text detail page to the target Language texts list', async () => {
+			setPage('es', '/es/texts/text-1')
+			await renderShell()
+			await openLanguageDropdown('Spanish')
 
-		await expect
-			.element(pageTest.getByRole('link', { name: 'Italian', exact: true }))
-			.toHaveAttribute('href', '/it/words')
+			await expect
+				.element(pageTest.getByRole('link', { name: 'Italian', exact: true }))
+				.toHaveAttribute('href', '/it/texts')
+			await expect
+				.element(pageTest.getByRole('link', { name: 'Spanish', exact: true }))
+				.toHaveAttribute('href', '/es/texts/text-1')
+		})
 
-		await pageTest.getByRole('link', { name: 'Italian', exact: true }).click()
-		flushSync()
+		it('sends Readers from a completed Text page to the target Language texts list', async () => {
+			setPage('es', '/es/texts/text-1/completed')
+			await renderShell()
+			await openLanguageDropdown('Spanish')
 
-		expect(mockGoto).toHaveBeenCalledWith('/it/words')
-	})
+			await expect
+				.element(pageTest.getByRole('link', { name: 'Italian', exact: true }))
+				.toHaveAttribute('href', '/it/texts')
+			await expect
+				.element(pageTest.getByRole('link', { name: 'Spanish', exact: true }))
+				.toHaveAttribute('href', '/es/texts/text-1/completed')
+		})
 
-	it('sends Readers from a Text detail page to the target Language texts list', async () => {
-		setPage('es', '/es/texts/text-1')
-		await renderShell()
-		await openLanguageDropdown('Spanish')
+		it('keeps the same target when selecting the current Language', async () => {
+			setPage('es', '/es/texts/add')
+			await renderShell()
+			await openLanguageDropdown('Spanish')
 
-		await expect
-			.element(pageTest.getByRole('link', { name: 'Italian', exact: true }))
-			.toHaveAttribute('href', '/it/texts')
-		await expect
-			.element(pageTest.getByRole('link', { name: 'Spanish', exact: true }))
-			.toHaveAttribute('href', '/es/texts/text-1')
-	})
+			await pageTest.getByRole('link', { name: 'Spanish', exact: true }).click()
+			flushSync()
 
-	it('sends Readers from a completed Text page to the target Language texts list', async () => {
-		setPage('es', '/es/texts/text-1/completed')
-		await renderShell()
-		await openLanguageDropdown('Spanish')
+			expect(mockGoto).toHaveBeenCalledWith('/es/texts/add')
+			expect(localStorage.getItem(LANGUAGE_PREFERENCE_KEY)).toBe('es')
+		})
 
-		await expect
-			.element(pageTest.getByRole('link', { name: 'Italian', exact: true }))
-			.toHaveAttribute('href', '/it/texts')
-		await expect
-			.element(pageTest.getByRole('link', { name: 'Spanish', exact: true }))
-			.toHaveAttribute('href', '/es/texts/text-1/completed')
-	})
+		it('shows Italian as the current Language and switches back to Spanish', async () => {
+			setPage('it', '/it/words')
+			await renderShell()
 
-	it('keeps the same target when selecting the current Language', async () => {
-		setPage('es', '/es/texts/add')
-		await renderShell()
-		await openLanguageDropdown('Spanish')
+			await openLanguageDropdown('Italian')
+			await expect
+				.element(pageTest.getByRole('link', { name: 'Spanish', exact: true }))
+				.toHaveAttribute('href', '/es/words')
+			await expect
+				.element(pageTest.getByRole('link', { name: 'Italian', exact: true }))
+				.toHaveAttribute('href', '/it/words')
 
-		await pageTest.getByRole('link', { name: 'Spanish', exact: true }).click()
-		flushSync()
+			await pageTest.getByRole('link', { name: 'Spanish', exact: true }).click()
+			flushSync()
 
-		expect(mockGoto).toHaveBeenCalledWith('/es/texts/add')
-		expect(localStorage.getItem(LANGUAGE_PREFERENCE_KEY)).toBe('es')
-	})
+			expect(localStorage.getItem(LANGUAGE_PREFERENCE_KEY)).toBe('es')
+			expect(mockGoto).toHaveBeenCalledWith('/es/words')
+		})
 
-	it('shows Italian as the current Language and switches back to Spanish', async () => {
-		setPage('it', '/it/words')
-		await renderShell()
+		it('restores the remembered Language on a reloaded Language route', async () => {
+			localStorage.setItem(LANGUAGE_PREFERENCE_KEY, 'it')
+			setPage('it', '/it/texts')
+			await renderShell()
 
-		await openLanguageDropdown('Italian')
-		await expect
-			.element(pageTest.getByRole('link', { name: 'Spanish', exact: true }))
-			.toHaveAttribute('href', '/es/words')
-		await expect
-			.element(pageTest.getByRole('link', { name: 'Italian', exact: true }))
-			.toHaveAttribute('href', '/it/words')
-
-		await pageTest.getByRole('link', { name: 'Spanish', exact: true }).click()
-		flushSync()
-
-		expect(localStorage.getItem(LANGUAGE_PREFERENCE_KEY)).toBe('es')
-		expect(mockGoto).toHaveBeenCalledWith('/es/words')
-	})
-
-	it('restores the remembered Language on a reloaded Language route', async () => {
-		localStorage.setItem(LANGUAGE_PREFERENCE_KEY, 'it')
-		setPage('it', '/it/texts')
-		await renderShell()
-
-		await expect.element(pageTest.getByRole('button', { name: 'Language: Italian' })).toBeVisible()
-		await openLanguageDropdown('Italian')
-		await expect
-			.element(pageTest.getByRole('link', { name: 'Spanish', exact: true }))
-			.toHaveAttribute('href', '/es/texts')
+			await expect
+				.element(pageTest.getByRole('button', { name: 'Language: Italian' }))
+				.toBeVisible()
+			await openLanguageDropdown('Italian')
+			await expect
+				.element(pageTest.getByRole('link', { name: 'Spanish', exact: true }))
+				.toHaveAttribute('href', '/es/texts')
+		})
 	})
 })

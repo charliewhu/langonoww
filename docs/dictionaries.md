@@ -21,7 +21,7 @@ Current artifacts contain roughly 28 MB (Spanish: 105,623 entries, 97,956 headwo
 - Every headword/part-of-speech row from the full dataset is converted; there is no lemma cap and no frequency filtering.
 - Headwords are trimmed and lowercased. Forms are trimmed, lowercased, deduplicated and sorted. Empty headwords or forms are dropped.
 - HTML is stripped from part-of-speech labels and glosses, whitespace is collapsed and trimmed, and empty glosses are ignored. Entries with no remaining Translations are dropped.
-- Duplicate headword and part-of-speech rows are merged by unioning and deduplicating their Translations and forms. Entries are sorted by headword then part of speech with the domain text comparator.
+- Duplicate headword and part-of-speech rows are merged by unioning and deduplicating their Translations and forms. Translations and forms are each deduplicated and sorted deterministically with the domain text comparator. Entries are sorted by headword then part of speech with the same comparator.
 - `frequency` is set to `0` for every entry because the upstream TSV has no frequency data.
 - Each artifact embeds `version`, `language` and the pinned source metadata (`repository`, `commit`, `attribution`, `license`).
 - Serialization is `JSON.stringify` of the deterministic seed; rebuilding from the same pinned TSV produces byte-identical output with no diff.
@@ -50,7 +50,7 @@ pnpm dictionary:build -- --language es --source .wiktionary-data/Spanish.tsv
 pnpm dictionary:build -- --language it --source .wiktionary-data/Italian.tsv
 ```
 
-`pnpm dictionary:build` (which runs `scripts/build-dictionary.ts`) defaults to `--language es` and accepts `--language <code>`, `--source <file>` or `--source-dir <dir>`, and optional `--out <path>`. It reads the per-Language configuration from `src/lib/dictionary/config.ts` (input file, output artifact, source metadata and seed version), prints the headword/entry/form counts and writes compact, sorted JSON. Adding a future Language is a new entry in that configuration and the supported Language catalog, not new converter code.
+`pnpm dictionary:build` (which runs `scripts/build-dictionary.ts`) requires `--language <code>` (`es` or `it`) and either `--source <file>` or `--source-dir <dir>`; there is no output override. `--source-dir` expects the per-Language input file named in the configuration (`Spanish.tsv`, `Italian.tsv`). It reads the single per-Language configuration registry in `src/lib/dictionary/config.ts` (input file, output artifact, source metadata, seed version and seed loader), prints the headword/entry/form counts and writes compact, sorted JSON to the configured artifact. Adding a future Language is a new entry in that configuration and the supported Language catalog, not new converter code.
 
 Bump the Language's seed version constant in `src/lib/dictionary/conversion.ts` whenever the generated seed contents change so existing TinyBase stores reconcile only that Language's seed-owned dictionary rows on next open without touching User, Reader, Language, Text, or Word data. See [docs/tinybase.md](./tinybase.md) and [ADR-0004](./adr/0004-wiktionary-pipeline-and-multi-language-seeding.md).
 

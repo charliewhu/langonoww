@@ -1,6 +1,6 @@
 import type { ReadingDefaults } from '#lib/adapters/readingStore'
 import type { DictionarySeed, DictionarySeedEntry } from '#lib/adapters/dictionaryStore'
-import type { DictionarySeedConfig } from '#lib/dictionary/seed'
+import type { DictionarySeedConfig } from '#lib/dictionary/config'
 import * as dictionaryStore from '#lib/adapters/dictionaryStore'
 import * as readingStore from '#lib/adapters/readingStore'
 

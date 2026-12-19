@@ -9,7 +9,7 @@ Feature: Italian reading journey
 	Scenario: Switching to Italian and adding, reading, and completing a Text persists across reload
 		When I switch Language to 'Italian'
 		Then the current Language is 'Italian'
-		Given I add content 'viaggio' 'ciao amico'
+		When I add content 'viaggio' 'ciao amico'
 		Then 'viaggio' appears in the list
 		When I click the link 'viaggio'
 		Then 'ciao amico' is visible
