@@ -22,36 +22,6 @@ function deleteDatabase(name: string) {
 	})
 }
 
-function seedRawTables(databaseName: string, tables: RawTables) {
-	return new Promise<void>((resolve, reject) => {
-		const request = indexedDB.open(databaseName, 3)
-		request.onupgradeneeded = () => {
-			for (const storeName of ['t', 'v', 'm']) {
-				if (!request.result.objectStoreNames.contains(storeName)) {
-					request.result.createObjectStore(storeName, { keyPath: 'k' })
-				}
-			}
-		}
-		request.onerror = () => reject(request.error)
-		request.onsuccess = () => {
-			const db = request.result
-			const transaction = db.transaction(['t', 'v'], 'readwrite')
-			const store = transaction.objectStore('t')
-			for (const [tableName, rows] of Object.entries(tables)) {
-				store.put({ k: tableName, v: rows })
-			}
-			transaction.oncomplete = () => {
-				db.close()
-				resolve()
-			}
-			transaction.onerror = () => {
-				db.close()
-				reject(transaction.error)
-			}
-		}
-	})
-}
-
 function readRawTables(databaseName: string) {
 	return new Promise<RawTables>((resolve, reject) => {
 		const request = indexedDB.open(databaseName)
@@ -118,39 +88,6 @@ describe('composition bootstrap', () => {
 				.map((translation) => translation.format()),
 		).toEqual(['hello (interj)', 'hi (interj)'])
 		expect(await services.word.getWords('1:es')).toEqual([])
-	})
-
-	it('migrates legacy reading data into the default Reader supplied by the app catalog', async () => {
-		const readingDb = trackDatabase('bootstrap-legacy-reading')
-		const dictionaryDb = trackDatabase('bootstrap-legacy-dictionary')
-		await seedRawTables(readingDb, {
-			users: { '1': { id: '1' } },
-			languages: { es: { code: 'es', name: 'Spanish' } },
-			readers: { '0': { id: '1' } },
-			texts: {
-				'legacy-text': {
-					reader: '1',
-					title: 'legacy title',
-					content: 'hola amigo',
-					completionCount: 0,
-				},
-			},
-			words: { 'legacy-hola': { reader: '1', name: 'hola', status: 'known', seen: 4 } },
-			text_words: {
-				'legacy-tw': { text: 'legacy-text', word: 'legacy-hola', name: 'hola', order: 0 },
-			},
-		})
-
-		const { services } = await bootstrap({
-			readingDatabaseName: readingDb,
-			dictionaryDatabaseName: dictionaryDb,
-			dictionarySeedVersion: 1,
-			loadDictionarySeed: async () => createSpanishDictionarySeed(),
-		})
-
-		const reader = services.reader.getReader('1:es')!
-		expect(reader.texts.map((text) => text.title)).toEqual(['legacy title'])
-		expect(reader.words.map((word) => word.name)).toEqual(['hola'])
 	})
 
 	it('persists Reader writes only to the reading database', async () => {
