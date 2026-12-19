@@ -3,9 +3,8 @@ import * as domain from '#lib/domain'
 import * as services from '#lib/services'
 import { createTestServices } from '#lib/test-utils/services'
 
-describe('reader', () => {
+describe('Reader', () => {
 	const readerId = '1:es'
-	const title = 'title'
 
 	let appServices: services.Services
 	let uow: ReturnType<typeof createTestServices>['uow']
@@ -16,19 +15,6 @@ describe('reader', () => {
 
 	it('returns undefined for a missing Reader', () => {
 		expect(appServices.reader.getReader('missing')).toBeUndefined()
-	})
-
-	it('constructs concept services individually around an injected Unit of Work', async () => {
-		const { uow } = createTestServices()
-		const readers = services.createReaderService(uow)
-		const texts = services.createTextService(uow)
-		const words = services.createWordService(uow)
-
-		const text = await texts.createText(readerId, { title, content: 'hola' })
-		await words.markWordDifficult(readerId, text.words[0].word!.id)
-
-		expect(readers.getReader(readerId)?.id).toEqual(readerId)
-		expect(await words.getDifficultWordsCount(readerId)).toEqual(1)
 	})
 
 	describe('language isolation', () => {

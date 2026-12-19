@@ -54,6 +54,7 @@ describe('seedDefaults', () => {
 			title,
 			content,
 			completionCount: 0,
+			lastNewlyKnownWordIds: '[]',
 		})
 		expect(store.getTable('users')).toEqual({ '1': { id: '1' } })
 		expect(store.getTable('readers')).toEqual({

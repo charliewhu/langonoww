@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach } from 'vitest'
 import { createStoreWithSchema, seedDefaults, type TinybaseStore } from '#lib/adapters/db'
 import { appReadingDefaults } from '#lib/composition/defaults'
 import { TinybaseRepository } from './repository'
+import { createReactiveReadingTables } from '#lib/adapters/tinybase'
 import * as domain from '#lib/domain'
 
 const readerId = '1:es'
@@ -140,7 +141,6 @@ describe('TinybaseRepository', () => {
 		{
 			name: 'Text completion fields',
 			textCells: { firstCompletedAt: 100, lastCompletedAt: 200, completionCount: 2 },
-			wordCells: {},
 			read: (reader: domain.Reader) => {
 				const text = reader.texts[0]
 				return {
@@ -154,13 +154,11 @@ describe('TinybaseRepository', () => {
 		{
 			name: 'most recent newly known Word ids',
 			textCells: { lastNewlyKnownWordIds: JSON.stringify(['1:es:word']) },
-			wordCells: {},
 			read: (reader: domain.Reader) => reader.texts[0].lastNewlyKnownWordIds,
 			expected: ['1:es:word'],
 		},
 		{
 			name: 'Word status and Seen count',
-			textCells: {},
 			wordCells: { status: 'difficult', seen: 5 },
 			read: (reader: domain.Reader) => {
 				const word = reader.words[0]
@@ -273,6 +271,24 @@ describe('TinybaseRepository', () => {
 		store.setRow('languages', 'es', { code: 'es', name: 'Español' })
 
 		expect(repo.get(id)!.language.name).toEqual('Español')
+	})
+
+	it('reads updates made directly to the store through the reactive reading tables', () => {
+		const readers = new TinybaseRepository(store, createReactiveReadingTables(store))
+
+		store.setRow('words', 'w1', { reader: '1:es', name: 'hello', status: 'known' })
+		store.setRow('texts', 't1', { reader: '1:es', title: 'Direct', content: 'hello' })
+		store.setRow('text_words', 'tw1', {
+			text: 't1',
+			word: 'w1',
+			name: 'hello',
+			order: 0,
+		})
+
+		const loaded = readers.get('1:es')!
+
+		expect(loaded.texts[0].title).toEqual('Direct')
+		expect(loaded.words[0].status).toEqual('known')
 	})
 
 	it('returns undefined when the Reader does not exist', () => {

@@ -164,13 +164,18 @@ describe('Word', () => {
 	})
 
 	it('reconstitutes persisted status', () => {
-		const word = domain.Word.reconstitute({ id: 'w1', name: 'hello', status: 'known' })
+		const word = domain.Word.reconstitute({
+			id: 'w1',
+			name: 'hello',
+			status: 'known',
+			seenCount: 0,
+		})
 
 		expect(word.id).toEqual('w1')
 		expect(word.status).toEqual('known')
 	})
 
-	it('reconstitutes persisted Seen count and defaults a missing count to zero', () => {
+	it('reconstitutes persisted Seen count', () => {
 		const word = domain.Word.reconstitute({
 			id: 'w1',
 			name: 'hello',
@@ -178,9 +183,6 @@ describe('Word', () => {
 			seenCount: 4,
 		})
 		expect(word.seenCount).toEqual(4)
-
-		const defaulted = domain.Word.reconstitute({ id: 'w2', name: 'hola', status: 'known' })
-		expect(defaulted.seenCount).toEqual(0)
 	})
 
 	it('rejects negative Seen count on reconstitute', () => {
@@ -197,13 +199,14 @@ describe('Word', () => {
 	it('rejects invalid persisted state', () => {
 		expect(() =>
 			// @ts-expect-error testing invalid persisted data
-			domain.Word.reconstitute({ id: 'w1', name: 'hello', status: 'invalid' }),
+			domain.Word.reconstitute({ id: 'w1', name: 'hello', status: 'invalid', seenCount: 0 }),
 		).toThrow()
 		expect(() =>
 			domain.Word.reconstitute({
 				id: '',
 				name: 'hello',
 				status: 'unknown',
+				seenCount: 0,
 			}),
 		).toThrow()
 		expect(() =>
@@ -211,8 +214,13 @@ describe('Word', () => {
 				id: 'w1',
 				name: '',
 				status: 'unknown',
+				seenCount: 0,
 			}),
 		).toThrow()
+		expect(() =>
+			// @ts-expect-error testing invalid persisted data
+			domain.Word.reconstitute({ id: 'w1', name: 'hello', status: 'known' }),
+		).toThrow(/Invalid word seen count/)
 	})
 })
 
@@ -224,6 +232,8 @@ describe('Text', () => {
 			title: 'title',
 			content: 'hi',
 			words: [textWord],
+			completionCount: 0,
+			lastNewlyKnownWordIds: [],
 		})
 
 		expect(text.words).toHaveLength(1)
@@ -231,19 +241,43 @@ describe('Text', () => {
 	})
 
 	it('rejects invalid persisted state', () => {
+		const valid = {
+			id: 't1',
+			title: 'title',
+			content: 'hi',
+			words: [],
+			completionCount: 0,
+			lastNewlyKnownWordIds: [],
+		}
+		expect(() => domain.Text.reconstitute(valid)).not.toThrow()
+		expect(() => domain.Text.reconstitute({ ...valid, id: '' })).toThrow()
 		expect(() =>
-			domain.Text.reconstitute({ id: 't1', title: 'title', content: 'hi', words: [] }),
-		).not.toThrow()
-		expect(() =>
-			domain.Text.reconstitute({ id: '', title: 'title', content: 'hi', words: [] }),
+			// @ts-expect-error testing invalid persisted data
+			domain.Text.reconstitute({ ...valid, title: undefined }),
 		).toThrow()
 		expect(() =>
 			// @ts-expect-error testing invalid persisted data
-			domain.Text.reconstitute({ id: 't1', title: undefined, content: 'hi', words: [] }),
-		).toThrow()
+			domain.Text.reconstitute({
+				id: 't1',
+				title: 'title',
+				content: 'hi',
+				words: [],
+				lastNewlyKnownWordIds: [],
+			}),
+		).toThrow(/Invalid text completion count/)
+		expect(() =>
+			// @ts-expect-error testing invalid persisted data
+			domain.Text.reconstitute({
+				id: 't1',
+				title: 'title',
+				content: 'hi',
+				words: [],
+				completionCount: 0,
+			}),
+		).toThrow(/Invalid text newly known word ids/)
 	})
 
-	it('reconstitutes completion state and defaults missing completion fields to never Completed', () => {
+	it('reconstitutes completion state', () => {
 		const textWord = domain.TextWord.reconstitute({ id: 'tw1', name: 'hi', order: 0 })
 		const completed = domain.Text.reconstitute({
 			id: 't1',
@@ -253,24 +287,13 @@ describe('Text', () => {
 			firstCompletedAt: 100,
 			lastCompletedAt: 200,
 			completionCount: 2,
+			lastNewlyKnownWordIds: [],
 		})
 
 		expect(completed.completed).toEqual(true)
 		expect(completed.firstCompletedAt).toEqual(100)
 		expect(completed.lastCompletedAt).toEqual(200)
 		expect(completed.completionCount).toEqual(2)
-
-		const defaulted = domain.Text.reconstitute({
-			id: 't2',
-			title: 'title',
-			content: 'hi',
-			words: [],
-		})
-
-		expect(defaulted.completed).toEqual(false)
-		expect(defaulted.firstCompletedAt).toBeUndefined()
-		expect(defaulted.lastCompletedAt).toBeUndefined()
-		expect(defaulted.completionCount).toEqual(0)
 	})
 
 	it('rejects invalid completion state', () => {
@@ -281,6 +304,7 @@ describe('Text', () => {
 				content: 'hi',
 				words: [],
 				completionCount: -1,
+				lastNewlyKnownWordIds: [],
 			}),
 		).toThrow()
 	})
@@ -293,6 +317,7 @@ describe('Text', () => {
 				content: 'hi',
 				words: [],
 				completionCount: 1,
+				lastNewlyKnownWordIds: [],
 			}),
 		).toThrow()
 
@@ -304,6 +329,7 @@ describe('Text', () => {
 				words: [],
 				firstCompletedAt: 100,
 				completionCount: 1,
+				lastNewlyKnownWordIds: [],
 			}),
 		).toThrow()
 
@@ -315,6 +341,7 @@ describe('Text', () => {
 				words: [],
 				lastCompletedAt: 100,
 				completionCount: 1,
+				lastNewlyKnownWordIds: [],
 			}),
 		).toThrow()
 	})
@@ -339,19 +366,6 @@ describe('Text', () => {
 		})
 
 		expect(reconstituted.lastNewlyKnownWordIds).toEqual([word('new').id])
-	})
-
-	it('treats texts without newly known Word ids as having an empty list', () => {
-		const reader = createReader()
-		const source = reader.addText({ title: 'title', content: 'hola' })
-		const defaulted = domain.Text.reconstitute({
-			id: source.id,
-			title: source.title,
-			content: source.content,
-			words: source.words,
-		})
-
-		expect(defaulted.lastNewlyKnownWordIds).toEqual([])
 	})
 })
 

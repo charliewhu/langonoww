@@ -78,6 +78,11 @@ export class TinybaseRepository implements IReaderRepository {
 						})
 					})
 
+				const lastNewlyKnownWordIds = parseStringArray.parseStringArray(row.lastNewlyKnownWordIds)
+				if (lastNewlyKnownWordIds === undefined) {
+					throw new Error('Invalid text newly known word ids')
+				}
+
 				return domain.Text.reconstitute({
 					id: textId,
 					title: row.title ?? '',
@@ -86,7 +91,7 @@ export class TinybaseRepository implements IReaderRepository {
 					firstCompletedAt: row.firstCompletedAt,
 					lastCompletedAt: row.lastCompletedAt,
 					completionCount: row.completionCount,
-					lastNewlyKnownWordIds: parseStringArray.parseStringArray(row.lastNewlyKnownWordIds),
+					lastNewlyKnownWordIds,
 				})
 			})
 
