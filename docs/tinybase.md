@@ -1,6 +1,6 @@
 # TinyBase conventions and gotchas
 
-Non-obvious constraints of the TinyBase adapters. See [ADR-0002](./adr/0002-separate-dictionary-store.md) for the storage split decision.
+Non-obvious constraints of the TinyBase adapters. See [ADR-0002](./adr/0002-separate-dictionary-store.md) for the storage split decision and [ADR-0004](./adr/0004-wiktionary-pipeline-and-multi-language-seeding.md) for the multi-Language seeding and preference decisions.
 
 ## Reactive reading tables
 
@@ -14,12 +14,18 @@ Non-obvious constraints of the TinyBase adapters. See [ADR-0002](./adr/0002-sepa
 - Do not pass stores callers or introduce a shared store singleton. The composition root (`bootstrap`) opens both stores and wires repositories, Unit of Work, and services.
 - The Unit of Work (`src/lib/adapters/uow.ts`) supplies the reading-store transaction boundary and the persist callback. Services never touch TinyBase directly.
 
-## Reading vs Dictionary persistence and seed versions
+## Reading defaults and idempotent Reader seeding
+
+- Reading store (`langonoww`): loads with the reading schema and seeds missing app defaults in `seedDefaults` (`src/lib/adapters/readingStore.ts`): the default User, a `languages` row for every supported Language (`es` Spanish, `it` Italian), and a Reader per default User and supported Language (`1:es`, `1:it` using `readerIdFor`) when missing. Existing Readers, Texts, Words, statuses, Seen counts and completions are left untouched. The store saves only when the serialized tables actually changed.
+- Adding a supported Language to `src/lib/app/languages.ts` therefore adds its `languages` row and default Reader idempotently on the next boot; it must also have a matching entry in the dictionary seed configuration (enforced by `src/lib/composition/defaults.ts`).
+
+## Reading vs Dictionary persistence and per-Language seed versions
 
 - Both stores are separate IndexedDB databases (`langonoww` and `langonoww-dictionary`), because TinyBase persists one table per key in one database.
 - Reading store: loads with the reading schema, seeds missing app defaults (`users`, `languages`, `readers`), and saves only when defaults actually changed. Reader commits persist through the reading store's `persist()` only.
-- Dictionary store: manual `load()`/`save()`; no auto-persisting. Boot loads it once, compares the stored `dictionaries` row version against the static seed version constant, dynamically imports and seeds only when missing or version differs, then saves once. Up-to-date boots must not call `save()` or download the seed payload.
-- A seed-version change replaces only seed-owned dictionary rows for that language, leaves reading data untouched, and must bump `SPANISH_DICTIONARY_SEED_VERSION` in `src/lib/dictionary/conversion.ts`.
+- Dictionary store: manual `load()`/`save()`; no auto-persisting. `src/lib/dictionary/seed.ts` holds one seed config per supported Language (`dictionarySeedConfigs`) with its Language code, version and dynamic `loadSeed` function. Each seed payload is a separate artifact (`spanish-en.seed.json`, `italian-en.seed.json`) dynamically imported only when that Language's stored `dictionaries` row is missing or its version differs.
+- Boot loads the Dictionary store once and checks every supported Language. For each stale or missing Language it imports that seed and calls `seedDictionary` (`src/lib/adapters/dictionaryStore.ts`), which replaces only `dictionary_entries` rows where `dictionary === seed.language`, writes that Language's `dictionaries` row version, and leaves all other Languages untouched in a single store transaction. After the loop, boot calls `save()` once if any Language was seeded. Up-to-date boots must not import seed payloads, rewrite tables, or call `save()`.
+- A seed-version change for one Language replaces only that Language's seed-owned dictionary rows, refreshes repository caches through table listeners, leaves reading data untouched, and requires bumping that Language's version constant in `src/lib/dictionary/conversion.ts` (`SPANISH_DICTIONARY_SEED_VERSION`, `ITALIAN_DICTIONARY_SEED_VERSION`).
 - Never persist the Dictionary from a Reader commit path; doing so rewrites a multi-megabyte dataset on every Word click.
 
 ## IndexedDB connection and transaction completion
