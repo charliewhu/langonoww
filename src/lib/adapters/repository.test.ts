@@ -1,11 +1,9 @@
 import { describe, it, expect, beforeEach } from 'vitest'
 import { createStoreWithSchema, seedDefaults, type TinybaseStore } from '#lib/adapters/db'
 import { appReadingDefaults } from '#lib/composition/defaults'
-import { createUow } from './uow'
 import { TinybaseRepository } from './repository'
 import * as domain from '#lib/domain'
-import { NotFoundError, createServices, getTextUnfamiliarStats } from '#lib/services'
-import { MockDictionaryRepository } from '#lib/test-utils/services'
+import { getTextUnfamiliarStats } from '#lib/services'
 
 const readerId = '1:es'
 const title = 'Test Title'
@@ -279,44 +277,5 @@ describe('TinybaseRepository', () => {
 
 	it('returns undefined when the Reader does not exist', () => {
 		expect(repo.get('missing')).toBeUndefined()
-	})
-})
-
-describe('services over TinybaseRepository', () => {
-	function createServicesOverStore() {
-		const store = createStoreWithSchema()
-		seedDefaults(store, appReadingDefaults())
-		const readers = new TinybaseRepository(store)
-		const uow = createUow({ store, readers })
-		const services = createServices({ uow, dictionaries: new MockDictionaryRepository() })
-		return { services }
-	}
-
-	it('returns undefined from queries when the Reader does not exist', async () => {
-		const { services } = createServicesOverStore()
-
-		expect(services.reader.getReader('missing')).toBeUndefined()
-		expect(await services.text.getText('missing', 'missing')).toBeUndefined()
-		expect(await services.text.getTextCompletionSummary('missing', 'missing')).toBeUndefined()
-		expect(await services.word.getWord('missing', 'missing')).toBeUndefined()
-		expect(await services.word.getWords('missing')).toEqual([])
-	})
-
-	it('throws NotFoundError from commands when the Reader does not exist', async () => {
-		const { services } = createServicesOverStore()
-		const commands = [
-			() => services.text.createText('missing', { title, content }),
-			() => services.text.completeText('missing', 'missing'),
-			() => services.word.markWordKnown('missing', 'missing'),
-			() => services.word.markWordDifficult('missing', 'missing'),
-			() => services.word.markWordUnknown('missing', 'missing'),
-		]
-
-		for (const command of commands) {
-			const error = await command().catch((caught) => caught)
-
-			expect(error).toBeInstanceOf(NotFoundError)
-			expect(error.message).toEqual('Reader not found')
-		}
 	})
 })

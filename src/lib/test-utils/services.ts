@@ -1,113 +1,30 @@
-import type { IDictionaryRepository, IUnitOfWork } from '#lib/services/ports'
-import * as domain from '#lib/domain'
+import type { DictionarySeed, DictionaryStore, ReadingStore } from '#lib/adapters/db'
+import {
+	createDictionaryStoreWithSchema,
+	createStoreWithSchema,
+	seedDictionary,
+} from '#lib/adapters/db'
+import { TinybaseDictionaryRepository } from '#lib/adapters/dictionaryRepository'
+import { createServices } from '#lib/services'
+import { createSpanishDictionarySeed } from '#lib/test-utils/dictionary'
+import { createTestUow } from '#lib/test-utils/uow'
 
-function cloneWord(word: domain.Word) {
-	return domain.Word.reconstitute({
-		id: word.id,
-		name: word.name,
-		status: word.status,
-		seenCount: word.seenCount,
-	})
-}
+export function createTestServices({
+	store = createStoreWithSchema(),
+	dictionaryStore = createDictionaryStoreWithSchema(),
+	persist,
+	dictionarySeed = createSpanishDictionarySeed(),
+}: {
+	store?: ReadingStore
+	dictionaryStore?: DictionaryStore
+	persist?: () => Promise<unknown>
+	dictionarySeed?: DictionarySeed | null
+} = {}) {
+	if (dictionarySeed) seedDictionary(dictionaryStore, dictionarySeed)
 
-function cloneReader(reader: domain.Reader) {
-	const words = reader.words.map(cloneWord)
-	const wordsById = new Map(words.map((word) => [word.id, word]))
+	const uowContext = createTestUow(store, dictionaryStore, persist)
+	const dictionaries = new TinybaseDictionaryRepository(dictionaryStore)
+	const services = createServices({ uow: uowContext.uow, dictionaries })
 
-	const texts = reader.texts.map((text) =>
-		domain.Text.reconstitute({
-			id: text.id,
-			title: text.title,
-			content: text.content,
-			firstCompletedAt: text.firstCompletedAt,
-			lastCompletedAt: text.lastCompletedAt,
-			completionCount: text.completionCount,
-			lastNewlyKnownWordIds: text.lastNewlyKnownWordIds,
-			words: text.words.map((textWord) => {
-				const sourceWord = textWord.word
-				const word = sourceWord
-					? (wordsById.get(sourceWord.id) ?? cloneWord(sourceWord))
-					: undefined
-
-				return domain.TextWord.reconstitute({
-					id: textWord.id,
-					name: textWord.name,
-					order: textWord.order,
-					word,
-				})
-			}),
-		}),
-	)
-
-	return domain.Reader.reconstitute({
-		user: reader.user,
-		language: reader.language,
-		texts,
-		words,
-	})
-}
-
-export class MockRepository<T> {
-	private items = new Map<string, T>()
-
-	constructor(private clone: (item: T) => T = (item) => item) {}
-
-	get(id: string) {
-		const item = this.items.get(id)
-		return item
-	}
-
-	save(entity: T) {
-		if (entity && typeof entity === 'object' && 'id' in entity && typeof entity.id === 'string') {
-			this.items.set(entity.id, entity)
-		}
-	}
-
-	getAll() {
-		return Array.from(this.items.values())
-	}
-
-	snapshot() {
-		return new Map<string, T>(Array.from(this.items, ([id, item]) => [id, this.clone(item)]))
-	}
-
-	restore(snapshot: Map<string, T>) {
-		this.items = new Map(snapshot)
-	}
-
-	clear() {
-		this.items.clear()
-	}
-}
-
-export class MockDictionaryRepository implements IDictionaryRepository {
-	private dictionaries = new Map<string, domain.Dictionary>()
-
-	get(language: domain.Language) {
-		return this.dictionaries.get(language.code)
-	}
-
-	save(dictionary: domain.Dictionary) {
-		this.dictionaries.set(dictionary.language.code, dictionary)
-	}
-}
-
-export class MockUnitOfWork implements IUnitOfWork {
-	readers: MockRepository<domain.Reader>
-
-	constructor() {
-		this.readers = new MockRepository<domain.Reader>(cloneReader)
-	}
-
-	// `this` is passed into work, so recursive inference requires an explicit return type.
-	async execute<T>(work: (uow: IUnitOfWork) => Promise<T>): Promise<T> {
-		const snapshot = this.readers.snapshot()
-
-		try {
-			return await work(this)
-		} catch (error) {
-			this.readers.restore(snapshot)
-			throw error
-		}
-	}
+	return { ...uowContext, dictionaries, services }
 }
