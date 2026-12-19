@@ -9,7 +9,7 @@ import {
 import { appDictionarySeedConfig, appReadingDefaults } from '#lib/composition/defaults'
 import { createTestUow } from '#lib/test-utils/uow'
 import { createTextService, createWordService } from '#lib/services'
-import type { SpanishDictionarySeed } from '#lib/dictionary/conversion'
+import type { DictionarySeed } from '#lib/dictionary/conversion'
 import { createSpanishDictionarySeed, dictionaryFixtureEntries } from '#lib/test-utils/dictionary'
 import { readRawTables, type RawTables } from '#lib/test-utils/indexedDb'
 
@@ -94,7 +94,7 @@ function persistedStoreOptions({
 	readingDatabaseName?: string
 	dictionaryDatabaseName?: string
 	seedVersion?: number
-	loadSeed?: () => Promise<SpanishDictionarySeed>
+	loadSeed?: () => Promise<DictionarySeed>
 } = {}) {
 	return {
 		readingDatabaseName,
@@ -118,7 +118,7 @@ function dictionaryStoreOptions({
 }: {
 	databaseName: string
 	seedVersion: number
-	loadSeed: () => Promise<SpanishDictionarySeed>
+	loadSeed: () => Promise<DictionarySeed>
 	language?: string
 }) {
 	return { databaseName, language, seedVersion, loadSeed }

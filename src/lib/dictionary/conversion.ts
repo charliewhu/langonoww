@@ -1,17 +1,16 @@
 import * as domain from '#lib/domain'
 
-export const SPANISH_DICTIONARY_SEED_VERSION = 2
-export const SPANISH_DICTIONARY_LEMMA_LIMIT = 10000
+export const SPANISH_DICTIONARY_SEED_VERSION = 3
 export const SPANISH_DICTIONARY_LANGUAGE = 'es'
 
-export interface SpanishDictionarySource {
+export interface DictionarySource {
 	readonly repository: string
 	readonly commit: string
 	readonly attribution: string
 	readonly license: string
 }
 
-export interface SpanishDictionaryEntry {
+export interface DictionaryEntry {
 	readonly headword: string
 	readonly partOfSpeech: string
 	readonly frequency: number
@@ -19,224 +18,140 @@ export interface SpanishDictionaryEntry {
 	readonly forms: readonly string[]
 }
 
-export interface SpanishDictionarySeed {
+export interface DictionarySeed {
 	readonly version: number
 	readonly language: string
-	readonly source: SpanishDictionarySource
-	readonly entries: readonly SpanishDictionaryEntry[]
+	readonly source: DictionarySource
+	readonly entries: readonly DictionaryEntry[]
 }
 
-interface FrequencyRow {
+const PART_OF_SPEECH_LABELS: Readonly<Record<string, string>> = {
+	noun: 'n',
+	verb: 'v',
+	adj: 'adj',
+	adv: 'adv',
+	name: 'prop',
+	intj: 'interj',
+	pron: 'pron',
+	prep: 'prep',
+	conj: 'conj',
+	det: 'det',
+	num: 'num',
+	article: 'art',
+	particle: 'part',
+	phrase: 'phrase',
+}
+
+const GLOSS_BLOCK_PATTERN = /<i[^>]*>([\s\S]*?)<\/i>\s*(?:<br\s*\/?>\s*)?<ol[^>]*>([\s\S]*?)<\/ol>/g
+const LIST_ITEM_PATTERN = /<li[^>]*>([\s\S]*?)<\/li>/g
+
+function mapPartOfSpeech(label: string) {
+	const normalized = stripHtml(label).replace(/\s+/g, ' ').trim().toLowerCase()
+	return PART_OF_SPEECH_LABELS[normalized] ?? normalized
+}
+
+function stripHtml(value: string) {
+	return value.replace(/<br\s*\/?>/gi, ' ').replace(/<[^>]*>/g, '')
+}
+
+function normalizeGloss(rawGloss: string) {
+	return stripHtml(rawGloss).replace(/\s+/g, ' ').trim()
+}
+
+function parseBlockTranslations(blockHtml: string) {
+	const translations: string[] = []
+	for (const match of blockHtml.matchAll(LIST_ITEM_PATTERN)) {
+		const gloss = normalizeGloss(match[1] ?? '')
+		if (gloss) translations.push(gloss)
+	}
+	return translations
+}
+
+interface EntryAccumulator {
 	readonly headword: string
-	readonly count: number
+	readonly partOfSpeech: string
+	readonly translations: string[]
+	readonly translationSet: Set<string>
+	readonly forms: Set<string>
 }
 
-function* csvRecords(text: string) {
-	let row: string[] = []
-	let field = ''
-	let inQuotes = false
+export function convertWiktionaryDictionary({
+	tsv,
+	language,
+	version,
+	source,
+}: {
+	tsv: string
+	language: string
+	version: number
+	source: DictionarySource
+}) {
+	const entriesByKey = new Map<string, EntryAccumulator>()
 
-	for (let index = 0; index < text.length; index += 1) {
-		const char = text[index]
-		if (inQuotes) {
-			if (char === '"') {
-				if (text[index + 1] === '"') {
-					field += '"'
-					index += 1
-				} else {
-					inQuotes = false
-				}
-			} else {
-				field += char
-			}
-			continue
-		}
+	for (const rawLine of tsv.split(/\r?\n/)) {
+		const tabIndex = rawLine.indexOf('\t')
+		if (tabIndex === -1) continue
 
-		if (char === '"') {
-			inQuotes = true
-		} else if (char === ',') {
-			row.push(field)
-			field = ''
-		} else if (char === '\n') {
-			row.push(field)
-			yield row
-			row = []
-			field = ''
-		} else if (char !== '\r') {
-			field += char
-		}
-	}
-
-	if (field.length > 0 || row.length > 0) {
-		row.push(field)
-		yield row
-	}
-}
-
-function parseFrequency(csv: string) {
-	const rows: FrequencyRow[] = []
-	const frequencies = new Map<string, number>()
-	let first = true
-
-	for (const record of csvRecords(csv)) {
-		if (first) {
-			first = false
-			if (record[0] === 'count') continue
-		}
-		if (record.length < 5) continue
-
-		const count = Number(record[0])
-		const headword = record[1]?.toLowerCase()
-		if (!headword || !Number.isFinite(count) || count < 0) continue
-
-		rows.push({ headword, count })
-
-		const previous = frequencies.get(headword)
-		if (previous === undefined || count > previous) {
-			frequencies.set(headword, count)
-		}
-	}
-
-	return { rows, frequencies }
-}
-
-function normalizeGloss(gloss: string) {
-	return gloss.replace(/\s+/g, ' ').trim()
-}
-
-function parseDictionary(data: string) {
-	const dictionary = new Map<string, Map<string, string[]>>()
-
-	for (const block of data.split('_____\n')) {
-		if (!block.trim()) continue
-		const lines = block.split(/\r?\n/)
-		const headword = lines[0]?.trim().toLowerCase()
+		const headwordColumn = rawLine.slice(0, tabIndex)
+		const glossColumn = rawLine.slice(tabIndex + 1)
+		const [rawHeadword, ...rawForms] = headwordColumn.split('|')
+		const headword = (rawHeadword ?? '').trim().toLowerCase()
 		if (!headword) continue
 
-		const byPartOfSpeech = new Map<string, string[]>()
-		dictionary.set(headword, byPartOfSpeech)
+		const forms = rawForms
+			.map((form) => form.trim().toLowerCase())
+			.filter((form) => form.length > 0)
 
-		let partOfSpeech: string | undefined
-		for (const line of lines.slice(1)) {
-			if (line.startsWith('pos: ')) {
-				partOfSpeech = line.slice('pos: '.length).trim()
-				continue
-			}
-			if (!partOfSpeech || !line.startsWith('  gloss: ')) continue
+		for (const match of glossColumn.matchAll(GLOSS_BLOCK_PATTERN)) {
+			const partOfSpeech = mapPartOfSpeech(match[1] ?? '')
+			if (!partOfSpeech) continue
 
-			const gloss = normalizeGloss(line.slice('  gloss: '.length))
-			if (!gloss) continue
-
-			const translations = byPartOfSpeech.get(partOfSpeech) ?? []
-			translations.push(gloss)
-			byPartOfSpeech.set(partOfSpeech, translations)
-		}
-
-		for (const [pos, translations] of byPartOfSpeech) {
-			if (translations.length === 0) byPartOfSpeech.delete(pos)
-		}
-	}
-
-	return dictionary
-}
-
-export function convertSpanishDictionary({
-	frequencyCsv,
-	allFormsCsv,
-	esEnData,
-	source,
-	version = SPANISH_DICTIONARY_SEED_VERSION,
-	lemmaLimit = SPANISH_DICTIONARY_LEMMA_LIMIT,
-}: {
-	frequencyCsv: string
-	allFormsCsv: string
-	esEnData: string
-	source: SpanishDictionarySource
-	version?: number
-	lemmaLimit?: number
-}) {
-	const { rows, frequencies } = parseFrequency(frequencyCsv)
-	const dictionary = parseDictionary(esEnData)
-
-	const candidates = new Set<string>()
-	for (const row of rows) {
-		const byPartOfSpeech = dictionary.get(row.headword)
-		if (!byPartOfSpeech) continue
-		if ([...byPartOfSpeech.values()].some((translations) => translations.length > 0)) {
-			candidates.add(row.headword)
-		}
-	}
-
-	const selected = [...candidates]
-		.sort(
-			(a, b) => (frequencies.get(b) ?? 0) - (frequencies.get(a) ?? 0) || domain.compareText(a, b),
-		)
-		.slice(0, Math.max(0, lemmaLimit))
-	const selectedSet = new Set(selected)
-
-	const entries: {
-		headword: string
-		partOfSpeech: string
-		frequency: number
-		translations: string[]
-		forms: string[]
-	}[] = []
-	const entriesByLemma = new Map<string, typeof entries>()
-
-	for (const headword of selected) {
-		const byPartOfSpeech = dictionary.get(headword)
-		if (!byPartOfSpeech) continue
-		const lemmaEntries: typeof entries = []
-
-		for (const [partOfSpeech, translations] of byPartOfSpeech) {
+			const translations = parseBlockTranslations(match[2] ?? '')
 			if (translations.length === 0) continue
-			const entry = {
-				headword,
-				partOfSpeech,
-				frequency: frequencies.get(headword) ?? 0,
-				translations: [...new Set(translations)],
-				forms: [] as string[],
+
+			const key = `${headword}\u0000${partOfSpeech}`
+			let accumulator = entriesByKey.get(key)
+			if (!accumulator) {
+				accumulator = {
+					headword,
+					partOfSpeech,
+					translations: [],
+					translationSet: new Set(),
+					forms: new Set(),
+				}
+				entriesByKey.set(key, accumulator)
 			}
-			entries.push(entry)
-			lemmaEntries.push(entry)
+			for (const translation of translations) {
+				if (accumulator.translationSet.has(translation)) continue
+				accumulator.translationSet.add(translation)
+				accumulator.translations.push(translation)
+			}
+			for (const form of forms) accumulator.forms.add(form)
 		}
-
-		entriesByLemma.set(headword, lemmaEntries)
 	}
 
-	for (const record of csvRecords(allFormsCsv)) {
-		if (record.length !== 3) continue
-		const [rawForm, partOfSpeech, rawLemma] = record
-		const form = rawForm?.toLowerCase()
-		const lemma = rawLemma?.toLowerCase()
-		if (!form || !lemma || form === 'form' || lemma === 'lemma') continue
-		if (!selectedSet.has(lemma)) continue
-
-		const lemmaEntries = entriesByLemma.get(lemma)
-		if (!lemmaEntries) continue
-		const matching = lemmaEntries.filter((entry) => entry.partOfSpeech === partOfSpeech)
-		const targets = matching.length > 0 ? matching : lemmaEntries
-		for (const entry of targets) entry.forms.push(form)
-	}
-
-	for (const entry of entries) {
-		entry.forms = [...new Set(entry.forms)].sort(domain.compareText)
-	}
-
-	entries.sort(
-		(a, b) =>
-			domain.compareText(a.headword, b.headword) ||
-			domain.compareText(a.partOfSpeech, b.partOfSpeech),
-	)
+	const entries: DictionaryEntry[] = [...entriesByKey.values()]
+		.map((accumulator) => ({
+			headword: accumulator.headword,
+			partOfSpeech: accumulator.partOfSpeech,
+			frequency: 0,
+			translations: [...accumulator.translations].sort(domain.compareText),
+			forms: [...accumulator.forms].sort(domain.compareText),
+		}))
+		.sort(
+			(a, b) =>
+				domain.compareText(a.headword, b.headword) ||
+				domain.compareText(a.partOfSpeech, b.partOfSpeech),
+		)
 
 	return {
 		version,
-		language: SPANISH_DICTIONARY_LANGUAGE,
+		language,
 		source,
 		entries,
 	}
 }
 
-export function serializeSpanishDictionarySeed(seed: SpanishDictionarySeed) {
+export function serializeDictionarySeed(seed: DictionarySeed) {
 	return JSON.stringify(seed)
 }

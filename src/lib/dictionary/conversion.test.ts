@@ -1,176 +1,187 @@
 import { describe, expect, it } from 'vitest'
 import {
-	convertSpanishDictionary,
-	serializeSpanishDictionarySeed,
-	type SpanishDictionarySource,
+	SPANISH_DICTIONARY_SEED_VERSION,
+	convertWiktionaryDictionary,
+	serializeDictionarySeed,
+	type DictionarySource,
 } from './conversion'
 
-const source: SpanishDictionarySource = {
-	repository: 'https://github.com/doozan/spanish_data',
-	commit: 'd23e4048b98f58fa75da92aa44295af418c31cd6',
-	attribution: 'Wiktionary data (CC BY-SA) via doozan/spanish_data',
-	license: 'CC BY-SA 4.0 / CC BY-SA 3.0',
+const source: DictionarySource = {
+	repository: 'https://github.com/Vuizur/Wiktionary-Dictionaries',
+	commit: 'be0cfb8d614470bc8b9d9006ddff8b921cd5c2e3',
+	attribution: 'Wiktionary data (CC BY-SA 3.0 / GFDL) via Vuizur/Wiktionary-Dictionaries',
+	license: 'CC BY-SA 3.0 / GFDL',
 }
 
-const frequencyCsv = `count,spanish,pos,flags,usage
-500,vino,n,,500:vino|20:vinos
-450,venir,v,,450:venir|250:vino
-400,amigo,n,,400:amigo|100:amigos
-200,amigo,interj,,10:amigo
-150,hablar,v,,150:hablar|50:hablo
-100,falta,n,,100:falta
-50,a,none,NOUSAGE,50:a
-`
+const tsv = [
+	'Amigo|Amigos|amiga|amigos|amigo\t<i>noun</i><br><ol><li>friend</li><li>(slang) pal</li></ol><br><i>verb</i><br><ol><li>to befriend</li></ol>',
+	'amigo\t<i>noun</i><br><ol><li>partner</li><li>friend</li></ol>',
+	'  Hablar | hablás | habla | hablás \t<i>verb</i><br><ol><li>  to speak\t</li><li>to talk</li></ol>',
+	'Valenzuela\t',
+	'vacío\t<i>adj</i><br><ol><li>   </li></ol>',
+	'vacío\t<i>noun</i><br><ol><li>empty</li></ol>',
+	'z\t<i>character</i><br><ol><li>letter z</li></ol>',
+	'a\t<i>preposition</i><br><ol><li>to</li></ol>',
+	'perro\t<i>name</i><br><ol><li>Dog (surname)</li></ol>',
+	'ay\t<i>intj</i><br><ol><li>ouch</li></ol>',
+	'él\t<i>pron</i><br><ol><li>he</li></ol>',
+	'con\t<i>prep</i><br><ol><li>with</li></ol>',
+	'y\t<i>conj</i><br><ol><li>and</li></ol>',
+	'este\t<i>det</i><br><ol><li>this</li></ol>',
+	'dos\t<i>num</i><br><ol><li>two</li></ol>',
+	'el\t<i>article</i><br><ol><li>the</li></ol>',
+	'no\t<i>particle</i><br><ol><li>no</li></ol>',
+	'bien\t<i>phrase</i><br><ol><li>well done</li></ol>',
+	'abbr\t<i>abbrev</i><br><ol><li>abbreviation</li></ol>',
+	'proverbio\t<i>proverb</i><br><ol><li>saying</li></ol>',
+	'frase\t<i>prep_phrase</i><br><ol><li>prepositional phrase</li></ol>',
+	'símbolo\t<i>symbol</i><br><ol><li>symbol</li></ol>',
+	'punto\t<i>punct</i><br><ol><li>period</li></ol>',
+].join('\n')
 
-const allFormsCsv = `form,pos,lemma
-amigo,n,amigo
-amigos,n,amigo
-amigo,interj,amigo
-vino,n,vino
-vino,v,venir
-venir,v,venir
-vinos,n,vino
-hablar,v,hablar
-hablo,v,hablar
-hablárselo,v,hablar
-rareza,n,amigo
-"suffix,with,comma",n,amigo
-falta,n,falta
-faltas,n,falta
-`
-
-const esEnData = `_____
-vino
-pos: n
-  meta: {{es-noun|m}}
-  gloss: wine (an alcoholic beverage)
-  gloss: wine
-_____
-venir
-pos: v
-  meta: {{es-verb}}
-  gloss: to come
-  gloss: to arrive
-_____
-amigo
-pos: n
-  meta: {{es-noun|m}}
-  gloss: friend
-  gloss: partner
-pos: interj
-  meta: {{head|es|interjection}}
-  gloss: said when realizing something
-_____
-hablar
-pos: v
-  meta: {{es-verb}}
-  gloss: to talk; to speak
-  gloss: to speak (a language)
-_____
-falta
-pos: n
-  meta: {{es-noun|f}}
-  gloss: lack
-`
-
-describe('convertSpanishDictionary', () => {
-	function convert(overrides: Partial<Parameters<typeof convertSpanishDictionary>[0]> = {}) {
-		return convertSpanishDictionary({
-			frequencyCsv,
-			allFormsCsv,
-			esEnData,
-			source,
+describe('convertWiktionaryDictionary', () => {
+	function convert(overrides: Partial<Parameters<typeof convertWiktionaryDictionary>[0]> = {}) {
+		return convertWiktionaryDictionary({
+			tsv,
+			language: 'es',
 			version: 7,
-			lemmaLimit: 4,
+			source,
 			...overrides,
 		})
 	}
 
-	it('builds a versioned Spanish seed with pinned source attribution', () => {
+	it('builds a versioned Language seed with pinned source metadata', () => {
 		const seed = convert()
 
 		expect(seed.version).toEqual(7)
 		expect(seed.language).toEqual('es')
 		expect(seed.source).toEqual(source)
+		expect(SPANISH_DICTIONARY_SEED_VERSION).toEqual(3)
 	})
 
-	it('selects the top lemmas by frequency that have dictionary entries', () => {
+	it('parses headword and forms, lowercasing, trimming, deduplicating and sorting forms', () => {
 		const seed = convert()
+		const amigo = seed.entries.find(
+			(entry) => entry.headword === 'amigo' && entry.partOfSpeech === 'n',
+		)
+		const hablar = seed.entries.find(
+			(entry) => entry.headword === 'hablar' && entry.partOfSpeech === 'v',
+		)
 
-		// falta is the fifth known lemma, and a has no dictionary entry.
-		expect(seed.entries.map((entry) => entry.headword)).toEqual([
-			'amigo',
-			'amigo',
-			'hablar',
-			'venir',
-			'vino',
-		])
-		expect(seed.entries.find((entry) => entry.headword === 'falta')).toBeUndefined()
+		expect(amigo?.forms).toEqual(['amiga', 'amigo', 'amigos'])
+		expect(hablar?.forms).toEqual(['habla', 'hablás'])
 	})
 
-	it('models entries as headword + part of speech with deduplicated senses', () => {
+	it('parses repeated part-of-speech gloss blocks and strips HTML while normalizing glosses', () => {
+		const seed = convert()
+		const amigoVerb = seed.entries.find(
+			(entry) => entry.headword === 'amigo' && entry.partOfSpeech === 'v',
+		)
+		const hablar = seed.entries.find(
+			(entry) => entry.headword === 'hablar' && entry.partOfSpeech === 'v',
+		)
+
+		expect(amigoVerb?.translations).toEqual(['to befriend'])
+		expect(hablar?.translations).toEqual(['to speak', 'to talk'])
+	})
+
+	it('merges duplicate headword and part-of-speech rows by unioning translations and forms', () => {
 		const seed = convert()
 		const amigoNoun = seed.entries.find(
 			(entry) => entry.headword === 'amigo' && entry.partOfSpeech === 'n',
 		)
 
-		expect(amigoNoun).toEqual({
-			headword: 'amigo',
+		expect(amigoNoun?.translations).toEqual(['(slang) pal', 'friend', 'partner'])
+		expect(amigoNoun?.forms).toEqual(['amiga', 'amigo', 'amigos'])
+		expect(
+			seed.entries.filter((entry) => entry.headword === 'amigo' && entry.partOfSpeech === 'n'),
+		).toHaveLength(1)
+	})
+
+	it('drops entries with no Translations and ignores empty gloss content', () => {
+		const seed = convert()
+		const emptyNoun = seed.entries.find(
+			(entry) => entry.headword === 'vacío' && entry.partOfSpeech === 'n',
+		)
+
+		expect(seed.entries.find((entry) => entry.headword === 'valenzuela')).toBeUndefined()
+		expect(seed.entries.find((entry) => entry.headword === 'vacío')).toEqual({
+			headword: 'vacío',
 			partOfSpeech: 'n',
-			frequency: 400,
-			translations: ['friend', 'partner'],
-			forms: ['amigo', 'amigos', 'rareza', 'suffix,with,comma'],
+			frequency: 0,
+			translations: ['empty'],
+			forms: [],
 		})
-		expect(
-			seed.entries.find((entry) => entry.headword === 'amigo' && entry.partOfSpeech === 'interj'),
-		).toBeDefined()
-		expect(seed.entries.filter((entry) => entry.headword === 'vino')[0].translations).toEqual([
-			'wine (an alcoholic beverage)',
-			'wine',
-		])
+		expect(emptyNoun?.translations).toEqual(['empty'])
+		expect(seed.entries.filter((entry) => entry.headword === 'vacío')).toHaveLength(1)
 	})
 
-	it('joins all forms from the forms dataset to selected lemmas and drops forms for unselected lemmas', () => {
+	it('maps Wiktionary part-of-speech names to short labels and keeps rare labels lowercase', () => {
 		const seed = convert()
-		const venir = seed.entries.find((entry) => entry.headword === 'venir')!
-		const hablar = seed.entries.find((entry) => entry.headword === 'hablar')!
-		const amigoNoun = seed.entries.find(
-			(entry) => entry.headword === 'amigo' && entry.partOfSpeech === 'n',
-		)!
-		const amigoInterj = seed.entries.find(
-			(entry) => entry.headword === 'amigo' && entry.partOfSpeech === 'interj',
-		)!
+		const label = (headword: string) =>
+			seed.entries.find((entry) => entry.headword === headword)?.partOfSpeech
 
-		expect(venir.forms).toEqual(['venir', 'vino'])
-		expect(hablar.forms).toEqual(['hablar', 'hablo', 'hablárselo'])
-		expect(amigoNoun.forms).toEqual(['amigo', 'amigos', 'rareza', 'suffix,with,comma'])
-		expect(amigoInterj.forms).toEqual(['amigo'])
-		expect(seed.entries.flatMap((entry) => entry.forms)).not.toContain('falta')
-		expect(seed.entries.flatMap((entry) => entry.forms)).not.toContain('faltas')
+		expect(seed.entries.find((entry) => entry.partOfSpeech === 'n')?.headword).toBe('amigo')
+		expect(seed.entries.find((entry) => entry.partOfSpeech === 'v')?.headword).toBe('amigo')
+		expect(seed.entries.find((entry) => entry.headword === 'vacío')?.partOfSpeech).toBe('n')
+		expect(seed.entries.find((entry) => entry.headword === 'hablar')?.partOfSpeech).toBe('v')
+		expect(
+			seed.entries.find((entry) => entry.headword === 'vacío' && entry.partOfSpeech === 'junk'),
+		).toBeUndefined()
+		expect({
+			perro: label('perro'),
+			ay: label('ay'),
+			él: label('él'),
+			con: label('con'),
+			y: label('y'),
+			este: label('este'),
+			dos: label('dos'),
+			el: label('el'),
+			no: label('no'),
+			bien: label('bien'),
+			abbr: label('abbr'),
+			proverbio: label('proverbio'),
+			frase: label('frase'),
+			símbolo: label('símbolo'),
+			punto: label('punto'),
+		}).toEqual({
+			perro: 'prop',
+			ay: 'interj',
+			él: 'pron',
+			con: 'prep',
+			y: 'conj',
+			este: 'det',
+			dos: 'num',
+			el: 'art',
+			no: 'part',
+			bien: 'phrase',
+			abbr: 'abbrev',
+			proverbio: 'proverb',
+			frase: 'prep_phrase',
+			símbolo: 'symbol',
+			punto: 'punct',
+		})
 	})
 
-	it('uses the highest frequency for a lemma across its parts of speech', () => {
+	it('sets frequency to zero for every entry', () => {
 		const seed = convert()
 
-		expect(
-			seed.entries.filter((entry) => entry.headword === 'amigo').map((entry) => entry.frequency),
-		).toEqual([400, 400])
+		expect(seed.entries.length).toBeGreaterThan(0)
+		expect(seed.entries.every((entry) => entry.frequency === 0)).toEqual(true)
 	})
 
-	it('sorts entries by headword then part of speech and forms alphabetically', () => {
+	it('sorts entries by headword then part of speech, entries translations and forms, and serializes compact deterministic JSON', () => {
 		const seed = convert()
 		const keys = seed.entries.map((entry) => `${entry.headword}\u0000${entry.partOfSpeech}`)
 
 		expect(keys).toEqual([...keys].sort())
 		for (const entry of seed.entries) {
+			expect(entry.translations).toEqual([...entry.translations].sort())
 			expect(entry.forms).toEqual([...entry.forms].sort())
 		}
-	})
 
-	it('is deterministic and serializes compact, stable JSON', () => {
-		const first = serializeSpanishDictionarySeed(convert())
-		const second = serializeSpanishDictionarySeed(convert())
-
+		const first = serializeDictionarySeed(convert())
+		const second = serializeDictionarySeed(convert())
 		expect(first).toEqual(second)
 		expect(first).not.toContain('\n')
 		expect(JSON.parse(first)).toEqual(convert())

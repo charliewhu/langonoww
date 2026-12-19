@@ -12,4 +12,4 @@ Feature: Spanish Word translations
 		And I hover over the word 'hola'
 		Then the tooltip for 'hola' is visible
 		And the tooltip for 'hola' shows 'Word status: unknown'
-		And the tooltip for 'hola' shows 'hello, hi, hey (interj)'
+		And the tooltip for 'hola' shows 'hello, hi (interj)'
