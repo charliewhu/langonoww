@@ -1,6 +1,6 @@
 # Worktree Bootstrap
 
-A fresh git worktree starts without `node_modules`. Set up dependencies in the worktree before running `pnpm check`, `pnpm format`, `pnpm lint`, `pnpm test`, or the development server.
+A fresh git worktree starts without `node_modules`. Set up dependencies in the worktree before running `pnpm check`, `pnpm format`, `pnpm lint`, `pnpm test`, or the development server. For multi-PR work, see [Stacked PR Workflow](./stacked-pr-workflow.md).
 
 ## Option 1: symlink `node_modules` from the main worktree
 
