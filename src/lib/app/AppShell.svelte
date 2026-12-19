@@ -2,14 +2,14 @@
 	import { resolve } from '$app/paths'
 	import { page } from '$app/state'
 	import type { Snippet } from 'svelte'
-	import { languageScope } from '#lib/app/languageScope'
-	import { getServices } from '#lib/composition/context'
+	import * as languageScope from '#lib/app/languageScope'
+	import * as context from '#lib/composition/context'
 
 	let { children }: { children: Snippet } = $props()
 
-	const services = getServices()
+	const services = context.getServices()
 
-	let scope = $derived(languageScope(page.params.lang))
+	let scope = $derived(languageScope.languageScope(page.params.lang))
 	let languageCode = $derived(scope.languageCode)
 	let readerId = $derived(scope.readerId)
 

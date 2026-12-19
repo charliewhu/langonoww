@@ -1,4 +1,4 @@
-import { assertNonEmptyString } from './validation'
+import * as validation from './validation'
 
 export class User {
 	readonly id: string
@@ -8,12 +8,12 @@ export class User {
 	}
 
 	static create(id: string = crypto.randomUUID()) {
-		assertNonEmptyString(id, 'user id')
+		validation.assertNonEmptyString(id, 'user id')
 		return new User(id)
 	}
 
 	static reconstitute({ id }: { id: string }) {
-		assertNonEmptyString(id, 'user id')
+		validation.assertNonEmptyString(id, 'user id')
 		return new User(id)
 	}
 }

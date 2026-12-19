@@ -1,11 +1,11 @@
-import { openPersistedStore } from '#lib/adapters/db'
-import { TinybaseDictionaryRepository } from '#lib/adapters/dictionaryRepository'
+import * as db from '#lib/adapters/db'
+import * as dictionaryRepository from '#lib/adapters/dictionaryRepository'
 import type { DictionarySeed } from '#lib/adapters/dictionaryStore'
-import { TinybaseRepository } from '#lib/adapters/repository'
-import { createReactiveReadingTables } from '#lib/adapters/tinybase'
-import { createUow } from '#lib/adapters/uow'
-import { createServices } from '#lib/services'
-import { appDictionarySeedConfig, appReadingDefaults } from './defaults'
+import * as repository from '#lib/adapters/repository'
+import * as tinybase from '#lib/adapters/tinybase'
+import * as uow from '#lib/adapters/uow'
+import * as services from '#lib/services'
+import * as defaults from './defaults'
 
 export interface BootstrapOptions {
 	readingDatabaseName?: string
@@ -20,18 +20,21 @@ export async function bootstrap({
 	dictionarySeedVersion,
 	loadDictionarySeed,
 }: BootstrapOptions = {}) {
-	const { store, dictionaryStore, persist } = await openPersistedStore({
+	const { store, dictionaryStore, persist } = await db.openPersistedStore({
 		readingDatabaseName,
 		dictionaryDatabaseName,
-		readingDefaults: appReadingDefaults(),
-		dictionaryLanguage: appDictionarySeedConfig.language,
-		dictionarySeedVersion: dictionarySeedVersion ?? appDictionarySeedConfig.seedVersion,
-		loadDictionarySeed: loadDictionarySeed ?? appDictionarySeedConfig.loadSeed,
+		readingDefaults: defaults.appReadingDefaults(),
+		dictionaryLanguage: defaults.appDictionarySeedConfig.language,
+		dictionarySeedVersion: dictionarySeedVersion ?? defaults.appDictionarySeedConfig.seedVersion,
+		loadDictionarySeed: loadDictionarySeed ?? defaults.appDictionarySeedConfig.loadSeed,
 	})
-	const readers = new TinybaseRepository(store, createReactiveReadingTables(store))
-	const dictionaries = new TinybaseDictionaryRepository(dictionaryStore)
-	const uow = createUow({ store, readers, persist })
-	const services = createServices({ uow, dictionaries })
+	const readers = new repository.TinybaseRepository(
+		store,
+		tinybase.createReactiveReadingTables(store),
+	)
+	const dictionaries = new dictionaryRepository.TinybaseDictionaryRepository(dictionaryStore)
+	const currentUow = uow.createUow({ store, readers, persist })
+	const service = services.createServices({ uow: currentUow, dictionaries })
 
-	return { services }
+	return { services: service }
 }

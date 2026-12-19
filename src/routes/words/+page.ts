@@ -1,5 +1,5 @@
-import { redirectToDefaultLanguage } from '#lib/routing/redirect'
+import * as redirect from '#lib/routing/redirect'
 
 export function load() {
-	redirectToDefaultLanguage('/words')
+	redirect.redirectToDefaultLanguage('/words')
 }

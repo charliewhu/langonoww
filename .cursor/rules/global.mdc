@@ -20,6 +20,22 @@ Guidelines for working on this project:
 - Always use daisyui and raw tailwind css (tailwind v4 to be clear) unless there is something you need to do that tailwind doesn't support
 - Be extremely concise. Sacrifice grammar for the sake of concision.
 
+## Internal imports
+
+Production source under `src/` (excluding tests, `*.spec.ts`, and `src/lib/test-utils/`) imports internal modules (`#lib/...`, `./...`, `../...`) as namespaces so every call site shows where the functionality comes from:
+
+```ts
+import * as domain from '#lib/domain'
+import * as validation from '#lib/domain/validation'
+```
+
+- Call sites use module-qualified names: `domain.Reader`, `validation.assertNonEmptyString()`.
+- Mixed value/type imports from an internal module use the namespace form too; reference types through the namespace (`services.Services`).
+- Leave external/platform imports (`svelte`, `tinybase`, `$app/*`, etc.), default component imports, side-effect imports, pure `import type { ... }` imports, and barrel re-exports unchanged.
+- If the module namespace name collides with a local variable, keep the namespace name and rename the local semantically (for example, module `services` and local `service`).
+- Tests and test utilities may keep named internal imports.
+- ESLint enforces this with `langonoww/no-named-internal-imports`; use `scripts/convert-internal-imports.ts` for bulk migration.
+
 ## Plans
 - Make the plan extremely concise. Sacrifice grammar for concision.
 - At the end of each plan, write a list of unresolved questions to be answered.

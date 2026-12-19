@@ -1,15 +1,15 @@
 <script lang="ts">
 	import { resolve } from '$app/paths'
 	import { page } from '$app/state'
-	import { languageScope } from '#lib/app/languageScope'
-	import { getServices } from '#lib/composition/context'
-	import { getTextUnfamiliarStats } from '#lib/services'
+	import * as languageScope from '#lib/app/languageScope'
+	import * as context from '#lib/composition/context'
+	import * as services from '#lib/services'
 
-	const services = getServices()
-	let scope = $derived(languageScope(page.params.lang))
+	const service = context.getServices()
+	let scope = $derived(languageScope.languageScope(page.params.lang))
 	let languageCode = $derived(scope.languageCode)
 	let readerId = $derived(scope.readerId)
-	let reader = $derived(services.reader.getReader(readerId))
+	let reader = $derived(service.reader.getReader(readerId))
 
 	function formatDate(timestamp: number) {
 		return new Date(timestamp).toLocaleDateString()
@@ -31,7 +31,7 @@
 {:else}
 	<ul class="list">
 		{#each reader.texts as row (row.id)}
-			{@const stats = getTextUnfamiliarStats(row)}
+			{@const stats = services.getTextUnfamiliarStats(row)}
 			<li class="list-row">
 				<div>
 					<a

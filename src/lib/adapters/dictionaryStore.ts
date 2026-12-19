@@ -1,5 +1,5 @@
 import { createStore } from 'tinybase/with-schemas'
-import { connectPersistedStore } from './storeConnection'
+import * as storeConnection from './storeConnection'
 
 export const DICTIONARY_DATABASE_NAME = 'langonoww-dictionary'
 
@@ -93,7 +93,7 @@ export async function openDictionaryStore({
 	seedVersion,
 	loadSeed,
 }: OpenDictionaryStoreOptions) {
-	const { store } = await connectPersistedStore({
+	const { store } = await storeConnection.connectPersistedStore({
 		createStore: createDictionaryStoreWithSchema,
 		databaseName,
 		errorMessage: 'Failed to initialize dictionary database:',

@@ -1,8 +1,8 @@
-import { createDictionaryService } from './dictionary'
+import * as dictionary from './dictionary'
 import type { IDictionaryRepository, IUnitOfWork } from './ports'
-import { createReaderService } from './reader'
-import { createTextService } from './text'
-import { createWordService } from './word'
+import * as reader from './reader'
+import * as text from './text'
+import * as word from './word'
 
 export function createServices({
 	uow,
@@ -12,10 +12,10 @@ export function createServices({
 	dictionaries: IDictionaryRepository
 }) {
 	return {
-		reader: createReaderService(uow),
-		text: createTextService(uow),
-		word: createWordService(uow),
-		dictionary: createDictionaryService(dictionaries),
+		reader: reader.createReaderService(uow),
+		text: text.createTextService(uow),
+		word: word.createWordService(uow),
+		dictionary: dictionary.createDictionaryService(dictionaries),
 	}
 }
 

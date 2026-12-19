@@ -2,22 +2,22 @@
 	import { goto } from '$app/navigation'
 	import { resolve } from '$app/paths'
 	import { page } from '$app/state'
-	import { languageScope } from '#lib/app/languageScope'
-	import { getServices } from '#lib/composition/context'
-	import { getTextUnfamiliarStats } from '#lib/services'
+	import * as languageScope from '#lib/app/languageScope'
+	import * as context from '#lib/composition/context'
+	import * as services from '#lib/services'
 
-	const services = getServices()
-	let scope = $derived(languageScope(page.params.lang))
+	const service = context.getServices()
+	let scope = $derived(languageScope.languageScope(page.params.lang))
 	let languageCode = $derived(scope.languageCode)
 	let language = $derived(scope.language)
 	let id = $derived(page.params.id!)
 	let readerId = $derived(scope.readerId)
 
-	let reader = $derived(services.reader.getReader(readerId))
-	let text = $derived(await services.text.getText(readerId, id))
+	let reader = $derived(service.reader.getReader(readerId))
+	let text = $derived(await service.text.getText(readerId, id))
 
 	async function complete() {
-		await services.text.completeText(readerId, id)
+		await service.text.completeText(readerId, id)
 		await goto(resolve('/[lang]/texts/[id]/completed', { lang: languageCode, id }))
 	}
 
@@ -28,15 +28,15 @@
 		difficult: 'bg-warning text-warning-content',
 	}
 	const nextStatus = {
-		unknown: services.word.markWordKnown,
-		known: services.word.markWordDifficult,
-		difficult: services.word.markWordUnknown,
+		unknown: service.word.markWordKnown,
+		known: service.word.markWordDifficult,
+		difficult: service.word.markWordUnknown,
 	}
 	const maxTooltipTranslations = 5
 
 	function translationLinesFor(wordName: string) {
 		const lines: string[] = []
-		for (const translation of services.dictionary.lookupTranslations(language, wordName)) {
+		for (const translation of service.dictionary.lookupTranslations(language, wordName)) {
 			const line = translation.format()
 			if (lines.includes(line)) continue
 			lines.push(line)
@@ -51,7 +51,7 @@
 {:else if !text}
 	<p>Text not found.</p>
 {:else}
-	{@const stats = getTextUnfamiliarStats(text)}
+	{@const stats = services.getTextUnfamiliarStats(text)}
 	<p class="mb-2 text-sm text-base-content/60" data-testid="text-stats">
 		{`${stats.unfamiliarCount} unfamiliar · ${stats.unfamiliarPercentage}%`}
 	</p>

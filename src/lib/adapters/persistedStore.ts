@@ -1,7 +1,7 @@
 import type { ReadingDefaults } from './readingStore'
 import type { DictionarySeed, DictionarySeedEntry } from './dictionaryStore'
-import { openDictionaryStore } from './dictionaryStore'
-import { openReadingStore } from './readingStore'
+import * as dictionaryStore from './dictionaryStore'
+import * as readingStore from './readingStore'
 
 export type { DictionarySeed, DictionarySeedEntry, ReadingDefaults }
 
@@ -22,9 +22,9 @@ export async function openPersistedStore({
 	dictionarySeedVersion,
 	loadDictionarySeed,
 }: OpenPersistedStoreOptions) {
-	const [{ store, persist }, { store: dictionaryStore }] = await Promise.all([
-		openReadingStore({ databaseName: readingDatabaseName, defaults: readingDefaults }),
-		openDictionaryStore({
+	const [{ store, persist }, { store: currentDictionaryStore }] = await Promise.all([
+		readingStore.openReadingStore({ databaseName: readingDatabaseName, defaults: readingDefaults }),
+		dictionaryStore.openDictionaryStore({
 			databaseName: dictionaryDatabaseName,
 			language: dictionaryLanguage,
 			seedVersion: dictionarySeedVersion,
@@ -32,5 +32,5 @@ export async function openPersistedStore({
 		}),
 	])
 
-	return { store, dictionaryStore, persist }
+	return { store, dictionaryStore: currentDictionaryStore, persist }
 }

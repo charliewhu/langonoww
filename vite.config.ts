@@ -73,7 +73,7 @@ export default defineConfig({
 					// unit tests (*.test.ts)
 					name: 'unit',
 					environment: 'node',
-					include: ['src/**/*.test.{js,ts}'],
+					include: ['src/**/*.test.{js,ts}', 'scripts/**/*.test.{js,ts}'],
 					exclude: ['src/**/*.svelte.{test,spec}.{js,ts}'],
 				},
 			},
