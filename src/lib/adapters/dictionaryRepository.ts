@@ -1,5 +1,5 @@
 import * as domain from '#lib/domain'
-import type { IDictionaryRepository } from '#lib/services'
+import type { IDictionaryRepository } from '#lib/services/ports'
 import type { DictionaryStore } from './dictionaryStore'
 import { parseStringArray } from './parseStringArray'
 

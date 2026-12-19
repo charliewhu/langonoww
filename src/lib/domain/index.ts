@@ -12,3 +12,4 @@ export {
 	type WordStatus,
 } from './reader'
 export { User } from './user'
+export { compareText } from './compareText'

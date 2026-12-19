@@ -1,5 +1,5 @@
+import type { IDictionaryRepository, IRepository, IUnitOfWork } from '#lib/services/ports'
 import * as domain from '#lib/domain'
-import type { IDictionaryRepository, IRepository, IUnitOfWork } from '#lib/services'
 
 function cloneWord(word: domain.Word) {
 	return domain.Word.reconstitute({
@@ -95,34 +95,20 @@ export class MockDictionaryRepository implements IDictionaryRepository {
 export class MockUnitOfWork implements IUnitOfWork {
 	readers: MockRepository<domain.Reader>
 	dictionaries: MockDictionaryRepository
-	private active = false
-	private committed = false
 
 	constructor() {
 		this.readers = new MockRepository<domain.Reader>(cloneReader)
 		this.dictionaries = new MockDictionaryRepository()
 	}
 
-	async execute<T>(work: (uow: IUnitOfWork) => Promise<T>) {
+	async execute<T>(work: (uow: IUnitOfWork) => Promise<T>): Promise<T> {
 		const snapshot = this.readers.snapshot()
-		this.active = true
-		this.committed = false
 
 		try {
-			const result = await work(this)
-			if (!this.committed) this.readers.restore(snapshot)
-			return result
+			return await work(this)
 		} catch (error) {
 			this.readers.restore(snapshot)
 			throw error
-		} finally {
-			this.active = false
-			this.committed = false
 		}
-	}
-
-	async commit() {
-		if (!this.active) return
-		this.committed = true
 	}
 }

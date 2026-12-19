@@ -1,4 +1,4 @@
-import { compareText } from '#lib/compareText'
+import { compareText } from './compareText'
 import { Language, Translation } from './language'
 import { assertArray, assertNonEmptyString, assertStringArray } from './validation'
 
