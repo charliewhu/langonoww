@@ -12,6 +12,10 @@ Five canonical labels: needs-triage, needs-info, ready-for-agent, ready-for-huma
 
 Single-context: `GLOSSARY.md` at repo root and ADRs in `docs/adr/`. See `docs/agents/domain.md`.
 
+### Architecture
+
+Before changing layers, services, adapters, or composition, read `docs/adr/0003-hexagonal-architecture.md`. Layer boundary rules are enforced in `eslint.config.js` and verified by `src/lib/layerBoundaries.test.ts`.
+
 ### Coding rules
 
 Follow `.cursor/rules/*.mdc` for project coding, Svelte, Tailwind CSS and testing standards.
