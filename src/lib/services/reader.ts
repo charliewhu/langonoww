@@ -1,12 +1,17 @@
+import { NotFoundError } from './errors'
 import type { IUnitOfWork } from './ports'
 
 export function createReaderService(uow: IUnitOfWork) {
 	return {
 		getReader(id: string) {
-			const reader = uow.readers.get(id)
-			if (!reader) throw new Error('Reader not found')
-
-			return reader
+			return uow.readers.get(id)
 		},
 	}
+}
+
+export function getRequiredReader(uow: IUnitOfWork, id: string) {
+	const reader = uow.readers.get(id)
+	if (!reader) throw new NotFoundError('Reader')
+
+	return reader
 }

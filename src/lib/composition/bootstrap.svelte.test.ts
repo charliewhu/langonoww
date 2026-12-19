@@ -109,7 +109,7 @@ describe('composition bootstrap', () => {
 		expect(reading.readers).toEqual({
 			'1:es': { id: '1:es', user: '1', language: 'es' },
 		})
-		expect(services.reader.getReader('1:es').language.name).toEqual('Spanish')
+		expect(services.reader.getReader('1:es')!.language.name).toEqual('Spanish')
 		expect(
 			services.dictionary
 				.lookupTranslations(new domain.Language({ code: 'es', name: 'Spanish' }), 'hola')
@@ -146,7 +146,7 @@ describe('composition bootstrap', () => {
 			loadDictionarySeed: async () => createSpanishDictionarySeed(),
 		})
 
-		const reader = services.reader.getReader('1:es')
+		const reader = services.reader.getReader('1:es')!
 		expect(reader.texts.map((text) => text.title)).toEqual(['legacy title'])
 		expect(reader.words.map((word) => word.name)).toEqual(['hola'])
 	})

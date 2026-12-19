@@ -1,15 +1,22 @@
 import type * as domain from '#lib/domain'
 import type { IUnitOfWork } from './ports'
-import { createReaderService } from './reader'
+import { NotFoundError } from './errors'
+import { getRequiredReader } from './reader'
 
-function getWord(reader: domain.Reader, id: string) {
+function getRequiredWord(reader: domain.Reader, id: string) {
 	const word = reader.words.find((w) => w.id === id)
-	if (!word) throw new Error('Word not found')
+	if (!word) throw new NotFoundError('Word')
 
 	return word
 }
 
 export function createWordService(uow: IUnitOfWork) {
+	async function getWord(readerId: string, id: string) {
+		const reader = uow.readers.get(readerId)
+
+		return reader?.words.find((w) => w.id === id)
+	}
+
 	async function getWords(readerId: string) {
 		const reader = uow.readers.get(readerId)
 		if (!reader) return []
@@ -22,6 +29,7 @@ export function createWordService(uow: IUnitOfWork) {
 	}
 
 	return {
+		getWord,
 		getWords,
 		getKnownWords,
 
@@ -37,27 +45,27 @@ export function createWordService(uow: IUnitOfWork) {
 
 		async markWordDifficult(readerId: string, id: string) {
 			await uow.execute(async (uow) => {
-				const reader = createReaderService(uow).getReader(readerId)
+				const reader = getRequiredReader(uow, readerId)
 
-				getWord(reader, id).markAsDifficult()
+				getRequiredWord(reader, id).markAsDifficult()
 				uow.readers.save(reader)
 			})
 		},
 
 		async markWordKnown(readerId: string, id: string) {
 			await uow.execute(async (uow) => {
-				const reader = createReaderService(uow).getReader(readerId)
+				const reader = getRequiredReader(uow, readerId)
 
-				getWord(reader, id).markAsKnown()
+				getRequiredWord(reader, id).markAsKnown()
 				uow.readers.save(reader)
 			})
 		},
 
 		async markWordUnknown(readerId: string, id: string) {
 			await uow.execute(async (uow) => {
-				const reader = createReaderService(uow).getReader(readerId)
+				const reader = getRequiredReader(uow, readerId)
 
-				getWord(reader, id).markAsUnknown()
+				getRequiredWord(reader, id).markAsUnknown()
 				uow.readers.save(reader)
 			})
 		},

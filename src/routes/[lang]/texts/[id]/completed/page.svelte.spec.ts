@@ -61,6 +61,27 @@ describe('completion summary', () => {
 		return { services: servicesRef }
 	}
 
+	it('shows a not-found state instead of crashing when the Text is missing', async () => {
+		mockPageParams.id = 'missing'
+		let resolveReady!: () => void
+		const ready = new Promise<void>((resolve) => {
+			resolveReady = resolve
+		})
+
+		render(TestRuntime, {
+			props: {
+				component: Page,
+				setup: async () => {
+					resolveReady()
+				},
+			},
+		})
+		await ready
+		flushSync()
+
+		await expect.element(pageTest.getByText('Text not found.')).toBeVisible()
+	})
+
 	it('shows a not completed yet state when visiting a never-completed text', async () => {
 		await renderSummaryPage('hola amigo')
 
