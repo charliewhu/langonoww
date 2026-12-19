@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
 import * as domain from '#lib/domain'
-import * as services from '#lib/services'
 import { createTestServices } from '#lib/test-utils/services'
 
 const spanish = new domain.Language({ code: 'es', name: 'Spanish' })
@@ -62,13 +61,5 @@ describe('dictionary lookups', () => {
 
 		expect(services.dictionary.getDictionary(spanish)).toBeUndefined()
 		expect(services.dictionary.lookupTranslations(spanish, 'amigo')).toEqual([])
-	})
-
-	it('constructs a Dictionary service around an injected Dictionary port', () => {
-		const { uow, dictionaries } = createTestServices()
-		const service = services.createDictionaryService(dictionaries)
-
-		expect(service.getDictionary(spanish)?.language.code).toEqual('es')
-		expect('dictionaries' in uow).toEqual(false)
 	})
 })

@@ -75,6 +75,7 @@
 		"#lib/dictionary/seed": "./src/lib/dictionary/seed.ts",
 		"#lib/routing/redirect": "./src/lib/routing/redirect.ts",
 		"#lib/test-utils/dictionary": "./src/lib/test-utils/dictionary.ts",
+		"#lib/test-utils/indexedDb": "./src/lib/test-utils/indexedDb.ts",
 		"#lib/test-utils/services": "./src/lib/test-utils/services.ts",
 		"#lib/test-utils/uow": "./src/lib/test-utils/uow.ts",
 		"#lib/assets/favicon.svg": "./src/lib/assets/favicon.svg",

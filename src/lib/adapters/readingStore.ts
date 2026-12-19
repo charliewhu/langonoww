@@ -24,7 +24,7 @@ export const readingTablesSchema = {
 		firstCompletedAt: { type: 'number' },
 		lastCompletedAt: { type: 'number' },
 		completionCount: { type: 'number', default: 0 },
-		lastNewlyKnownWordIds: { type: 'string' },
+		lastNewlyKnownWordIds: { type: 'string', default: '[]' },
 	},
 	text_words: {
 		text: { type: 'string' },

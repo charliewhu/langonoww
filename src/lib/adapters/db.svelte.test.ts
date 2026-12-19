@@ -11,8 +11,7 @@ import { createTestUow } from '#lib/test-utils/uow'
 import { createTextService, createWordService } from '#lib/services'
 import type { SpanishDictionarySeed } from '#lib/dictionary/conversion'
 import { createSpanishDictionarySeed, dictionaryFixtureEntries } from '#lib/test-utils/dictionary'
-
-type RawTables = Record<string, Record<string, unknown>>
+import { readRawTables, type RawTables } from '#lib/test-utils/indexedDb'
 
 const databases = new Set<string>()
 
@@ -61,33 +60,7 @@ function seedRawTables(databaseName: string, tables: RawTables) {
 	})
 }
 
-function readRawTables(databaseName: string) {
-	return new Promise<RawTables>((resolve, reject) => {
-		const request = indexedDB.open(databaseName)
-		request.onerror = () => reject(request.error)
-		request.onsuccess = () => {
-			const db = request.result
-			const transaction = db.transaction(['t'], 'readonly')
-			const getAll = transaction.objectStore('t').getAll()
-			let entries: [string, Record<string, unknown>][] = []
-			getAll.onsuccess = () => {
-				entries = (getAll.result as Array<{ k: string; v: Record<string, unknown> }>).map(
-					(row) => [row.k, row.v] as const,
-				)
-			}
-			transaction.oncomplete = () => {
-				db.close()
-				resolve(Object.fromEntries(entries))
-			}
-			transaction.onerror = transaction.onabort = () => {
-				db.close()
-				reject(getAll.error ?? transaction.error)
-			}
-		}
-	})
-}
-
-function snapshotTables(tables: unknown) {
+function cloneTables(tables: unknown) {
 	return JSON.parse(JSON.stringify(tables)) as unknown
 }
 
@@ -101,6 +74,7 @@ const readingTables: RawTables = {
 			title: 'title',
 			content: 'hola amigo',
 			completionCount: 0,
+			lastNewlyKnownWordIds: '[]',
 		},
 	},
 	words: { 'word-hola': { reader: '1:es', name: 'hola', status: 'known', seen: 4 } },
@@ -275,7 +249,7 @@ describe('persisted reading and Dictionary stores', () => {
 				loadSeed: async () => firstSeed,
 			}),
 		)
-		const readingBefore = snapshotTables(first.store.getTables())
+		const readingBefore = cloneTables(first.store.getTables())
 		expect(first.dictionaryStore.getRowCount('dictionary_entries')).toEqual(1)
 		expect(first.dictionaryStore.getRow('dictionary_entries', 'es:hola:interj')).toBeDefined()
 
@@ -298,7 +272,7 @@ describe('persisted reading and Dictionary stores', () => {
 		expect(
 			second.dictionaryStore.getCell('dictionary_entries', 'es:amigo:n', 'translations'),
 		).toEqual(JSON.stringify(['pal']))
-		expect(snapshotTables(second.store.getTables())).toEqual(readingBefore)
+		expect(cloneTables(second.store.getTables())).toEqual(readingBefore)
 		expect(Object.keys(await readRawTables(readingDb)).sort()).toEqual(readingTableNames)
 	})
 
@@ -314,7 +288,7 @@ describe('persisted reading and Dictionary stores', () => {
 				loadSeed: async () => seed,
 			}),
 		)
-		const dictionaryBefore = snapshotTables(dictionaryStore.getTables())
+		const dictionaryBefore = cloneTables(dictionaryStore.getTables())
 		const { uow } = createTestUow(store, dictionaryStore, persist)
 		const writtenDatabases: string[] = []
 		const originalPut = IDBObjectStore.prototype.put
