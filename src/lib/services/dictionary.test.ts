@@ -17,6 +17,14 @@ describe('dictionary lookups', () => {
 		])
 	})
 
+	it('resolves word forms to their Dictionary entry', () => {
+		const { services } = createTestServices()
+
+		expect(
+			services.dictionary.lookupTranslations(spanish, 'amigos').map((t) => t.format()),
+		).toEqual(['friend (n)'])
+	})
+
 	it('returns the Dictionary entry Translation values on every lookup without reconstructing them', () => {
 		const { services } = createTestServices()
 		const dictionary = services.dictionary.getDictionary(spanish)!

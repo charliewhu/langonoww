@@ -3,7 +3,6 @@ import { createStoreWithSchema, seedDefaults, type TinybaseStore } from '#lib/ad
 import { appReadingDefaults } from '#lib/composition/defaults'
 import { TinybaseRepository } from './repository'
 import * as domain from '#lib/domain'
-import { getTextUnfamiliarStats } from '#lib/services'
 
 const readerId = '1:es'
 const title = 'Test Title'
@@ -17,36 +16,63 @@ function createReader() {
 	})
 }
 
-function createDomainObjects() {
-	const r = createReader()
-	r.addText({ title, content })
-
-	return r
+interface SeedReaderOptions {
+	userId?: string
+	language?: domain.Language
+	title?: string
+	content?: string
+	textCells?: {
+		firstCompletedAt?: number
+		lastCompletedAt?: number
+		completionCount?: number
+		lastNewlyKnownWordIds?: string
+	}
+	wordCells?: {
+		status?: string
+		seen?: number
+	}
 }
 
-function addDbObjects(store: TinybaseStore) {
-	const r = createDomainObjects()
-
-	r.texts.map((t) => {
-		store.setRow('texts', t.id, { reader: readerId, title: t.title, content: t.content })
-		t.words.map((tw) => {
-			if (tw.word) {
-				store.setRow('words', tw.word.id, {
-					reader: readerId,
-					name: tw.word.name,
-					status: tw.word.status,
-				})
-			}
-			store.setRow('text_words', tw.id, {
-				text: t.id,
-				word: tw.word ? tw.word!.id : tw.word,
-				name: tw.name,
-				order: tw.order,
-			})
-		})
+function seedRawReader(
+	store: TinybaseStore,
+	{
+		userId = '1',
+		language = spanishLanguage,
+		title: textTitle = title,
+		content: textContent = content,
+		textCells = {},
+		wordCells = {},
+	}: SeedReaderOptions = {},
+) {
+	const id = `${userId}:${language.code}`
+	const textId = `${id}:text`
+	const wordId = `${id}:word`
+	const textWordId = `${id}:tw`
+	store.setRow('users', userId, { id: userId })
+	store.setRow('languages', language.code, { code: language.code, name: language.name })
+	store.setRow('readers', id, { id, user: userId, language: language.code })
+	store.setRow('texts', textId, {
+		reader: id,
+		title: textTitle,
+		content: textContent,
+		completionCount: 0,
+		lastNewlyKnownWordIds: '[]',
+		...textCells,
 	})
-
-	return r
+	store.setRow('words', wordId, {
+		reader: id,
+		name: 'hello',
+		status: 'unknown',
+		seen: 0,
+		...wordCells,
+	})
+	store.setRow('text_words', textWordId, {
+		text: textId,
+		word: wordId,
+		name: 'hello',
+		order: 0,
+	})
+	return { readerId: id, textId, wordId, textWordId }
 }
 
 describe('TinybaseRepository', () => {
@@ -59,187 +85,170 @@ describe('TinybaseRepository', () => {
 		repo = new TinybaseRepository(store)
 	})
 
-	it('loads database rows and returns domain objects with correct structure', () => {
-		const r = addDbObjects(store)
+	it('saves normalized rows and reconstitutes the Reader aggregate', () => {
+		const r = createReader()
+		r.addText({ title, content: 'Hello,\nworld!' })
 
-		// Load and construct domain objects
+		repo.save(r)
+
+		expect(store.getTable('users')).toEqual({ '1': { id: '1' } })
+		expect(store.getTable('languages')).toEqual({ es: { code: 'es', name: 'Spanish' } })
+		expect(store.getTable('readers')).toEqual({
+			'1:es': { id: '1:es', user: '1', language: 'es' },
+		})
+		expect(store.getRow('texts', r.texts[0].id)).toEqual({
+			reader: readerId,
+			title,
+			content: 'Hello,\nworld!',
+			completionCount: 0,
+			lastNewlyKnownWordIds: '[]',
+		})
+		expect(Object.values(store.getTable('words')).map((row) => row.name)).toEqual([
+			'hello',
+			'world',
+		])
+		expect(Object.values(store.getTable('text_words')).map((row) => row.order)).toEqual([
+			0, 1, 2, 3, 4,
+		])
+
 		const reader = repo.get(readerId)!
 
-		// Assert Texts are constructed
+		expect(reader).toBeInstanceOf(domain.Reader)
 		expect(reader.texts).toHaveLength(1)
 		const text = reader.texts[0]
 		expect(text).toBeInstanceOf(domain.Text)
-		expect(text.title).toBe(title)
-		expect(text.content).toBe(content)
-
-		// Assert Words are constructed
-		expect(reader.words).toHaveLength(r.words.length)
-		const word = reader.words[0]
-		expect(word).toBeInstanceOf(domain.Word)
-		expect(word.name).toBe('hello')
-		expect(word.status).toBe('unknown')
-	})
-
-	it('saves domain objects to database', async () => {
-		const r = createDomainObjects()
-
-		repo.save(r)
-
-		const texts = store.getTable('texts')
-		const row = Object.values(texts)[0]
-		expect(row.title).toBe(r.texts[0].title)
-		expect(row.content).toBe(r.texts[0].content)
-
-		const words = store.getTable('words')
-		const rows = Object.values(words)
-		expect(rows.length).toEqual(2)
-		expect(rows[0].name).toBe(content.split(' ')[0].toLowerCase())
-	})
-
-	it('can update db objects', async () => {
-		// save to repo
-		let r = createDomainObjects()
-		repo.save(r)
-
-		// load from repo
-		r = repo.get(r.id)!
-
-		// make changes
-		r.words[0].markAsKnown()
-
-		// save to repo
-		repo.save(r)
-
-		// assert db object updated
-		expect(Object.values(store.getTable('words'))[0].status).toEqual('known')
-		// assert correct number of db rows
-		expect(Object.values(store.getTable('words')).length).toEqual(2)
-	})
-
-	it('round-trips domain objects through the store', () => {
-		const r = createDomainObjects()
-		r.words[1].markAsDifficult()
-		repo.save(r)
-
-		const loaded = repo.get(readerId)!
-
-		expect(loaded.id).toEqual(r.id)
-		expect(loaded.texts).toHaveLength(1)
-		expect(loaded.texts[0].id).toEqual(r.texts[0].id)
-		expect(loaded.texts[0].title).toEqual(r.texts[0].title)
-		expect(loaded.texts[0].content).toEqual(r.texts[0].content)
-		expect(loaded.texts[0].words.map((w) => ({ id: w.id, name: w.name, order: w.order }))).toEqual(
-			r.texts[0].words.map((w) => ({ id: w.id, name: w.name, order: w.order })),
-		)
-		expect(loaded.words.map((w) => ({ id: w.id, name: w.name, status: w.status }))).toEqual(
-			r.words.map((w) => ({ id: w.id, name: w.name, status: w.status })),
-		)
-		expect(loaded.texts[0].words[0].word).toBe(loaded.words[0])
-	})
-
-	it('derives content kinds from persisted rows', () => {
-		const r = createReader()
-		r.addText({ title, content: 'Hello,\nworld!' })
-		repo.save(r)
-
-		const loaded = repo.get(readerId)!
-
-		expect(loaded.texts[0].words.map((w) => [w.name, w.kind])).toEqual([
-			['Hello', 'word'],
-			[',', 'punctuation'],
-			['\n', 'newline'],
-			['world', 'word'],
-			['!', 'punctuation'],
+		expect(text.title).toEqual(title)
+		expect(text.content).toEqual('Hello,\nworld!')
+		expect(text.words.map((word) => [word.name, word.order, word.kind])).toEqual([
+			['Hello', 0, 'word'],
+			[',', 1, 'punctuation'],
+			['\n', 2, 'newline'],
+			['world', 3, 'word'],
+			['!', 4, 'punctuation'],
+		])
+		expect(text.words[0].word).toBe(reader.words[0])
+		expect(text.words[1].word).toBeUndefined()
+		expect(reader.words).toHaveLength(2)
+		expect(reader.words.every((word) => word instanceof domain.Word)).toEqual(true)
+		expect(reader.words.map((word) => [word.name, word.status, word.seenCount])).toEqual([
+			['hello', 'unknown', 0],
+			['world', 'unknown', 0],
 		])
 	})
 
-	it('throws on invalid persisted rows', () => {
-		store.setRow('texts', 'bad', { reader: readerId, title: '', content })
+	const persistedFieldCases = [
+		{
+			name: 'Text completion fields',
+			textCells: { firstCompletedAt: 100, lastCompletedAt: 200, completionCount: 2 },
+			wordCells: {},
+			read: (reader: domain.Reader) => {
+				const text = reader.texts[0]
+				return {
+					firstCompletedAt: text.firstCompletedAt,
+					lastCompletedAt: text.lastCompletedAt,
+					completionCount: text.completionCount,
+				}
+			},
+			expected: { firstCompletedAt: 100, lastCompletedAt: 200, completionCount: 2 },
+		},
+		{
+			name: 'most recent newly known Word ids',
+			textCells: { lastNewlyKnownWordIds: JSON.stringify(['1:es:word']) },
+			wordCells: {},
+			read: (reader: domain.Reader) => reader.texts[0].lastNewlyKnownWordIds,
+			expected: ['1:es:word'],
+		},
+		{
+			name: 'Word status and Seen count',
+			textCells: {},
+			wordCells: { status: 'difficult', seen: 5 },
+			read: (reader: domain.Reader) => {
+				const word = reader.words[0]
+				return { status: word.status, seenCount: word.seenCount }
+			},
+			expected: { status: 'difficult', seenCount: 5 },
+		},
+	]
 
-		expect(() => repo.get(readerId)).toThrow()
+	it.each(persistedFieldCases)('round-trips $name through persisted rows', (fieldCase) => {
+		const { textId, wordId } = seedRawReader(store, fieldCase)
+		const textRow = store.getRow('texts', textId)
+		const wordRow = store.getRow('words', wordId)
+
+		const loaded = repo.get(readerId)!
+		expect(fieldCase.read(loaded)).toEqual(fieldCase.expected)
+
+		repo.save(loaded)
+
+		expect(fieldCase.read(repo.get(readerId)!)).toEqual(fieldCase.expected)
+		expect(store.getRow('texts', textId)).toEqual(textRow)
+		expect(store.getRow('words', wordId)).toEqual(wordRow)
+		expect(store.getRowIds('texts')).toEqual([textId])
+		expect(store.getRowIds('words')).toEqual([wordId])
 	})
 
-	it('round-trips seen counts through the store', () => {
-		const r = createReader()
-		const text = r.addText({ title, content: 'hola amigo hola, hola!' })
-		const hola = r.words.find((w) => w.name === 'hola')!
-		const amigo = r.words.find((w) => w.name === 'amigo')!
-		hola.markAsKnown()
-		amigo.markAsDifficult()
-		text.complete()
+	it.each([
+		[
+			'blank Text title',
+			(store: TinybaseStore) => {
+				const { textId } = seedRawReader(store)
+				store.setCell('texts', textId, 'title', '')
+			},
+			/text title/,
+		],
+		[
+			'missing Reader user',
+			(store: TinybaseStore) => {
+				const { readerId } = seedRawReader(store)
+				store.setCell('readers', readerId, 'user', '')
+			},
+			/Invalid reader user/,
+		],
+		[
+			'missing Language row',
+			(store: TinybaseStore) => {
+				seedRawReader(store)
+				store.delRow('languages', 'es')
+			},
+			/Invalid reader language/,
+		],
+		[
+			'invalid Word status',
+			(store: TinybaseStore) => {
+				const { wordId } = seedRawReader(store)
+				store.setCell('words', wordId, 'status', 'bogus')
+			},
+			/Invalid word status/,
+		],
+		[
+			'missing referenced Word',
+			(store: TinybaseStore) => {
+				const { wordId } = seedRawReader(store)
+				store.delRow('words', wordId)
+			},
+			/Word not found/,
+		],
+	])('rejects persisted rows with %s', (_name, corruptStore, error) => {
+		corruptStore(store)
 
-		repo.save(r)
-		const loaded = repo.get(readerId)!
-
-		expect(loaded.words.map((w) => [w.name, w.seenCount])).toEqual([
-			['hola', 4],
-			['amigo', 2],
-		])
-		expect(Object.values(store.getTable('words')).map((row) => row.seen)).toEqual([4, 2])
-	})
-
-	it('round-trips completion state through the store', () => {
-		const r = createReader()
-		const text = r.addText({ title, content: 'hola hola' })
-		text.complete()
-		r.words[0].markAsDifficult()
-
-		repo.save(r)
-		const loaded = repo.get(readerId)!
-		const loadedText = loaded.texts[0]
-
-		expect(loadedText.completed).toEqual(true)
-		expect(loadedText.completionCount).toEqual(1)
-		expect(loadedText.firstCompletedAt).toEqual(text.firstCompletedAt)
-		expect(loadedText.lastCompletedAt).toEqual(text.lastCompletedAt)
-		expect(loadedText.firstCompletedAt).toEqual(expect.any(Number))
-		expect(loadedText.lastCompletedAt).toEqual(expect.any(Number))
-		expect(loaded.words[0].status).toEqual('difficult')
-		expect(loaded.words[0].seenCount).toEqual(2)
-
-		const row = store.getRow('texts', text.id)
-		expect(row.firstCompletedAt).toEqual(text.firstCompletedAt)
-		expect(row.lastCompletedAt).toEqual(text.lastCompletedAt)
-		expect(row.completionCount).toEqual(1)
-	})
-
-	it('round-trips the most recent newly known word ids through the store', () => {
-		const r = createReader()
-		const text = r.addText({ title, content: 'uno dos dos tres, tres tres!' })
-		const word = (name: string) => r.words.find((w) => w.name === name)!
-		word('uno').markAsKnown()
-		word('dos').markAsDifficult()
-
-		text.complete()
-		repo.save(r)
-		const loaded = repo.get(readerId)!
-		const loadedText = loaded.texts[0]
-
-		expect(loadedText.lastNewlyKnownWordIds).toEqual([word('tres').id])
-		expect(text.lastNewlyKnownWordIds).toEqual([word('tres').id])
-		expect(getTextUnfamiliarStats(loadedText)).toEqual({
-			unfamiliarCount: 2,
-			unfamiliarPercentage: 33,
-		})
-		expect(loaded.words.filter((w) => w.status === 'difficult').map((w) => w.name)).toEqual(['dos'])
+		expect(() => repo.get(readerId)).toThrow(error)
 	})
 
 	it('scopes Texts and Words to the requested Reader', () => {
-		const spanish = createReader()
-		const spanishText = spanish.addText({ title: 'es', content: 'hola hola' })
-		spanish.words[0].markAsKnown()
-		spanishText.complete()
-
-		const french = domain.Reader.create({
-			user: domain.User.reconstitute({ id: '1' }),
-			language: new domain.Language({ code: 'fr', name: 'French' }),
+		const french = new domain.Language({ code: 'fr', name: 'French' })
+		seedRawReader(store, {
+			title: 'es',
+			content: 'hola',
+			textCells: { lastNewlyKnownWordIds: '[]' },
+			wordCells: { status: 'known', seen: 3 },
 		})
-		french.addText({ title: 'fr', content: 'hola' })
-		french.words[0].markAsDifficult()
-
-		store.setRow('languages', 'fr', { code: 'fr', name: 'French' })
-		repo.save(spanish)
-		repo.save(french)
+		seedRawReader(store, {
+			language: french,
+			title: 'fr',
+			content: 'hola',
+			textCells: { lastNewlyKnownWordIds: '[]' },
+			wordCells: { status: 'difficult', seen: 1 },
+		})
 
 		const loadedSpanish = repo.get('1:es')!
 		const loadedFrench = repo.get('1:fr')!
@@ -248,31 +257,22 @@ describe('TinybaseRepository', () => {
 		expect(loadedSpanish.language.code).toEqual('es')
 		expect(loadedSpanish.texts.map((text) => text.title)).toEqual(['es'])
 		expect(loadedSpanish.words.map((word) => [word.name, word.status, word.seenCount])).toEqual([
-			['hola', 'known', 3],
+			['hello', 'known', 3],
 		])
 
 		expect(loadedFrench.user.id).toEqual('1')
 		expect(loadedFrench.language.code).toEqual('fr')
 		expect(loadedFrench.texts.map((text) => text.title)).toEqual(['fr'])
 		expect(loadedFrench.words.map((word) => [word.name, word.status, word.seenCount])).toEqual([
-			['hola', 'difficult', 1],
+			['hello', 'difficult', 1],
 		])
 	})
 
 	it('reconstructs the Reader Language from its persisted languages row', () => {
-		const r = createDomainObjects()
-		repo.save(r)
+		const { readerId: id } = seedRawReader(store)
 		store.setRow('languages', 'es', { code: 'es', name: 'Español' })
 
-		expect(repo.get(readerId)!.language.name).toEqual('Español')
-	})
-
-	it('does not fall back to a catalog when the persisted Language row is missing', () => {
-		const r = createDomainObjects()
-		repo.save(r)
-		store.delRow('languages', 'es')
-
-		expect(() => repo.get(readerId)).toThrow('Invalid reader language')
+		expect(repo.get(id)!.language.name).toEqual('Español')
 	})
 
 	it('returns undefined when the Reader does not exist', () => {

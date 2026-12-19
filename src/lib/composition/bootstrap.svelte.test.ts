@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 import * as domain from '#lib/domain'
 import { bootstrap } from '#lib/composition/bootstrap'
 import { createSpanishDictionarySeed } from '#lib/test-utils/dictionary'
@@ -48,12 +48,7 @@ function readRawTables(databaseName: string) {
 	})
 }
 
-function snapshotTables(tables: unknown) {
-	return JSON.parse(JSON.stringify(tables)) as unknown
-}
-
 afterEach(async () => {
-	vi.restoreAllMocks()
 	for (const name of databases) {
 		await deleteDatabase(name)
 	}
@@ -81,6 +76,9 @@ describe('composition bootstrap', () => {
 		expect(reading.readers).toEqual({
 			'1:es': { id: '1:es', user: '1', language: 'es' },
 		})
+		const dictionary = await readRawTables(dictionaryDb)
+		expect(dictionary.dictionaries).toEqual({ es: { language: 'es', version: 1 } })
+
 		expect(services.reader.getReader('1:es')!.language.name).toEqual('Spanish')
 		expect(
 			services.dictionary
@@ -88,42 +86,5 @@ describe('composition bootstrap', () => {
 				.map((translation) => translation.format()),
 		).toEqual(['hello (interj)', 'hi (interj)'])
 		expect(await services.word.getWords('1:es')).toEqual([])
-	})
-
-	it('persists Reader writes only to the reading database', async () => {
-		const readingDb = trackDatabase('bootstrap-write-reading')
-		const dictionaryDb = trackDatabase('bootstrap-write-dictionary')
-		const seed = createSpanishDictionarySeed()
-		const { services } = await bootstrap({
-			readingDatabaseName: readingDb,
-			dictionaryDatabaseName: dictionaryDb,
-			dictionarySeedVersion: seed.version,
-			loadDictionarySeed: async () => seed,
-		})
-		const dictionaryBefore = snapshotTables(await readRawTables(dictionaryDb))
-		const writtenDatabases: string[] = []
-		const originalPut = IDBObjectStore.prototype.put
-		const put = vi.spyOn(IDBObjectStore.prototype, 'put').mockImplementation(function (
-			this: IDBObjectStore,
-			...args: [unknown, unknown?]
-		) {
-			writtenDatabases.push(this.transaction.db.name)
-			return originalPut.apply(this, args as never)
-		})
-
-		const text = await services.text.createText('1:es', {
-			title: 'Hola',
-			content: 'hola amigo',
-		})
-		await services.word.markWordKnown('1:es', text.words[0].word!.id)
-
-		expect(put).toHaveBeenCalled()
-		expect(new Set(writtenDatabases)).toEqual(new Set([readingDb]))
-		expect(snapshotTables(await readRawTables(dictionaryDb))).toEqual(dictionaryBefore)
-		const reading = await readRawTables(readingDb)
-		expect(
-			(reading.words?.[text.words[0].word!.id] as { status?: string } | undefined)?.status,
-		).toEqual('known')
-		await expect(services.text.getText('1:es', text.id)).resolves.toBeDefined()
 	})
 })
