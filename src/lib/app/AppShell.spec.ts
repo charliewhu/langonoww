@@ -63,4 +63,36 @@ describe('AppShell word counts', () => {
 			.element(pageTest.getByTestId('difficult-words'))
 			.toHaveTextContent('Difficult Words: 1')
 	})
+
+	it('keeps navigation links within the current Language section', async () => {
+		let services: Services | undefined
+		let resolveReady!: () => void
+		const ready = new Promise<void>((resolve) => {
+			resolveReady = resolve
+		})
+
+		render(TestRuntime, {
+			props: {
+				component: AppShellHarness,
+				setup: async (provided: Services) => {
+					services = provided
+					resolveReady()
+				},
+			},
+		})
+		await ready
+		if (!services) throw new Error('Runtime not ready')
+
+		await expect
+			.element(pageTest.getByRole('link', { name: 'Langonow' }))
+			.toHaveAttribute('href', '/es/texts')
+		await pageTest.getByText('Menu').click()
+		flushSync()
+		await expect
+			.element(pageTest.getByRole('link', { name: 'Texts' }))
+			.toHaveAttribute('href', '/es/texts')
+		await expect
+			.element(pageTest.getByRole('link', { name: 'Words' }))
+			.toHaveAttribute('href', '/es/words')
+	})
 })
