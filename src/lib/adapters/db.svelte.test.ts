@@ -210,20 +210,6 @@ describe('persisted reading and Dictionary stores', () => {
 		expect(put).not.toHaveBeenCalled()
 	})
 
-	it('seeds reading defaults and persists them on boot for a fresh database', async () => {
-		const readingDb = trackDatabase('reading')
-
-		const { store } = await openReadingStore(readingStoreOptions(readingDb))
-
-		expect(store.getTable('users')).toEqual(readingTables.users)
-		expect(store.getTable('languages')).toEqual(readingTables.languages)
-		expect(store.getTable('readers')).toEqual(readingTables.readers)
-		const persisted = await readRawTables(readingDb)
-		expect(persisted.users).toEqual(readingTables.users)
-		expect(persisted.languages).toEqual(readingTables.languages)
-		expect(persisted.readers).toEqual(readingTables.readers)
-	})
-
 	it('loads and saves a fresh Dictionary store once and does not seed or save an up-to-date store on boot', async () => {
 		const dictionaryDb = trackDatabase('dictionary')
 		const seed = createSpanishDictionarySeed()
@@ -349,7 +335,6 @@ describe('persisted reading and Dictionary stores', () => {
 		expect(put).toHaveBeenCalled()
 		expect(new Set(writtenDatabases)).toEqual(new Set([readingDb]))
 		expect(dictionaryStore.getTables()).toEqual(dictionaryBefore)
-		expect(snapshotTables(dictionaryStore.getTables())).toEqual(dictionaryBefore)
 		const rawReading = await readRawTables(readingDb)
 		expect(Object.keys(rawReading).sort()).toEqual(readingTableNames)
 		expect(

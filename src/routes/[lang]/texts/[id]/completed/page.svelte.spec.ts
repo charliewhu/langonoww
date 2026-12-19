@@ -111,6 +111,22 @@ describe('completion summary', () => {
 		await expect.element(pageTest.getByTestId('newly-known-word')).toHaveTextContent('tres')
 	})
 
+	it('shows zero newly known and no newly known words when re-completing finds no new Words', async () => {
+		await renderSummaryPage('hola hola', async (services, textId) => {
+			await services.text.completeText('1:es', textId)
+			const text = await services.text.getText('1:es', textId)
+			const hola = text!.words.find((tw) => tw.name === 'hola')!.word!
+			await services.word.markWordDifficult('1:es', hola.id)
+			await services.text.completeText('1:es', textId)
+		})
+
+		await expect.element(pageTest.getByText('0 newly known')).toBeVisible()
+		await expect.element(pageTest.getByText('1 difficult remaining')).toBeVisible()
+		await expect.element(pageTest.getByText('100% unfamiliar')).toBeVisible()
+		await expect.element(pageTest.getByText('No newly known words.')).toBeVisible()
+		await expect.element(pageTest.getByTestId('newly-known-word')).not.toBeInTheDocument()
+	})
+
 	it('keeps historical newly known words while updating live difficult and unfamiliar stats', async () => {
 		const { services } = await renderSummaryPage(
 			'uno dos dos tres, tres tres!',

@@ -24,17 +24,20 @@ alwaysApply: false
 
 ### Browser integration tests: `*.svelte.test.ts`
 
-- Test cross-cutting behaviour in a browser, e.g. reactive state containers, runtime providers, stores, and repositories interacting with reactive browser storage.
+- Test genuinely browser-dependent behaviour in a browser: IndexedDB persistence and database separation, boot save behaviour, seed refresh across databases, reactive read-path updates reaching Svelte consumers, and composition smoke that boots IndexedDB stores.
+- Keep this project slim. In-memory TinyBase adapter and composition plumbing belongs in Node `*.test.ts`; do not add browser specs that need no browser API.
 - Written using `vitest-browser-svelte`.
 
 ### Node tests: `*.test.ts`
 
-- Test pure domain logic and service/repository tests using fakes or in-memory stores, e.g. `src/lib/domain/domain.test.ts`, `src/lib/services/services.test.ts`, `src/lib/adapters/repository.test.ts`.
-- No browser or DOM dependency; use `#lib/test-utils/uow` (or `#lib/*` package imports) fakes where a service/repository seam needs a Unit of Work or store.
+- Test pure domain logic, Services rules over real in-memory adapters, and in-memory TinyBase plumbing (store schema, seeding, repository round-trips, UoW commit/rollback/persist-once and store isolation), e.g. `src/lib/domain/domain.test.ts`, `src/lib/services/services.test.ts`, `src/lib/adapters/db.test.ts`, `src/lib/adapters/repository.test.ts`, `src/lib/adapters/uow.test.ts`.
+- No browser, DOM or IndexedDB dependency; use `#lib/test-utils/uow` (or `#lib/*` package imports) in-memory stores, and failure-injection fakes only where a real in-memory adapter cannot produce the failure.
 
 ## e2e tests
 
 - Belong in the `e2e/` folder and are written using a BDD style (`.feature` files with Playwright steps).
+- Keep e2e capped at ~4–6 critical cross-layer journeys in total: e.g. add Text → read → complete → persists across reload; Word status cycle persists; Dictionary Translation shown; offline persistence. New features do not add e2e unless they introduce a new critical cross-layer journey.
+- Other Reader-visible behaviour goes to route `page.svelte.spec.ts` files: unfamiliar-stat updates, completion summary details, links/back navigation, direct-visit/refresh variations, and routing scenarios.
 - Assume no knowledge of the implementation and interact exclusively through the user interface.
 - Write scenarios in terms of Reader-visible behaviour with as little reference to low-level details as possible.
 - Each scenario sets up its own data through visible UI steps and starts from a clean, independent state. Do not depend on test order or hidden state shared between scenarios (e.g. module-level caches, WeakMaps, or data left over from an earlier scenario).
@@ -50,6 +53,4 @@ alwaysApply: false
 - Avoid hidden cross-scenario state:
   - Prefer: each scenario creates its own Text and Words (e.g. "Given I add content 'summary' 'hola amigo'") and finds the links, rows, and words it needs from visible content.
   - Avoid: storing a URL or id in module state for a later scenario, or relying on a previous scenario's Text or Word status.
-- Direct-visit and refresh coverage is still allowed and encouraged where the behaviour matters:
-  - Reloading a page should keep showing the same visible results (e.g. a Completed badge or completion summary).
-  - Directly visiting a page URL is fine for deep-link or persistence scenarios; after visiting, assert the visible content and feedback rather than the URL form.
+- Reload persistence belongs inside a critical journey (e.g. reload after completing a Text or marking a Word). Direct-visit and refresh variations belong in route page specs, where the page is rendered directly with the required state.

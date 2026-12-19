@@ -10,7 +10,6 @@ import { createReactiveReadingTables } from '#lib/adapters/tinybase'
 import { createUow } from '#lib/adapters/uow'
 import { appReadingDefaults } from '#lib/composition/defaults'
 import type { Services } from '#lib/services'
-import * as domain from '#lib/domain'
 
 function renderRuntime() {
 	const store = createStoreWithSchema()
@@ -21,31 +20,6 @@ function renderRuntime() {
 }
 
 describe('TinybaseRepository reactive read path', () => {
-	it('reads rows through the reactive reading tables', () => {
-		const { uow } = renderRuntime()
-
-		const reader = domain.Reader.create({
-			user: domain.User.reconstitute({ id: '1' }),
-			language: new domain.Language({ code: 'es', name: 'Spanish' }),
-		})
-		reader.addText({ title: 'Reactive', content: 'hello world' })
-		uow.readers.save(reader)
-
-		const loaded = uow.readers.get('1:es')
-		if (!loaded) throw new Error('Reader not loaded')
-
-		expect(loaded.texts).toHaveLength(1)
-		expect(loaded.texts[0].title).toBe('Reactive')
-		expect(loaded.words.map((word) => word.name)).toEqual(['hello', 'world'])
-
-		loaded.words[0].markAsKnown()
-		uow.readers.save(loaded)
-
-		const updated = uow.readers.get('1:es')
-		if (!updated) throw new Error('Reader not loaded')
-		expect(updated.words[0].status).toBe('known')
-	})
-
 	it('reads updates made directly to the store through the reactive reading tables', () => {
 		const { store, uow } = renderRuntime()
 

@@ -1,8 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { page as pageTest } from 'vitest/browser'
+import { page as pageTest, userEvent } from 'vitest/browser'
 import { render } from 'vitest-browser-svelte'
 import { flushSync } from 'svelte'
 
+import '../../../layout.css'
 import Page from './+page.svelte'
 import TestRuntime from '#lib/test-utils/TestRuntime.svelte'
 import type { Services } from '#lib/services'
@@ -186,6 +187,21 @@ describe('text reader', () => {
 		await expect.element(pageTest.getByText('Word status: unknown')).toBeVisible()
 		await expect.element(pageTest.getByText('hello (interj)')).toBeVisible()
 		await expect.element(pageTest.getByText('hi (interj)')).toBeVisible()
+	})
+
+	it('shows the Word tooltip and Translation when a Word receives keyboard focus', async () => {
+		await renderTextPage('hola')
+		;(document.activeElement as HTMLElement | null)?.blur()
+
+		await userEvent.keyboard('{Tab}')
+
+		const word = pageTest.getByRole('button', { name: 'hola' })
+		const tooltip = pageTest.getByRole('tooltip')
+		await expect.element(word).toHaveFocus()
+		await expect.element(tooltip).toBeVisible()
+		await expect.element(tooltip).toHaveStyle('opacity: 1')
+		await expect.element(tooltip.getByText('Word status: unknown')).toBeVisible()
+		await expect.element(tooltip.getByText('hello (interj)')).toBeVisible()
 	})
 
 	it('orders Translation lines by ranked matches, keeps them distinct and caps them at five', async () => {
