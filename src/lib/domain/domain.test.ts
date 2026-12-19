@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest'
+import { describe, it, expect, expectTypeOf, vi } from 'vitest'
 import * as domain from '#lib/domain'
 
 const createSpanish = () => new domain.Language({ code: 'es', name: 'Spanish' })
@@ -63,6 +63,20 @@ describe('Reader', () => {
 				language: createSpanish(),
 			}),
 		).not.toThrow()
+	})
+
+	it('exposes read-only collections through getters', () => {
+		const reader = createReader()
+		const text = reader.addText({ title: 'title', content: 'hola' })
+
+		expectTypeOf(reader.texts).toEqualTypeOf<readonly domain.Text[]>()
+		expectTypeOf(reader.words).toEqualTypeOf<readonly domain.Word[]>()
+		expectTypeOf(text.words).toEqualTypeOf<readonly domain.TextWord[]>()
+		expectTypeOf(text.lastNewlyKnownWordIds).toEqualTypeOf<readonly string[]>()
+		expect(reader.texts).toHaveLength(1)
+		expect(reader.words).toHaveLength(1)
+		expect(text.words).toHaveLength(1)
+		expect(text.lastNewlyKnownWordIds).toEqual([])
 	})
 
 	it('reuses one Word for repeated occurrences and ignores non-word content', () => {
