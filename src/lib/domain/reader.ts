@@ -154,8 +154,8 @@ export class Text {
 		words,
 		firstCompletedAt,
 		lastCompletedAt,
-		completionCount = 0,
-		lastNewlyKnownWordIds = [],
+		completionCount,
+		lastNewlyKnownWordIds,
 	}: {
 		id: string
 		title: string
@@ -163,8 +163,8 @@ export class Text {
 		words: readonly TextWord[]
 		firstCompletedAt?: number
 		lastCompletedAt?: number
-		completionCount?: number
-		lastNewlyKnownWordIds?: readonly string[]
+		completionCount: number
+		lastNewlyKnownWordIds: readonly string[]
 	}) {
 		if (!Number.isInteger(completionCount) || completionCount < 0) {
 			throw new Error('Invalid text completion count')
@@ -203,7 +203,14 @@ export class Text {
 		validation.assertArray(words, 'text words')
 		if (!words.every((word) => word instanceof TextWord)) throw new Error('Invalid text words')
 
-		return new Text({ id, title, content, words })
+		return new Text({
+			id,
+			title,
+			content,
+			words,
+			completionCount: 0,
+			lastNewlyKnownWordIds: [],
+		})
 	}
 
 	static reconstitute({
@@ -213,8 +220,8 @@ export class Text {
 		words,
 		firstCompletedAt,
 		lastCompletedAt,
-		completionCount = 0,
-		lastNewlyKnownWordIds = [],
+		completionCount,
+		lastNewlyKnownWordIds,
 	}: {
 		id: string
 		title: string
@@ -222,8 +229,8 @@ export class Text {
 		words: readonly TextWord[]
 		firstCompletedAt?: number
 		lastCompletedAt?: number
-		completionCount?: number
-		lastNewlyKnownWordIds?: readonly string[]
+		completionCount: number
+		lastNewlyKnownWordIds: readonly string[]
 	}) {
 		validation.assertNonEmptyString(id, 'text id')
 		validation.assertNonEmptyString(title, 'text title')
@@ -367,12 +374,12 @@ export class Word {
 		id,
 		name,
 		status,
-		seenCount = 0,
+		seenCount,
 	}: {
 		id: string
 		name: string
 		status: WordStatus
-		seenCount?: number
+		seenCount: number
 	}) {
 		if (!Number.isInteger(seenCount) || seenCount < 0) throw new Error('Invalid word seen count')
 
@@ -386,19 +393,19 @@ export class Word {
 		validation.assertNonEmptyString(id, 'word id')
 		validation.assertNonEmptyString(name, 'word name')
 
-		return new Word({ id, name, status: 'unknown' })
+		return new Word({ id, name, status: 'unknown', seenCount: 0 })
 	}
 
 	static reconstitute({
 		id,
 		name,
 		status,
-		seenCount = 0,
+		seenCount,
 	}: {
 		id: string
 		name: string
 		status: WordStatus
-		seenCount?: number
+		seenCount: number
 	}) {
 		validation.assertNonEmptyString(id, 'word id')
 		validation.assertNonEmptyString(name, 'word name')

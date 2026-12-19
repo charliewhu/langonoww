@@ -32,7 +32,7 @@ Given('I add content {string} {string}', async ({ page }, title: string, content
 	await page.getByLabel('Title').fill(title)
 	await page.getByLabel('Content').fill(content)
 	await page.getByRole('button', { name: 'Create' }).click()
-	await expect(page).toHaveURL(/\/es\/texts$/)
+	await expect(page.getByRole('link', { name: title, exact: true })).toBeVisible()
 })
 
 Then('{string} appears in the list', async ({ page }, title: string) => {
@@ -41,18 +41,12 @@ Then('{string} appears in the list', async ({ page }, title: string) => {
 	await expect(page.getByRole('listitem').filter({ hasText: title })).toBeVisible()
 })
 
-When('I click {string}', async ({ page }, name: string) => {
-	const target = page
-		.getByRole('link', { name, exact: true })
-		.or(page.getByRole('button', { name, exact: true }))
-		.first()
-	await target.waitFor()
-	const isLink = await target.evaluate((element) => element.tagName === 'A')
-	const currentUrl = page.url()
-	await target.click()
-	if (isLink && page.url() === currentUrl) {
-		await page.waitForURL((url) => url.href !== currentUrl)
-	}
+When('I click the link {string}', async ({ page }, name: string) => {
+	await page.getByRole('link', { name, exact: true }).click()
+})
+
+When('I click the button {string}', async ({ page }, name: string) => {
+	await page.getByRole('button', { name, exact: true }).click()
 })
 
 When('I complete the text', async ({ page }) => {

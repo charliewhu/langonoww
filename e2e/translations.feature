@@ -8,7 +8,7 @@ Feature: Spanish Word translations
 
 	Scenario: Hovering a translated Word shows its Translation alongside its Word status
 		Given I add content 'greeting' 'hola'
-		When I click 'greeting'
+		When I click the link 'greeting'
 		And I hover over the word 'hola'
 		Then the tooltip for 'hola' is visible
 		And the tooltip for 'hola' shows 'Word status: unknown'

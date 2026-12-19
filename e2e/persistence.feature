@@ -12,5 +12,5 @@ Feature: Offline persistence
 		Then 'offline' appears in the list
 		When I reload
 		Then 'offline' appears in the list
-		When I click 'offline'
+		When I click the link 'offline'
 		Then 'hola amigo' is visible
