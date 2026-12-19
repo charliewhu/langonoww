@@ -47,6 +47,34 @@ function createSpanishDictionary() {
 	return domain.Dictionary.reconstitute({ language: spanish, entries })
 }
 
+function createItalianDictionary() {
+	const italian = new domain.Language({ code: 'it', name: 'Italian' })
+	const entries = [
+		domain.DictionaryEntry.create({
+			headword: 'uomo',
+			partOfSpeech: 'n',
+			frequency: 0,
+			translations: translations('n', 'man'),
+			forms: ['uomo', 'uomini'],
+		}),
+		domain.DictionaryEntry.create({
+			headword: 'acqua',
+			partOfSpeech: 'n',
+			frequency: 0,
+			translations: translations('n', 'water'),
+			forms: ['acqua'],
+		}),
+		domain.DictionaryEntry.create({
+			headword: "l'uomo",
+			partOfSpeech: 'n',
+			frequency: 0,
+			translations: translations('n', 'the man'),
+			forms: ["l'uomo"],
+		}),
+	]
+	return domain.Dictionary.reconstitute({ language: italian, entries })
+}
+
 describe('Dictionary', () => {
 	it('is owned by its Language', () => {
 		const dictionary = createSpanishDictionary()
@@ -143,6 +171,40 @@ describe('Dictionary', () => {
 		expect(dictionary.lookup('')).toEqual([])
 		expect(dictionary.lookup('desconocido')).toEqual([])
 		expect(reads).toEqual({ headword: 0, forms: 0 })
+	})
+
+	it('falls back to the suffix after a straight apostrophe when exact lookup misses', () => {
+		const dictionary = createItalianDictionary()
+		const matches = dictionary.lookup("dell'acqua")
+
+		expect(matches.map((entry) => entry.headword)).toEqual(['acqua'])
+		expect(
+			matches.flatMap((entry) => entry.translations.map((translation) => translation.text)),
+		).toEqual(['water'])
+	})
+
+	it('falls back to the suffix after a curly apostrophe when exact lookup misses', () => {
+		const dictionary = createItalianDictionary()
+		const matches = dictionary.lookup('dell’acqua')
+
+		expect(matches.map((entry) => entry.headword)).toEqual(['acqua'])
+		expect(matches[0].translations.map((translation) => translation.text)).toEqual(['water'])
+	})
+
+	it('prefers an exact match containing an apostrophe over the apostrophe suffix', () => {
+		const dictionary = createItalianDictionary()
+		const matches = dictionary.lookup("l'uomo")
+
+		expect(matches.map((entry) => entry.headword)).toEqual(["l'uomo"])
+		expect(matches[0].translations.map((translation) => translation.text)).toEqual(['the man'])
+	})
+
+	it('returns no entries when neither exact lookup nor apostrophe fallback matches', () => {
+		const dictionary = createItalianDictionary()
+
+		expect(dictionary.lookup("l'sconosciuto")).toEqual([])
+		expect(dictionary.lookup('sconosciuto')).toEqual([])
+		expect(dictionary.lookup("uomo'")).toEqual([])
 	})
 
 	it('rejects invalid entries', () => {
