@@ -50,6 +50,17 @@ When set to `yes`, PRs run through the same labels and states as issues, using t
 
 GitHub shares one number space across issues and PRs, so a bare `#42` may be either: resolve with `gh pr view 42` and fall back to `gh issue view 42`.
 
+## Merging pull requests
+
+`main` requires the CI `test` check to pass before merge. Wait for required checks before merging:
+
+```sh
+gh pr checks <pr> --watch
+gh pr merge <pr>
+```
+
+Never merge while required checks are pending or failed, and never use `--admin` to bypass them. If auto-merge is enabled, only enable it when the PR will wait for required checks to pass.
+
 ## When a skill says "publish to the issue tracker"
 
 Create a GitHub issue.
