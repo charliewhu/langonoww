@@ -2,6 +2,7 @@ import * as domain from '#lib/domain'
 
 const supportedLanguageList: readonly domain.Language[] = [
 	new domain.Language({ code: 'es', name: 'Spanish' }),
+	new domain.Language({ code: 'it', name: 'Italian' }),
 ]
 
 export const DEFAULT_USER = domain.User.reconstitute({ id: '1' })

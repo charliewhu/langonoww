@@ -11,15 +11,20 @@ import {
 import { languageScope } from './languageScope'
 
 describe('app supported Languages', () => {
-	it('exposes Spanish as the supported Language', () => {
+	it('exposes Spanish and Italian as the supported Languages', () => {
 		expect(
 			supportedLanguages().map((language) => ({
 				code: language.code,
 				name: language.name,
 			})),
-		).toEqual([{ code: 'es', name: 'Spanish' }])
+		).toEqual([
+			{ code: 'es', name: 'Spanish' },
+			{ code: 'it', name: 'Italian' },
+		])
 		expect(findLanguage('es')).toBeInstanceOf(Language)
 		expect(findLanguage('es')?.name).toEqual('Spanish')
+		expect(findLanguage('it')).toBeInstanceOf(Language)
+		expect(findLanguage('it')?.name).toEqual('Italian')
 		expect(findLanguage('fr')).toBeUndefined()
 	})
 
@@ -33,11 +38,16 @@ describe('app supported Languages', () => {
 
 describe('languageScope', () => {
 	it('supplies the concrete supported Language for the requested route code', () => {
-		const scope = languageScope('es')
+		const spanish = languageScope('es')
+		expect(spanish.language).toBe(DEFAULT_LANGUAGE)
+		expect(spanish.languageCode).toEqual('es')
+		expect(spanish.readerId).toEqual('1:es')
 
-		expect(scope.language).toBe(DEFAULT_LANGUAGE)
-		expect(scope.languageCode).toEqual('es')
-		expect(scope.readerId).toEqual('1:es')
+		const italian = languageScope('it')
+		expect(italian.language).toEqual(expect.objectContaining({ code: 'it', name: 'Italian' }))
+		expect(italian.language).toBeInstanceOf(Language)
+		expect(italian.languageCode).toEqual('it')
+		expect(italian.readerId).toEqual('1:it')
 	})
 
 	it('falls back to the default Language for unknown or missing route codes', () => {

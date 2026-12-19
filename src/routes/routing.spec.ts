@@ -44,11 +44,13 @@ describe('language routing', () => {
 	})
 
 	it('allows supported Languages through the language layout', () => {
-		const { result, error } = loadResult(() =>
-			languageLayoutLoad({ params: { lang: 'es' } } as never),
-		)
-		expect(error).toBeUndefined()
-		expect(result).toEqual({ language: { code: 'es', name: 'Spanish' } })
+		const spanish = loadResult(() => languageLayoutLoad({ params: { lang: 'es' } } as never))
+		expect(spanish.error).toBeUndefined()
+		expect(spanish.result).toEqual({ language: { code: 'es', name: 'Spanish' } })
+
+		const italian = loadResult(() => languageLayoutLoad({ params: { lang: 'it' } } as never))
+		expect(italian.error).toBeUndefined()
+		expect(italian.result).toEqual({ language: { code: 'it', name: 'Italian' } })
 	})
 
 	it('rejects unsupported Languages with a not-found outcome', () => {
