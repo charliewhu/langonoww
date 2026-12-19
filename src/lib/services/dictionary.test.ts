@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import * as domain from '#lib/domain'
-import * as services from '#lib/services'
-import { MockUnitOfWork } from './test-utils'
+import { createDictionaryService } from '#lib/services'
+import { MockDictionaryRepository } from './test-utils'
 
 const spanish = new domain.Language({ code: 'es', name: 'Spanish' })
 const french = new domain.Language({ code: 'fr', name: 'French' })
@@ -39,12 +39,17 @@ function createDictionary() {
 	})
 }
 
-describe('dictionary lookups', () => {
-	it('looks up Translations for a Language through its Dictionary', () => {
-		const uow = new MockUnitOfWork()
-		uow.dictionaries.save(createDictionary())
+function setup() {
+	const dictionaries = new MockDictionaryRepository()
+	dictionaries.save(createDictionary())
+	return { dictionaries, service: createDictionaryService(dictionaries) }
+}
 
-		const translations = services.lookupTranslations(uow, spanish, 'Amigos')
+describe('dictionary lookups', () => {
+	it('looks up Translations for a Language through the direct Dictionary port', () => {
+		const { service } = setup()
+
+		const translations = service.lookupTranslations(spanish, 'Amigos')
 
 		expect(translations.map((translation) => translation.format())).toEqual([
 			'friend (n)',
@@ -53,12 +58,11 @@ describe('dictionary lookups', () => {
 	})
 
 	it('returns the Dictionary entry Translation values on every lookup without reconstructing them', () => {
-		const uow = new MockUnitOfWork()
-		const dictionary = createDictionary()
-		uow.dictionaries.save(dictionary)
+		const { dictionaries, service } = setup()
+		const dictionary = dictionaries.get(spanish)!
 		const entry = dictionary.lookup('amigos')[0]
 
-		const translations = services.lookupTranslations(uow, spanish, 'amigos')
+		const translations = service.lookupTranslations(spanish, 'amigos')
 
 		expect(translations).toEqual(entry.translations)
 		expect(
@@ -67,20 +71,20 @@ describe('dictionary lookups', () => {
 	})
 
 	it('ranks ambiguous translations by lemma frequency', () => {
-		const uow = new MockUnitOfWork()
-		uow.dictionaries.save(createDictionary())
+		const { service } = setup()
 
 		expect(
-			services.lookupTranslations(uow, spanish, 'vino').map((translation) => translation.format()),
+			service.lookupTranslations(spanish, 'vino').map((translation) => translation.format()),
 		).toEqual(['to come (v)', 'wine (n)'])
 	})
 
 	it('returns no Translations for an unknown Word or a Language without a Dictionary', () => {
-		const uow = new MockUnitOfWork()
-		uow.dictionaries.save(createDictionary())
+		const { service } = setup()
 
-		expect(services.lookupTranslations(uow, spanish, 'desconocido')).toEqual([])
-		expect(services.lookupTranslations(uow, french, 'amigo')).toEqual([])
-		expect(services.lookupTranslations(new MockUnitOfWork(), spanish, 'amigo')).toEqual([])
+		expect(service.lookupTranslations(spanish, 'desconocido')).toEqual([])
+		expect(service.lookupTranslations(french, 'amigo')).toEqual([])
+		expect(
+			createDictionaryService(new MockDictionaryRepository()).lookupTranslations(spanish, 'amigo'),
+		).toEqual([])
 	})
 })

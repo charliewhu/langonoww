@@ -4,9 +4,11 @@
 	import { page } from '$app/state'
 	import { languageScope } from '#lib/app/languageScope'
 	import * as services from '#lib/services'
+	import { getServices } from '#lib/composition/context'
 	import { getUow } from '#lib/runtime/context'
 
 	const uow = getUow()
+	const injectedServices = getServices()
 	let scope = $derived(languageScope(page.params.lang))
 	let languageCode = $derived(scope.languageCode)
 	let language = $derived(scope.language)
@@ -35,7 +37,7 @@
 
 	function translationLinesFor(wordName: string) {
 		const lines: string[] = []
-		for (const translation of services.lookupTranslations(uow, language, wordName)) {
+		for (const translation of injectedServices.dictionary.lookupTranslations(language, wordName)) {
 			const line = translation.format()
 			if (lines.includes(line)) continue
 			lines.push(line)

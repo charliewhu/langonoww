@@ -18,6 +18,10 @@ describe('tinybase uow', () => {
 		;({ store, uow } = createTestUow())
 	})
 
+	it('exposes only the Reader repository and transaction scope', () => {
+		expect('dictionaries' in uow).toEqual(false)
+	})
+
 	it('commits work automatically when it resolves', async () => {
 		await uow.execute(async () => {
 			store.addRow('words', { reader: '1:es', name: 'name' })

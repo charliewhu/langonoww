@@ -16,6 +16,5 @@ export interface IDictionaryRepository {
 
 export interface IUnitOfWork {
 	readers: IReaderRepository
-	dictionaries: IDictionaryRepository
 	execute<T>(work: (uow: IUnitOfWork) => Promise<T>): Promise<T>
 }

@@ -3,6 +3,12 @@ import * as domain from '#lib/domain'
 import { MockUnitOfWork } from './test-utils'
 
 describe('MockUnitOfWork', () => {
+	it('exposes only the Reader repository and transaction scope', () => {
+		const uow = new MockUnitOfWork()
+
+		expect('dictionaries' in uow).toEqual(false)
+	})
+
 	function setup() {
 		const uow = new MockUnitOfWork()
 		const reader = domain.Reader.create({
