@@ -1,9 +1,12 @@
 name: Deploy
 
 on:
-  push:
-    branches:
-      - main # Triggers on push to main branch
+  # Temporarily disabled automatic deployment (issue #88).
+  # Re-enable by restoring the push trigger below.
+  workflow_dispatch:
+  # push:
+  #   branches:
+  #     - main # Triggers on push to main branch
 
 jobs:
   test-and-deploy:
