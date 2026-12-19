@@ -5,7 +5,7 @@ import * as repository from '#lib/adapters/repository'
 import * as tinybase from '#lib/adapters/tinybase'
 import * as uow from '#lib/adapters/uow'
 import * as services from '#lib/services'
-import * as defaults from './defaults'
+import * as defaults from '#lib/composition/defaults'
 
 export interface BootstrapOptions {
 	readingDatabaseName?: string

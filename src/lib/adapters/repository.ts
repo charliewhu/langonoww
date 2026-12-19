@@ -1,8 +1,8 @@
 import * as domain from '#lib/domain'
 import type { IReaderRepository } from '#lib/services/ports'
 import type { Store } from 'tinybase/with-schemas'
-import type { ReadingTables, TinybaseSchema } from './tinybase'
-import * as parseStringArray from './parseStringArray'
+import type { ReadingTables, TinybaseSchema } from '#lib/adapters/tinybase'
+import * as parseStringArray from '#lib/adapters/parseStringArray'
 
 export class TinybaseRepository implements IReaderRepository {
 	private store: Store<TinybaseSchema>

@@ -1,12 +1,12 @@
-export type { IDictionaryRepository, IReaderRepository, IUnitOfWork } from './ports'
-export { createServices, type Services } from './container'
-export { createDictionaryService } from './dictionary'
-export { NotFoundError, type NotFoundEntity } from './errors'
+export type { IDictionaryRepository, IReaderRepository, IUnitOfWork } from '#lib/services/ports'
+export { createServices, type Services } from '#lib/services/container'
+export { createDictionaryService } from '#lib/services/dictionary'
+export { NotFoundError, type NotFoundEntity } from '#lib/services/errors'
 export {
 	buildTextCompletionSummary,
 	getTextUnfamiliarStats,
 	type TextCompletionSummary,
-} from './readModels'
-export { createReaderService } from './reader'
-export { createTextService } from './text'
-export { createWordService } from './word'
+} from '#lib/services/readModels'
+export { createReaderService } from '#lib/services/reader'
+export { createTextService } from '#lib/services/text'
+export { createWordService } from '#lib/services/word'

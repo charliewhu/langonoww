@@ -1,6 +1,6 @@
-import * as persistedStore from './persistedStore'
+import * as persistedStore from '#lib/adapters/persistedStore'
 
-export * from './readingStore'
-export * from './dictionaryStore'
+export * from '#lib/adapters/readingStore'
+export * from '#lib/adapters/dictionaryStore'
 export const openPersistedStore = persistedStore.openPersistedStore
 export type OpenPersistedStoreOptions = persistedStore.OpenPersistedStoreOptions

@@ -1,5 +1,5 @@
 import type { IReaderRepository, IUnitOfWork } from '#lib/services/ports'
-import type { ReadingStore } from './db'
+import type { ReadingStore } from '#lib/adapters/db'
 
 interface UowDependencies {
 	store: ReadingStore

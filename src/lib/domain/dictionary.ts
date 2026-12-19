@@ -1,6 +1,6 @@
-import * as compareText from './compareText'
-import * as language from './language'
-import * as validation from './validation'
+import * as compareText from '#lib/domain/compareText'
+import * as language from '#lib/domain/language'
+import * as validation from '#lib/domain/validation'
 
 function assertEntryFields({
 	headword,

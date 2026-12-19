@@ -1,5 +1,5 @@
-export { Language, Translation } from './language'
-export { Dictionary, DictionaryEntry } from './dictionary'
+export { Language, Translation } from '#lib/domain/language'
+export { Dictionary, DictionaryEntry } from '#lib/domain/dictionary'
 export {
 	Reader,
 	Text,
@@ -10,6 +10,6 @@ export {
 	type Token,
 	type TokenKind,
 	type WordStatus,
-} from './reader'
-export { User } from './user'
-export { compareText } from './compareText'
+} from '#lib/domain/reader'
+export { User } from '#lib/domain/user'
+export { compareText } from '#lib/domain/compareText'

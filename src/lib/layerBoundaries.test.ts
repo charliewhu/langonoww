@@ -18,7 +18,7 @@ async function restrictedImportLines(filePath: string, imports: string[]) {
 describe('layer import boundaries', () => {
 	it('keeps domain dependent only on domain code and utilities', async () => {
 		const imports = [
-			'./compareText',
+			'#lib/domain/compareText',
 			'#lib/domain',
 			'#lib/services',
 			'#lib/adapters/uow',
@@ -37,7 +37,7 @@ describe('layer import boundaries', () => {
 		const imports = [
 			'#lib/domain',
 			'#lib/services/ports',
-			'./reader',
+			'#lib/services/reader',
 			'#lib/adapters/uow',
 			'#lib/composition/bootstrap',
 			'#lib/app/languages',
@@ -56,7 +56,7 @@ describe('layer import boundaries', () => {
 			'#lib/domain',
 			'#lib/services/ports',
 			'svelte/reactivity',
-			'./readingStore',
+			'#lib/adapters/readingStore',
 			'#lib/app/languages',
 			'#lib/composition/bootstrap',
 			'#lib/services',
@@ -83,7 +83,7 @@ describe('layer import boundaries', () => {
 
 	it('keeps dictionary support free of higher layers, adapters, Svelte and TinyBase', async () => {
 		const imports = [
-			'./conversion',
+			'#lib/dictionary/conversion',
 			'#lib/domain',
 			'#lib/services',
 			'#lib/adapters/uow',
