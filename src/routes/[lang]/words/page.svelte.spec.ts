@@ -27,6 +27,7 @@ vi.mock('$app/state', async () => {
 describe('words list', () => {
 	afterEach(() => {
 		flushSync()
+		mockPageParams.lang = 'es'
 	})
 
 	it('shows Words from the current Language Reader', async () => {
@@ -68,5 +69,46 @@ describe('words list', () => {
 		await expect
 			.element(pageTest.getByTestId('word-row').filter({ hasText: 'amigo - ' }))
 			.toHaveTextContent('amigo - difficult - seen 1 time')
+	})
+
+	it('shows Words from the Italian Language Reader only', async () => {
+		mockPageParams.lang = 'it'
+		let services: Services | undefined
+		let resolveReady!: () => void
+		const ready = new Promise<void>((resolve) => {
+			resolveReady = resolve
+		})
+
+		render(TestRuntime, {
+			props: {
+				component: Page,
+				setup: async (provided: Services) => {
+					services = provided
+					const text = await provided.text.createText('1:it', {
+						title: 'ciao',
+						content: 'ciao amico',
+					})
+					const amico = text.words.find((word) => word.name === 'amico')!.word!
+					await provided.word.markWordKnown('1:it', amico.id)
+					await provided.text.createText('1:es', {
+						title: 'hola',
+						content: 'hola',
+					})
+					resolveReady()
+				},
+			},
+		})
+		await ready
+		if (!services) throw new Error('Runtime not ready')
+
+		await expect
+			.element(pageTest.getByTestId('word-row').filter({ hasText: 'amico - ' }))
+			.toHaveTextContent('amico - known - seen 1 time')
+		await expect
+			.element(pageTest.getByTestId('word-row').filter({ hasText: 'ciao - ' }))
+			.toHaveTextContent('ciao - unknown - seen 0 times')
+		await expect
+			.element(pageTest.getByTestId('word-row').filter({ hasText: 'hola - ' }))
+			.not.toBeInTheDocument()
 	})
 })

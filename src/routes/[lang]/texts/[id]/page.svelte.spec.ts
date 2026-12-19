@@ -13,8 +13,13 @@ import {
 	createStoreWithSchema,
 	seedDefaults,
 	seedDictionary,
+	type DictionarySeed,
 } from '#lib/adapters/db'
-import { createSpanishDictionarySeed, dictionaryFixtureEntries } from '#lib/test-utils/dictionary'
+import {
+	createItalianDictionarySeed,
+	createSpanishDictionarySeed,
+	dictionaryFixtureEntries,
+} from '#lib/test-utils/dictionary'
 
 const dictionarySeed = createSpanishDictionarySeed({
 	entries: [
@@ -36,11 +41,11 @@ const dictionarySeed = createSpanishDictionarySeed({
 	],
 })
 
-function createSeededStores() {
+function createSeededStores(seed: DictionarySeed = dictionarySeed) {
 	const store = createStoreWithSchema()
 	seedDefaults(store, appReadingDefaults())
 	const dictionaryStore = createDictionaryStoreWithSchema()
-	seedDictionary(dictionaryStore, dictionarySeed)
+	seedDictionary(dictionaryStore, seed)
 	return { store, dictionaryStore }
 }
 
@@ -71,11 +76,13 @@ vi.mock('$app/state', async () => {
 describe('text reader', () => {
 	afterEach(() => {
 		flushSync()
+		mockPageParams.lang = 'es'
 	})
 
 	async function renderTextPage(
 		content: string,
 		afterCreate?: (services: Services) => Promise<void>,
+		options: { language?: string; dictionarySeed?: DictionarySeed } = {},
 	) {
 		let services: Services | undefined
 		let resolveReady!: () => void
@@ -88,7 +95,10 @@ describe('text reader', () => {
 		const setup = async (provided: Services) => {
 			services = provided
 			try {
-				const text = await provided.text.createText('1:es', { title: 'title', content })
+				const text = await provided.text.createText(`1:${options.language ?? 'es'}`, {
+					title: 'title',
+					content,
+				})
 				mockPageParams.id = text.id
 				await afterCreate?.(provided)
 				resolveReady()
@@ -97,7 +107,7 @@ describe('text reader', () => {
 			}
 		}
 
-		const { store, dictionaryStore } = createSeededStores()
+		const { store, dictionaryStore } = createSeededStores(options.dictionarySeed)
 		render(TestRuntime, { props: { store, dictionaryStore, setup, component: Page } })
 		await ready
 
@@ -280,5 +290,42 @@ describe('text reader', () => {
 		const reCompleted = await services.text.getText('1:es', mockPageParams.id)
 		expect(reCompleted!.completed).toEqual(true)
 		expect(reCompleted!.completionCount).toEqual(2)
+	})
+
+	it('reads an Italian Text and shows inflected form Translations with short POS labels', async () => {
+		mockPageParams.lang = 'it'
+		const { services } = await renderTextPage('uomini amici parlano', undefined, {
+			language: 'it',
+			dictionarySeed: createItalianDictionarySeed(),
+		})
+
+		await expect.element(pageTest.getByRole('button', { name: 'uomini' })).toBeVisible()
+		await expect.element(pageTest.getByText('man (n)')).toBeVisible()
+		await expect.element(pageTest.getByText('friend (n)')).toBeVisible()
+		await expect.element(pageTest.getByText('to speak (v)')).toBeVisible()
+
+		await pageTest.getByRole('button', { name: 'amici' }).click()
+		flushSync()
+
+		expect(await services.word.getKnownWordsCount('1:it')).toEqual(1)
+		expect(await services.word.getKnownWordsCount('1:es')).toEqual(0)
+	})
+
+	it('completes an Italian Text and navigates to its Italian completion route', async () => {
+		mockPageParams.lang = 'it'
+		mockGoto.mockClear()
+		const { services } = await renderTextPage('ciao ciao', undefined, {
+			language: 'it',
+			dictionarySeed: createItalianDictionarySeed(),
+		})
+
+		await pageTest.getByRole('button', { name: 'Complete' }).click()
+		flushSync()
+
+		const completed = await services.text.getText('1:it', mockPageParams.id)
+		expect(completed!.completed).toEqual(true)
+		expect(completed!.completionCount).toEqual(1)
+		expect(await services.text.getText('1:es', mockPageParams.id)).toBeUndefined()
+		expect(mockGoto).toHaveBeenCalledWith(`/it/texts/${mockPageParams.id}/completed`)
 	})
 })

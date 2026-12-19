@@ -40,6 +40,10 @@ export function loadSpanishDictionarySeed() {
 	return loadSeedFromUrl('/dictionaries/spanish-en.seed')
 }
 
+export function loadItalianDictionarySeed() {
+	return loadSeedFromUrl('/dictionaries/italian-en.seed')
+}
+
 export const dictionaryConfigs = {
 	es: {
 		language: conversion.SPANISH_DICTIONARY_LANGUAGE,
@@ -48,6 +52,14 @@ export const dictionaryConfigs = {
 		outputFile: 'static/dictionaries/spanish-en.seed',
 		source: wiktionarySource,
 		loadSeed: loadSpanishDictionarySeed,
+	},
+	it: {
+		language: conversion.ITALIAN_DICTIONARY_LANGUAGE,
+		version: conversion.ITALIAN_DICTIONARY_SEED_VERSION,
+		inputFile: 'Italian.tsv',
+		outputFile: 'static/dictionaries/italian-en.seed',
+		source: wiktionarySource,
+		loadSeed: loadItalianDictionarySeed,
 	},
 } as const satisfies Record<string, DictionaryConfig>
 

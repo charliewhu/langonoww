@@ -31,6 +31,44 @@ export const dictionaryFixtureEntries = {
 	},
 } as const satisfies Record<string, DictionaryEntry>
 
+export const italianDictionaryFixtureEntries = {
+	uomo: {
+		headword: 'uomo',
+		partOfSpeech: 'n',
+		frequency: 0,
+		translations: ['man'],
+		forms: ['uomo', 'uomini'],
+	},
+	parlare: {
+		headword: 'parlare',
+		partOfSpeech: 'v',
+		frequency: 0,
+		translations: ['to speak'],
+		forms: ['parlare', 'parla', 'parlano'],
+	},
+	amico: {
+		headword: 'amico',
+		partOfSpeech: 'n',
+		frequency: 0,
+		translations: ['friend'],
+		forms: ['amica', 'amiche', 'amici', 'amico'],
+	},
+	acqua: {
+		headword: 'acqua',
+		partOfSpeech: 'n',
+		frequency: 0,
+		translations: ['water'],
+		forms: ['acqua', 'acque'],
+	},
+} as const satisfies Record<string, DictionaryEntry>
+
+const fixtureSource = {
+	repository: 'fixture',
+	commit: '0'.repeat(40),
+	attribution: 'fixture',
+	license: 'fixture',
+}
+
 export function createSpanishDictionarySeed({
 	version = 1,
 	entries = Object.values(dictionaryFixtureEntries),
@@ -41,12 +79,22 @@ export function createSpanishDictionarySeed({
 	return {
 		version,
 		language: 'es',
-		source: {
-			repository: 'fixture',
-			commit: '0'.repeat(40),
-			attribution: 'fixture',
-			license: 'fixture',
-		},
+		source: fixtureSource,
+		entries,
+	}
+}
+
+export function createItalianDictionarySeed({
+	version = 1,
+	entries = Object.values(italianDictionaryFixtureEntries),
+}: {
+	version?: number
+	entries?: readonly DictionaryEntry[]
+} = {}) {
+	return {
+		version,
+		language: 'it',
+		source: fixtureSource,
 		entries,
 	}
 }
