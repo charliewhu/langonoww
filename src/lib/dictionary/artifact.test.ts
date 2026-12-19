@@ -1,33 +1,40 @@
 import { describe, expect, it } from 'vitest'
 import seedJson from './spanish-en.seed.json'
-import type { SpanishDictionarySeed } from './conversion'
+import type { DictionarySeed } from './conversion'
 
-const seed = seedJson as SpanishDictionarySeed
+const seed = seedJson as DictionarySeed
 
 describe('Spanish dictionary seed artifact', () => {
 	it('declares its language, version, pinned source, attribution and license', () => {
-		expect(seed.version).toEqual(2)
+		expect(seed.version).toEqual(3)
 		expect(seed.language).toEqual('es')
-		expect(seed.source.repository).toEqual('https://github.com/doozan/spanish_data')
-		expect(seed.source.commit).toMatch(/^[0-9a-f]{40}$/)
+		expect(seed.source.repository).toEqual('https://github.com/Vuizur/Wiktionary-Dictionaries')
+		expect(seed.source.commit).toEqual('be0cfb8d614470bc8b9d9006ddff8b921cd5c2e3')
 		expect(seed.source.attribution).toContain('Wiktionary')
-		expect(seed.source.attribution).toContain('doozan/spanish_data')
+		expect(seed.source.attribution).toContain('Vuizur/Wiktionary-Dictionaries')
+		expect(seed.source.attribution).toContain('Wiktextract')
+		expect(seed.source.attribution).toContain('kaikki')
 		expect(seed.source.license).toContain('CC BY-SA')
+		expect(seed.source.license).toContain('GFDL')
 	})
 
-	it('contains roughly the top 10,000 lemmas with non-empty translations and forms', () => {
-		const lemmas = new Set(seed.entries.map((entry) => entry.headword))
+	it('contains the full unpruned Spanish dictionary with non-empty translations and zero frequency', () => {
+		const headwords = new Set(seed.entries.map((entry) => entry.headword))
 
-		expect(lemmas.size).toBeGreaterThanOrEqual(9900)
-		expect(lemmas.size).toBeLessThanOrEqual(10100)
-		expect(seed.entries.length).toBeGreaterThanOrEqual(lemmas.size)
+		expect(headwords.size).toBeGreaterThan(90000)
+		expect(seed.entries.length).toBeGreaterThan(100000)
+		expect(seed.entries.length).toBeGreaterThanOrEqual(headwords.size)
 		for (const entry of seed.entries) {
 			expect(entry.headword.length).toBeGreaterThan(0)
+			expect(entry.headword).toEqual(entry.headword.toLowerCase())
 			expect(entry.partOfSpeech.length).toBeGreaterThan(0)
-			expect(entry.frequency).toBeGreaterThan(0)
+			expect(entry.frequency).toEqual(0)
 			expect(entry.translations.length).toBeGreaterThan(0)
-			expect(entry.translations.every((translation) => translation.length > 0)).toBeTruthy()
+			expect(entry.translations.every((translation) => translation.length > 0)).toBe(true)
+			expect(new Set(entry.translations).size).toEqual(entry.translations.length)
 			expect(entry.forms).toEqual([...entry.forms].sort())
+			expect(new Set(entry.forms).size).toEqual(entry.forms.length)
+			expect(entry.forms.every((form) => form.length > 0 && form === form.toLowerCase())).toBe(true)
 		}
 	})
 
@@ -38,21 +45,22 @@ describe('Spanish dictionary seed artifact', () => {
 		expect(new Set(keys).size).toEqual(keys.length)
 	})
 
-	it('includes inflected forms that resolve to their lemmas', () => {
-		const amigo = seed.entries.find(
-			(entry) => entry.headword === 'amigo' && entry.partOfSpeech === 'n',
-		)
-		const venir = seed.entries.find(
-			(entry) => entry.headword === 'venir' && entry.partOfSpeech === 'v',
-		)
-		const vino = seed.entries.find(
-			(entry) => entry.headword === 'vino' && entry.partOfSpeech === 'n',
-		)
+	it('spot-checks Spanish translations, short part-of-speech labels and inflected forms', () => {
+		const find = (headword: string, partOfSpeech?: string) =>
+			seed.entries.find(
+				(entry) =>
+					entry.headword === headword &&
+					(partOfSpeech === undefined || entry.partOfSpeech === partOfSpeech),
+			)
 
-		expect(amigo?.forms).toContain('amigos')
-		expect(venir?.forms).toContain('vino')
-		expect(vino).toBeDefined()
-		expect(venir!.frequency).toBeGreaterThan(vino!.frequency)
-		expect(amigo?.translations).toContain('friend')
+		expect(find('hola', 'interj')?.translations).toEqual(['hello, hi'])
+		expect(find('amigo', 'n')?.translations).toContain('friend')
+		expect(find('amigo', 'n')?.forms).toContain('amigos')
+		expect(find('venir', 'v')?.forms).toContain('vino')
+		expect(find('vino', 'n')?.translations).toContain('wine')
+		expect(find('hablar', 'v')?.translations.join(' ')).toContain('to speak')
+		expect(find('hablar', 'v')?.forms).toContain('hablás')
+		expect(find('españa', 'prop')).toBeDefined()
+		expect(seed.entries.some((entry) => entry.partOfSpeech === 'prep_phrase')).toBe(true)
 	})
 })
