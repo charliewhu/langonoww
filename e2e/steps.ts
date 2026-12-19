@@ -42,11 +42,6 @@ Then('{string} appears in the list', async ({ page }, title: string) => {
 })
 
 When('I click {string}', async ({ page }, name: string) => {
-	if (name === 'Complete') {
-		await page.getByRole('button', { name, exact: true }).click()
-		return
-	}
-
 	const target = page
 		.getByRole('link', { name, exact: true })
 		.or(page.getByRole('button', { name, exact: true }))
