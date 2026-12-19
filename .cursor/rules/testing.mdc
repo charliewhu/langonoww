@@ -24,13 +24,14 @@ alwaysApply: false
 
 ### Browser integration tests: `*.svelte.test.ts`
 
-- Test cross-cutting behaviour in a browser, e.g. reactive state containers, runtime providers, stores, and repositories interacting with reactive browser storage.
+- Test genuinely browser-dependent behaviour in a browser: IndexedDB persistence and database separation, boot save behaviour, seed refresh across databases, reactive read-path updates reaching Svelte consumers, and composition smoke that boots IndexedDB stores.
+- Keep this project slim. In-memory TinyBase adapter and composition plumbing belongs in Node `*.test.ts`; do not add browser specs that need no browser API.
 - Written using `vitest-browser-svelte`.
 
 ### Node tests: `*.test.ts`
 
-- Test pure domain logic and service/repository tests using fakes or in-memory stores, e.g. `src/lib/domain/domain.test.ts`, `src/lib/services/services.test.ts`, `src/lib/adapters/repository.test.ts`.
-- No browser or DOM dependency; use `#lib/test-utils/uow` (or `#lib/*` package imports) fakes where a service/repository seam needs a Unit of Work or store.
+- Test pure domain logic, Services rules over real in-memory adapters, and in-memory TinyBase plumbing (store schema, seeding, repository round-trips, UoW commit/rollback/persist-once and store isolation), e.g. `src/lib/domain/domain.test.ts`, `src/lib/services/services.test.ts`, `src/lib/adapters/db.test.ts`, `src/lib/adapters/repository.test.ts`, `src/lib/adapters/uow.test.ts`.
+- No browser, DOM or IndexedDB dependency; use `#lib/test-utils/uow` (or `#lib/*` package imports) in-memory stores, and failure-injection fakes only where a real in-memory adapter cannot produce the failure.
 
 ## e2e tests
 
