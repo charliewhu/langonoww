@@ -93,6 +93,7 @@
 		"#lib/adapters/parseStringArray": "./src/lib/adapters/parseStringArray.ts",
 		"#lib/adapters/storeConnection": "./src/lib/adapters/storeConnection.ts",
 		"#lib/dictionary/spanish-en.seed.json": "./src/lib/dictionary/spanish-en.seed.json",
+		"#lib/dictionary/italian-en.seed.json": "./src/lib/dictionary/italian-en.seed.json",
 		"#lib/domain/compareText": "./src/lib/domain/compareText.ts",
 		"#lib/domain/dictionary": "./src/lib/domain/dictionary.ts",
 		"#lib/domain/language": "./src/lib/domain/language.ts",
