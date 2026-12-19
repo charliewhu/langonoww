@@ -3,23 +3,29 @@ import { createBdd } from 'playwright-bdd'
 
 const { Given, When, Then } = createBdd()
 
-async function goto(page: Page, url: string) {
-	await page.goto(url)
-	await page.waitForLoadState('networkidle')
+async function waitForApp(page: Page) {
+	await expect(page.getByRole('link', { name: 'Langonow' })).toBeVisible()
 }
 
-async function cacheUrl(page: Page, url: string) {
-	await goto(page, url)
+async function goto(page: Page, url: string) {
+	await page.goto(url, { waitUntil: 'domcontentloaded' })
+	await waitForApp(page)
+}
+
+async function clickLink(page: Page, name: string) {
+	await page.getByRole('link', { name, exact: true }).click()
 }
 
 const APP_URLS = ['/es/texts', '/es/texts/add', '/es/words']
 
 Given('the application is loaded', async ({ page }) => {
-	const serviceWorkerPromise = page.context().waitForEvent('serviceworker')
 	await goto(page, '/')
-	await serviceWorkerPromise
+	// Prime the offline app shell: wait until the service worker can serve routes, then visit each one.
+	await page.evaluate(async () => {
+		await navigator.serviceWorker.ready
+	})
 	for (const url of APP_URLS) {
-		await cacheUrl(page, url)
+		await goto(page, url)
 	}
 })
 
@@ -42,37 +48,42 @@ Then('{string} appears in the list', async ({ page }, title: string) => {
 })
 
 When('I click the link {string}', async ({ page }, name: string) => {
-	await page.getByRole('link', { name, exact: true }).click()
+	await clickLink(page, name)
 })
 
-When('I click the button {string}', async ({ page }, name: string) => {
-	await page.getByRole('button', { name, exact: true }).click()
+When('I click the word {string}', async ({ page }, word: string) => {
+	await wordButton(page, word).click()
 })
 
 When('I complete the text', async ({ page }) => {
 	await page.getByRole('button', { name: 'Complete', exact: true }).click()
+	await expect(page.getByRole('heading', { name: 'Text completed' })).toBeVisible()
 })
 
 async function openMenu(page: Page) {
-	const details = page.locator('details')
-	if (!(await details.evaluate((element) => (element as HTMLDetailsElement).open))) {
-		await page.getByText('Menu').click()
+	const menu = page.getByText('Menu', { exact: true })
+	const textsLink = page.getByRole('link', { name: 'Texts', exact: true })
+	if (!(await textsLink.isVisible())) {
+		await menu.click()
 	}
+	await expect(textsLink).toBeVisible()
 }
 
 When('I open the texts list', async ({ page }) => {
 	await openMenu(page)
-	await page.getByRole('link', { name: 'Texts', exact: true }).click()
+	await expect(page.getByRole('link', { name: 'Texts', exact: true })).toBeVisible()
+	await clickLink(page, 'Texts')
 })
 
 When('I open the words list', async ({ page }) => {
 	await openMenu(page)
-	await page.getByRole('link', { name: 'Words', exact: true }).click()
+	await expect(page.getByRole('link', { name: 'Words', exact: true })).toBeVisible()
+	await clickLink(page, 'Words')
 })
 
 When('I reload', async ({ page }) => {
-	await page.reload()
-	await page.waitForLoadState('networkidle')
+	await page.reload({ waitUntil: 'domcontentloaded' })
+	await waitForApp(page)
 })
 
 function wordButton(page: Page, word: string) {
@@ -104,11 +115,11 @@ Then('{string} is visible', async ({ page }, content: string) => {
 })
 
 Then('my known words is {int}', async ({ page }, count: number) => {
-	await expect(page.getByTestId('known-words')).toContainText(String(count))
+	await expect(page.getByTestId('known-words')).toHaveText(`Known Words: ${count}`)
 })
 
 Then('my difficult words is {int}', async ({ page }, count: number) => {
-	await expect(page.getByTestId('difficult-words')).toContainText(String(count))
+	await expect(page.getByTestId('difficult-words')).toHaveText(`Difficult Words: ${count}`)
 })
 
 Then('the {string} row shows a Completed badge dated today', async ({ page }, title: string) => {

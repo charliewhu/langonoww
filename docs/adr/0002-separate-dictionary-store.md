@@ -14,6 +14,8 @@ The Spanish Dictionary is a large, seed-owned, read-only-at-runtime dataset, whi
 - Repositories own their stores directly: the reading repository reads from reactive reading tables and writes to the reading store, while the dictionary repository reads and caches from the Dictionary store. The Unit of Work supplies the reading store transaction boundary and persist callback, and the composition root wires the stores and repositories together.
 - Boot compares the stored Dictionary version against a statically available seed version constant, then dynamically imports the Spanish seed payload only after the version check fails, so returning Readers do not download or parse the Dictionary artifact when their stored seed is current.
 
+Implementation constraints and gotchas: [docs/tinybase.md](../tinybase.md).
+
 ## Trade-offs
 
 - Two IndexedDB databases instead of one add a second open and version check at boot, but keep Reader writes small and avoid coupling the Dictionary's seed lifecycle to reading persistence.

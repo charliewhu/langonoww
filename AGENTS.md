@@ -16,6 +16,10 @@ Single-context: `GLOSSARY.md` at repo root and ADRs in `docs/adr/`. See `docs/ag
 
 Before changing layers, services, adapters, or composition, read `docs/adr/0003-hexagonal-architecture.md`. Layer boundary rules are enforced in `eslint.config.js` and verified by `src/lib/layerBoundaries.test.ts`.
 
+### TinyBase
+
+Before changing TinyBase adapters, repos, persistence, or IndexedDB tests, read `docs/tinybase.md`.
+
 ### Coding rules
 
 Follow `.cursor/rules/*.mdc` for project coding, Svelte, Tailwind CSS and testing standards.
