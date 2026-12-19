@@ -16,6 +16,15 @@ async function clickLink(page: Page, name: string) {
 	await page.getByRole('link', { name, exact: true }).click()
 }
 
+async function openTextsList(page: Page) {
+	const addTextLink = page.getByRole('link', { name: 'Add Text', exact: true })
+	if (!(await addTextLink.isVisible())) {
+		await openMenu(page)
+		await clickLink(page, 'Texts')
+	}
+	await expect(addTextLink).toBeVisible()
+}
+
 const APP_URLS = ['/es/texts', '/es/texts/add', '/es/words']
 
 Given('the application is loaded', async ({ page }) => {
@@ -34,7 +43,8 @@ Given('I am offline', async ({ page }) => {
 })
 
 Given('I add content {string} {string}', async ({ page }, title: string, content: string) => {
-	await goto(page, '/es/texts/add')
+	await openTextsList(page)
+	await clickLink(page, 'Add Text')
 	await page.getByLabel('Title').fill(title)
 	await page.getByLabel('Content').fill(content)
 	await page.getByRole('button', { name: 'Create' }).click()
@@ -42,7 +52,7 @@ Given('I add content {string} {string}', async ({ page }, title: string, content
 })
 
 Then('{string} appears in the list', async ({ page }, title: string) => {
-	await goto(page, '/es/texts')
+	await openTextsList(page)
 
 	await expect(page.getByRole('listitem').filter({ hasText: title })).toBeVisible()
 })
@@ -70,9 +80,17 @@ async function openMenu(page: Page) {
 }
 
 When('I open the texts list', async ({ page }) => {
-	await openMenu(page)
-	await expect(page.getByRole('link', { name: 'Texts', exact: true })).toBeVisible()
-	await clickLink(page, 'Texts')
+	await openTextsList(page)
+})
+
+When('I switch Language to {string}', async ({ page }, languageName: string) => {
+	await page.getByRole('button', { name: /^Language: / }).click()
+	await page.getByRole('link', { name: languageName, exact: true }).click()
+	await expect(page.getByRole('button', { name: `Language: ${languageName}` })).toBeVisible()
+})
+
+Then('the current Language is {string}', async ({ page }, languageName: string) => {
+	await expect(page.getByRole('button', { name: `Language: ${languageName}` })).toBeVisible()
 })
 
 When('I open the words list', async ({ page }) => {

@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 import { isHttpError, isRedirect } from '@sveltejs/kit'
+import { LANGUAGE_PREFERENCE_KEY } from '#lib/app/languagePreference'
 import { load as rootLoad } from './+page'
 import { load as legacyTextsLoad } from './texts/+page'
 import { load as legacyAddTextLoad } from './texts/add/+page'
@@ -26,21 +27,59 @@ function loadResult(work: () => unknown) {
 	}
 }
 
+function expectLegacyRoutesRedirectTo(languageCode: string) {
+	expect(redirectedTo(() => rootLoad())).toBe(`/${languageCode}/texts`)
+	expect(redirectedTo(() => legacyTextsLoad())).toBe(`/${languageCode}/texts`)
+	expect(redirectedTo(() => legacyAddTextLoad())).toBe(`/${languageCode}/texts/add`)
+	expect(redirectedTo(() => legacyTextLoad({ params: { id: 'text-1' } } as never))).toBe(
+		`/${languageCode}/texts/text-1`,
+	)
+	expect(redirectedTo(() => legacyCompletedLoad({ params: { id: 'text-1' } } as never))).toBe(
+		`/${languageCode}/texts/text-1/completed`,
+	)
+	expect(redirectedTo(() => legacyWordsLoad())).toBe(`/${languageCode}/words`)
+}
+
 describe('language routing', () => {
-	it('redirects / to the Spanish texts section', () => {
+	beforeEach(() => {
+		localStorage.clear()
+	})
+
+	it('redirects / and legacy routes to the Spanish texts section by default', () => {
+		expectLegacyRoutesRedirectTo('es')
+	})
+
+	it('redirects / and legacy routes to the remembered supported Language', () => {
+		localStorage.setItem(LANGUAGE_PREFERENCE_KEY, 'it')
+
+		expectLegacyRoutesRedirectTo('it')
+	})
+
+	it('ignores unsupported remembered Language codes and defaults to Spanish', () => {
+		localStorage.setItem(LANGUAGE_PREFERENCE_KEY, 'fr')
+
+		expectLegacyRoutesRedirectTo('es')
+	})
+
+	it('persists the Language when a supported Language route loads and restores it afterward', () => {
+		const italian = loadResult(() => languageLayoutLoad({ params: { lang: 'it' } } as never))
+		expect(italian.result).toEqual({ language: { code: 'it', name: 'Italian' } })
+		expect(localStorage.getItem(LANGUAGE_PREFERENCE_KEY)).toBe('it')
+		expect(redirectedTo(() => rootLoad())).toBe('/it/texts')
+
+		const spanish = loadResult(() => languageLayoutLoad({ params: { lang: 'es' } } as never))
+		expect(spanish.result).toEqual({ language: { code: 'es', name: 'Spanish' } })
+		expect(localStorage.getItem(LANGUAGE_PREFERENCE_KEY)).toBe('es')
 		expect(redirectedTo(() => rootLoad())).toBe('/es/texts')
 	})
 
-	it('redirects legacy language-less routes to their /es equivalents', () => {
-		expect(redirectedTo(() => legacyTextsLoad())).toBe('/es/texts')
-		expect(redirectedTo(() => legacyAddTextLoad())).toBe('/es/texts/add')
-		expect(redirectedTo(() => legacyTextLoad({ params: { id: 'text-1' } } as never))).toBe(
-			'/es/texts/text-1',
-		)
-		expect(redirectedTo(() => legacyCompletedLoad({ params: { id: 'text-1' } } as never))).toBe(
-			'/es/texts/text-1/completed',
-		)
-		expect(redirectedTo(() => legacyWordsLoad())).toBe('/es/words')
+	it('lets a direct valid Language URL override the stored preference', () => {
+		localStorage.setItem(LANGUAGE_PREFERENCE_KEY, 'es')
+
+		loadResult(() => languageLayoutLoad({ params: { lang: 'it' } } as never))
+
+		expect(localStorage.getItem(LANGUAGE_PREFERENCE_KEY)).toBe('it')
+		expect(redirectedTo(() => legacyWordsLoad())).toBe('/it/words')
 	})
 
 	it('allows supported Languages through the language layout', () => {
@@ -53,11 +92,14 @@ describe('language routing', () => {
 		expect(italian.result).toEqual({ language: { code: 'it', name: 'Italian' } })
 	})
 
-	it('rejects unsupported Languages with a not-found outcome', () => {
+	it('rejects unsupported Languages with a not-found outcome without changing the preference', () => {
+		localStorage.setItem(LANGUAGE_PREFERENCE_KEY, 'it')
+
 		for (const lang of ['fr', 'bogus']) {
 			const { error } = loadResult(() => languageLayoutLoad({ params: { lang } } as never))
 			expect(isHttpError(error)).toBe(true)
 			if (isHttpError(error)) expect(error.status).toBe(404)
 		}
+		expect(localStorage.getItem(LANGUAGE_PREFERENCE_KEY)).toBe('it')
 	})
 })
