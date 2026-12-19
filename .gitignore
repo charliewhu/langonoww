@@ -11,7 +11,7 @@ __screenshots__/*
 *.db
 
 # Dictionary source data (pinned upstream files, downloaded for conversion only)
-/.spanish-data/
+/.wiktionary-data/
 
 # Output
 .output

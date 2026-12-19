@@ -18,7 +18,7 @@
 		"test:int:ui": "vitest --project integration --project client",
 		"test": "pnpm run test:unit && pnpm run test:int && pnpm run test:e2e",
 		"test:e2e": "pnpm bddgen && playwright test",
-		"dictionary:build": "node scripts/build-spanish-dictionary.ts"
+		"dictionary:build": "node scripts/build-dictionary.ts"
 	},
 	"devDependencies": {
 		"@eslint/compat": "^2.1.1",
@@ -73,6 +73,7 @@
 		"#lib/app/languages": "./src/lib/app/languages.ts",
 		"#lib/dictionary/conversion": "./src/lib/dictionary/conversion.ts",
 		"#lib/dictionary/seed": "./src/lib/dictionary/seed.ts",
+		"#lib/dictionary/config": "./src/lib/dictionary/config.ts",
 		"#lib/routing/redirect": "./src/lib/routing/redirect.ts",
 		"#lib/test-utils/dictionary": "./src/lib/test-utils/dictionary.ts",
 		"#lib/test-utils/indexedDb": "./src/lib/test-utils/indexedDb.ts",
