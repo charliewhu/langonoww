@@ -40,8 +40,6 @@ export const readingTablesSchema = {
 	},
 } as const
 
-const readingTableNames = new Set(Object.keys(readingTablesSchema))
-
 export function createStoreWithSchema() {
 	return createStore().setTablesSchema(readingTablesSchema)
 }
@@ -76,45 +74,6 @@ export function seedDefaults(store: ReadingStore, defaults: ReadingDefaults) {
 	}
 }
 
-export function migrateLegacyData(store: ReadingStore, defaults: ReadingDefaults) {
-	const readerId = defaults.defaultReaderId
-	const scopedReaderIds = new Set<string>()
-	const legacyReaderIds = new Set<string>()
-
-	for (const [id, row] of Object.entries(store.getTable('readers'))) {
-		if (row.user && row.language) {
-			scopedReaderIds.add(id)
-			if (row.id) scopedReaderIds.add(row.id)
-		} else {
-			legacyReaderIds.add(id)
-			if (row.id) legacyReaderIds.add(row.id)
-		}
-	}
-
-	const isLegacyReader = (id: string | undefined) =>
-		id !== readerId && (legacyReaderIds.has(id ?? '') || !scopedReaderIds.has(id ?? ''))
-
-	for (const [id, row] of Object.entries(store.getTable('texts'))) {
-		if (isLegacyReader(row.reader)) {
-			store.setCell('texts', id, 'reader', readerId)
-		}
-	}
-
-	for (const [id, row] of Object.entries(store.getTable('words'))) {
-		if (isLegacyReader(row.reader)) {
-			store.setCell('words', id, 'reader', readerId)
-		}
-	}
-
-	for (const [id, row] of Object.entries(store.getTable('readers'))) {
-		if (!row.user || !row.language) {
-			store.delRow('readers', id)
-		}
-	}
-
-	seedDefaults(store, defaults)
-}
-
 export interface OpenReadingStoreOptions {
 	databaseName?: string
 	defaults: ReadingDefaults
@@ -128,13 +87,10 @@ export async function openReadingStore({
 		createStore: createStoreWithSchema,
 		databaseName,
 		errorMessage: 'Failed to initialize database:',
-		initialize: async ({ store, persist, getPersistedTableNames }) => {
-			const persistedTableNames = await getPersistedTableNames()
-			const hasStaleTables = persistedTableNames.some((name) => !readingTableNames.has(name))
+		initialize: async ({ store, persist }) => {
 			const before = JSON.stringify(store.getTables())
-			migrateLegacyData(store, defaults)
-			const changed = JSON.stringify(store.getTables()) !== before
-			if (changed || hasStaleTables) await persist()
+			seedDefaults(store, defaults)
+			if (JSON.stringify(store.getTables()) !== before) await persist()
 		},
 	})
 }
