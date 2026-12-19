@@ -6,10 +6,19 @@ import svelte from 'eslint-plugin-svelte'
 import { defineConfig } from 'eslint/config'
 import globals from 'globals'
 import ts from 'typescript-eslint'
+import noExplicitFunctionReturnType from './eslint-rules/no-explicit-function-return-type.ts'
 import noNamedInternalImports from './eslint-rules/no-named-internal-imports.ts'
 import noRelativeLibraryImports from './eslint-rules/no-relative-library-imports.ts'
 
 const gitignorePath = fileURLToPath(new URL('./.gitignore', import.meta.url))
+
+const langonoww = {
+	rules: {
+		'no-explicit-function-return-type': noExplicitFunctionReturnType,
+		'no-named-internal-imports': noNamedInternalImports,
+		'no-relative-library-imports': noRelativeLibraryImports,
+	},
+}
 
 const testFiles = ['**/*.test.ts', '**/*.test.js', '**/*.spec.ts', '**/*.spec.js']
 
@@ -137,16 +146,16 @@ export default defineConfig(
 		},
 	},
 	{
+		files: ['**/*.{ts,js,svelte}'],
+		plugins: { langonoww },
+		rules: {
+			'langonoww/no-explicit-function-return-type': 'error',
+		},
+	},
+	{
 		files: ['src/**/*.{ts,js,svelte}'],
 		ignores: [...testFiles, 'src/lib/test-utils/**'],
-		plugins: {
-			langonoww: {
-				rules: {
-					'no-named-internal-imports': noNamedInternalImports,
-					'no-relative-library-imports': noRelativeLibraryImports,
-				},
-			},
-		},
+		plugins: { langonoww },
 		rules: {
 			'langonoww/no-named-internal-imports': 'error',
 		},

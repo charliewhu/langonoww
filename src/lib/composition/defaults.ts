@@ -3,13 +3,14 @@ import * as languages from '#lib/app/languages'
 import * as conversion from '#lib/dictionary/conversion'
 import * as seed from '#lib/dictionary/seed'
 
-export function appReadingDefaults(): ReadingDefaults {
-	return {
+export function appReadingDefaults() {
+	const defaults: ReadingDefaults = {
 		user: languages.DEFAULT_USER,
 		defaultLanguage: languages.DEFAULT_LANGUAGE,
 		languages: languages.supportedLanguages(),
 		defaultReaderId: languages.DEFAULT_READER_ID,
 	}
+	return defaults
 }
 
 export const appDictionarySeedConfig = {
