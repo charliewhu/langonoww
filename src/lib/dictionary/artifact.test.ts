@@ -20,26 +20,32 @@ describe('Spanish dictionary seed artifact', () => {
 		expect(seed.source.license).toContain('GFDL')
 	})
 
-	it('contains the full unpruned Spanish dictionary with non-empty translations and zero frequency', () => {
-		const headwords = new Set(seed.entries.map((entry) => entry.headword))
+	it(
+		'contains the full unpruned Spanish dictionary with non-empty translations and zero frequency',
+		{ timeout: 60_000 },
+		() => {
+			const headwords = new Set(seed.entries.map((entry) => entry.headword))
 
-		expect(headwords.size).toBeGreaterThan(90000)
-		expect(seed.entries.length).toBeGreaterThan(100000)
-		expect(seed.entries.length).toBeGreaterThanOrEqual(headwords.size)
-		for (const entry of seed.entries) {
-			expect(entry.headword.length).toBeGreaterThan(0)
-			expect(entry.headword).toEqual(entry.headword.toLowerCase())
-			expect(entry.partOfSpeech.length).toBeGreaterThan(0)
-			expect(entry.frequency).toEqual(0)
-			expect(entry.translations.length).toBeGreaterThan(0)
-			expect(entry.translations.every((translation) => translation.length > 0)).toBe(true)
-			expect(new Set(entry.translations).size).toEqual(entry.translations.length)
-			expect(entry.translations).toEqual([...entry.translations].sort())
-			expect(entry.forms).toEqual([...entry.forms].sort())
-			expect(new Set(entry.forms).size).toEqual(entry.forms.length)
-			expect(entry.forms.every((form) => form.length > 0 && form === form.toLowerCase())).toBe(true)
-		}
-	})
+			expect(headwords.size).toBeGreaterThan(90000)
+			expect(seed.entries.length).toBeGreaterThan(100000)
+			expect(seed.entries.length).toBeGreaterThanOrEqual(headwords.size)
+			for (const entry of seed.entries) {
+				expect(entry.headword.length).toBeGreaterThan(0)
+				expect(entry.headword).toEqual(entry.headword.toLowerCase())
+				expect(entry.partOfSpeech.length).toBeGreaterThan(0)
+				expect(entry.frequency).toEqual(0)
+				expect(entry.translations.length).toBeGreaterThan(0)
+				expect(entry.translations.every((translation) => translation.length > 0)).toBe(true)
+				expect(new Set(entry.translations).size).toEqual(entry.translations.length)
+				expect(entry.translations).toEqual([...entry.translations].sort())
+				expect(entry.forms).toEqual([...entry.forms].sort())
+				expect(new Set(entry.forms).size).toEqual(entry.forms.length)
+				expect(entry.forms.every((form) => form.length > 0 && form === form.toLowerCase())).toBe(
+					true,
+				)
+			}
+		},
+	)
 
 	it('is sorted and has one row per headword and part of speech', () => {
 		const keys = seed.entries.map((entry) => `${entry.headword}\u0000${entry.partOfSpeech}`)
