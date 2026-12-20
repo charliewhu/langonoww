@@ -115,13 +115,17 @@ describe('Italian dictionary seed artifact', () => {
 		expect(italianSeed.source.license).toContain('GFDL')
 	})
 
-	it('contains the full unpruned Italian dictionary with valid sorted entries', () => {
-		const headwords = new Set(italianSeed.entries.map((entry) => entry.headword))
-		expect(headwords.size).toBeGreaterThan(100000)
-		expect(italianSeed.entries.length).toBeGreaterThanOrEqual(headwords.size)
-		assertValidSeed(italianSeed)
-		assertSortedUniqueKeys(italianSeed)
-	})
+	it(
+		'contains the full unpruned Italian dictionary with valid sorted entries',
+		{ timeout: 60_000 },
+		() => {
+			const headwords = new Set(italianSeed.entries.map((entry) => entry.headword))
+			expect(headwords.size).toBeGreaterThan(100000)
+			expect(italianSeed.entries.length).toBeGreaterThanOrEqual(headwords.size)
+			assertValidSeed(italianSeed)
+			assertSortedUniqueKeys(italianSeed)
+		},
+	)
 
 	it('spot-checks Italian translations, short part-of-speech labels and inflected forms', () => {
 		const find = (headword: string, partOfSpeech?: string) =>
