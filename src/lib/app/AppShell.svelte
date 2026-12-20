@@ -40,7 +40,7 @@
 	}
 </script>
 
-<div class="min-h-screen bg-base-100">
+<div class="flex min-h-screen flex-col bg-base-100">
 	<nav class="navbar z-100 bg-base-200">
 		<div class="flex-1">
 			<a href={resolve('/[lang]/texts', { lang: languageCode })} class="btn btn-ghost text-xl">
@@ -90,7 +90,27 @@
 			</div>
 		</div>
 	</nav>
-	<main class="mx-auto max-w-lg p-4">
+	<main class="mx-auto w-full max-w-lg flex-1 p-4">
 		{@render children()}
 	</main>
+	<footer class="mx-auto w-full max-w-lg px-4 pb-4 text-center text-xs text-base-content/50">
+		Translations adapted from <a
+			class="link"
+			href="https://en.wiktionary.org/"
+			target="_blank"
+			rel="noopener noreferrer"
+		>
+			Wiktionary
+		</a>
+		, available under
+		<a
+			class="link"
+			href="https://creativecommons.org/licenses/by-sa/4.0/"
+			target="_blank"
+			rel="noopener noreferrer"
+		>
+			CC BY-SA 4.0
+		</a>
+		.
+	</footer>
 </div>

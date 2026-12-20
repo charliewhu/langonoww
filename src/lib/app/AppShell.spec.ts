@@ -147,6 +147,19 @@ describe('AppShell', () => {
 		})
 	})
 
+	describe('attribution', () => {
+		it('credits Wiktionary translations under CC BY-SA 4.0 in the footer', async () => {
+			await renderShell()
+
+			await expect
+				.element(pageTest.getByRole('link', { name: 'Wiktionary' }))
+				.toHaveAttribute('href', 'https://en.wiktionary.org/')
+			await expect
+				.element(pageTest.getByRole('link', { name: 'CC BY-SA 4.0' }))
+				.toHaveAttribute('href', 'https://creativecommons.org/licenses/by-sa/4.0/')
+		})
+	})
+
 	describe('Language dropdown', () => {
 		it('shows the current Language and links to each supported Language', async () => {
 			await renderShell()
