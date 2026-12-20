@@ -151,7 +151,19 @@ export class Dictionary {
 		const normalised = word.toLowerCase()
 		if (!normalised) return []
 
-		const matches = [...(this.entriesByForm.get(normalised) ?? [])]
+		const matches = this.findMatches(normalised)
+		if (matches.length > 0) return matches
+
+		const apostropheIndex = Math.max(normalised.lastIndexOf("'"), normalised.lastIndexOf('’'))
+		if (apostropheIndex === -1) return []
+
+		const suffix = normalised.slice(apostropheIndex + 1)
+		if (!suffix) return []
+		return this.findMatches(suffix)
+	}
+
+	private findMatches(form: string) {
+		const matches = [...(this.entriesByForm.get(form) ?? [])]
 		matches.sort(
 			(a, b) =>
 				b.frequency - a.frequency ||
