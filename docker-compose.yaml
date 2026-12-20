@@ -1,9 +1,7 @@
 services:
   sveltekit:
-    build: .
+    image: ghcr.io/charliewhu/langonoww:latest
     command: PORT=4000 node --env-file=.env build
-    volumes:
-      - ./src/:/app/src/
     env_file:
       - .env
     labels:
