@@ -1,7 +1,7 @@
 import type { ReadingDefaults } from '#lib/adapters/readingStore'
 import * as languages from '#lib/app/languages'
 import * as conversion from '#lib/dictionary/conversion'
-import * as seed from '#lib/dictionary/seed'
+import * as config from '#lib/dictionary/config'
 
 export function appReadingDefaults() {
 	const defaults: ReadingDefaults = {
@@ -16,5 +16,5 @@ export function appReadingDefaults() {
 export const appDictionarySeedConfig = {
 	language: languages.DEFAULT_LANGUAGE_CODE,
 	seedVersion: conversion.SPANISH_DICTIONARY_SEED_VERSION,
-	loadSeed: seed.loadSpanishDictionarySeed,
+	loadSeed: config.loadSpanishDictionarySeed,
 }

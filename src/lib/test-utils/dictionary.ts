@@ -1,4 +1,4 @@
-import type { SpanishDictionaryEntry } from '#lib/dictionary/conversion'
+import type { DictionaryEntry } from '#lib/dictionary/conversion'
 
 export const dictionaryFixtureEntries = {
 	hola: {
@@ -29,14 +29,14 @@ export const dictionaryFixtureEntries = {
 		translations: ['wine'],
 		forms: ['vino', 'vinos'],
 	},
-} as const satisfies Record<string, SpanishDictionaryEntry>
+} as const satisfies Record<string, DictionaryEntry>
 
 export function createSpanishDictionarySeed({
 	version = 1,
 	entries = Object.values(dictionaryFixtureEntries),
 }: {
 	version?: number
-	entries?: readonly SpanishDictionaryEntry[]
+	entries?: readonly DictionaryEntry[]
 } = {}) {
 	return {
 		version,
