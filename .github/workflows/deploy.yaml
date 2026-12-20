@@ -1,23 +1,21 @@
 name: Deploy
 
 on:
-  # Temporarily disabled automatic deployment (issue #88).
-  # Re-enable by restoring the push trigger below.
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
   workflow_dispatch:
-  # push:
-  #   branches:
-  #     - main # Triggers on push to main branch
+
+permissions:
+  contents: read
 
 jobs:
-  test-and-deploy:
+  deploy:
     runs-on: ubuntu-latest
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
 
     steps:
-      # Checkout the latest code
-      - name: Checkout code
-        uses: actions/checkout@v3
-
-      # Deploy to virtual machine if tests pass
       - name: Install SSH Key
         uses: shimataro/ssh-key-action@v2
         with:
@@ -25,13 +23,13 @@ jobs:
           known_hosts: ${{ secrets.KNOWN_HOSTS }}
 
       - name: Deploy commands
-        uses: appleboy/ssh-action@master
+        uses: appleboy/ssh-action@v1.2.2
         with:
           host: ${{ secrets.HOST }}
           username: ${{ secrets.USER }}
-          password: ${{ secrets.PASSWORD }}
           key: ${{ secrets.SERVER_SSH_KEY }}
           script: |
+            set -e
             echo 'Deployment starting'
 
             cd ${{ github.event.repository.name }}

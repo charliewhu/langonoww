@@ -1,0 +1,15 @@
+node_modules
+.svelte-kit
+build
+.env
+.env.*
+*.db
+*.sqlite
+test-results
+playwright-report
+.features-gen
+.vitest
+.vitest-attachments
+.wiktionary-data
+.git
+.github
