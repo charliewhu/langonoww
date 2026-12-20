@@ -2,6 +2,8 @@ import * as domain from '#lib/domain'
 
 export const SPANISH_DICTIONARY_SEED_VERSION = 3
 export const SPANISH_DICTIONARY_LANGUAGE = 'es'
+export const ITALIAN_DICTIONARY_SEED_VERSION = 1
+export const ITALIAN_DICTIONARY_LANGUAGE = 'it'
 
 export interface DictionarySource {
 	readonly repository: string

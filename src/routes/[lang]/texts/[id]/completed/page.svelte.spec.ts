@@ -28,11 +28,13 @@ vi.mock('$app/state', async () => {
 describe('completion summary', () => {
 	afterEach(() => {
 		flushSync()
+		mockPageParams.lang = 'es'
 	})
 
 	async function renderSummaryPage(
 		content: string,
 		afterCreate?: (services: Services, textId: string) => Promise<void>,
+		language = 'es',
 	) {
 		let servicesRef: Services | undefined
 		let resolveReady!: () => void
@@ -45,7 +47,10 @@ describe('completion summary', () => {
 		const setup = async (provided: Services) => {
 			servicesRef = provided
 			try {
-				const text = await provided.text.createText('1:es', { title: 'title', content })
+				const text = await provided.text.createText(`1:${language}`, {
+					title: 'title',
+					content,
+				})
 				mockPageParams.id = text.id
 				await afterCreate?.(provided, text.id)
 				resolveReady()
@@ -155,5 +160,32 @@ describe('completion summary', () => {
 		await expect.element(pageTest.getByText('0 difficult remaining')).toBeVisible()
 		await expect.element(pageTest.getByText('50% unfamiliar')).toBeVisible()
 		await expect.element(pageTest.getByTestId('newly-known-word')).toHaveTextContent('tres')
+	})
+
+	it('shows the completion summary and Italian links for an Italian Text', async () => {
+		mockPageParams.lang = 'it'
+		const { services } = await renderSummaryPage(
+			'uno due due tre, tre tre!',
+			async (provided, textId) => {
+				const text = await provided.text.getText('1:it', textId)
+				const word = (name: string) => text!.words.find((tw) => tw.name === name)!.word!
+				await provided.word.markWordKnown('1:it', word('uno').id)
+				await provided.word.markWordDifficult('1:it', word('due').id)
+				await provided.text.completeText('1:it', textId)
+			},
+			'it',
+		)
+
+		await expect.element(pageTest.getByText('1 newly known')).toBeVisible()
+		await expect.element(pageTest.getByText('1 difficult remaining')).toBeVisible()
+		await expect.element(pageTest.getByText('33% unfamiliar')).toBeVisible()
+		await expect.element(pageTest.getByTestId('newly-known-word')).toHaveTextContent('tre')
+		await expect
+			.element(pageTest.getByRole('link', { name: 'Back to text' }))
+			.toHaveAttribute('href', `/it/texts/${mockPageParams.id}`)
+		await expect
+			.element(pageTest.getByRole('link', { name: 'Back to texts' }))
+			.toHaveAttribute('href', '/it/texts')
+		expect(await services.text.getText('1:es', mockPageParams.id)).toBeUndefined()
 	})
 })

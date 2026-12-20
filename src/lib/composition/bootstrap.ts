@@ -1,6 +1,6 @@
 import * as db from '#lib/adapters/db'
 import * as dictionaryRepository from '#lib/adapters/dictionaryRepository'
-import type { DictionarySeed } from '#lib/adapters/dictionaryStore'
+import type { DictionarySeedConfig } from '#lib/dictionary/config'
 import * as repository from '#lib/adapters/repository'
 import * as tinybase from '#lib/adapters/tinybase'
 import * as uow from '#lib/adapters/uow'
@@ -10,23 +10,19 @@ import * as defaults from '#lib/composition/defaults'
 export interface BootstrapOptions {
 	readingDatabaseName?: string
 	dictionaryDatabaseName?: string
-	dictionarySeedVersion?: number
-	loadDictionarySeed?: () => Promise<DictionarySeed>
+	dictionarySeeds?: readonly DictionarySeedConfig[]
 }
 
 export async function bootstrap({
 	readingDatabaseName,
 	dictionaryDatabaseName,
-	dictionarySeedVersion,
-	loadDictionarySeed,
+	dictionarySeeds,
 }: BootstrapOptions = {}) {
 	const { store, dictionaryStore, persist } = await db.openPersistedStore({
 		readingDatabaseName,
 		dictionaryDatabaseName,
 		readingDefaults: defaults.appReadingDefaults(),
-		dictionaryLanguage: defaults.appDictionarySeedConfig.language,
-		dictionarySeedVersion: dictionarySeedVersion ?? defaults.appDictionarySeedConfig.seedVersion,
-		loadDictionarySeed: loadDictionarySeed ?? defaults.appDictionarySeedConfig.loadSeed,
+		dictionarySeeds: dictionarySeeds ?? defaults.appDictionarySeedConfigs,
 	})
 	const readers = new repository.TinybaseRepository(
 		store,

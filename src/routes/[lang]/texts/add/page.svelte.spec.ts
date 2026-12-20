@@ -33,6 +33,7 @@ describe('add text', () => {
 	afterEach(() => {
 		flushSync()
 		mockGoto.mockClear()
+		mockPageParams.lang = 'es'
 	})
 
 	it('adds a Text to the current Language Reader and returns to its texts list', async () => {
@@ -64,5 +65,38 @@ describe('add text', () => {
 			.toHaveAttribute('href', '/es/texts')
 		expect(services.reader.getReader('1:es')!.texts.map((text) => text.title)).toEqual(['hola'])
 		expect(mockGoto).toHaveBeenCalledWith('/es/texts')
+	})
+
+	it('adds a Text to the Italian Reader and returns to the Italian texts list', async () => {
+		mockPageParams.lang = 'it'
+		let services: Services | undefined
+		let resolveReady!: () => void
+		const ready = new Promise<void>((resolve) => {
+			resolveReady = resolve
+		})
+
+		render(TestRuntime, {
+			props: {
+				component: Page,
+				setup: async (provided: Services) => {
+					services = provided
+					resolveReady()
+				},
+			},
+		})
+		await ready
+		if (!services) throw new Error('Runtime not ready')
+
+		await pageTest.getByLabelText('Title').fill('ciao')
+		await pageTest.getByLabelText('Content').fill('ciao amico')
+		await pageTest.getByRole('button', { name: 'Create' }).click()
+		flushSync()
+
+		await expect
+			.element(pageTest.getByRole('link', { name: 'Back to texts' }))
+			.toHaveAttribute('href', '/it/texts')
+		expect(services.reader.getReader('1:it')!.texts.map((text) => text.title)).toEqual(['ciao'])
+		expect(services.reader.getReader('1:es')!.texts).toEqual([])
+		expect(mockGoto).toHaveBeenCalledWith('/it/texts')
 	})
 })
