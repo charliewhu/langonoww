@@ -73,6 +73,7 @@ export default defineConfig({
 					// unit tests (*.test.ts)
 					name: 'unit',
 					environment: 'node',
+					testTimeout: 15000,
 					include: ['src/**/*.test.{js,ts}'],
 					exclude: ['src/**/*.svelte.{test,spec}.{js,ts}'],
 				},

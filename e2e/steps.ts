@@ -71,7 +71,7 @@ When('I complete the text', async ({ page }) => {
 })
 
 async function openMenu(page: Page) {
-	const menu = page.getByText('Menu', { exact: true })
+	const menu = page.getByLabel('Menu', { exact: true })
 	const textsLink = page.getByRole('link', { name: 'Texts', exact: true })
 	if (!(await textsLink.isVisible())) {
 		await menu.click()
