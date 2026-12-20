@@ -18,6 +18,10 @@
 	let readerId = $derived(scope.readerId)
 	let pathname = $derived(page.url.pathname)
 
+	$effect(() => {
+		void services.dictionary.ensureLoaded(scope.language).catch(() => {})
+	})
+
 	let knownWordsCount = $derived(services.word.getKnownWordsCount(readerId))
 	let difficultWordsCount = $derived(services.word.getDifficultWordsCount(readerId))
 

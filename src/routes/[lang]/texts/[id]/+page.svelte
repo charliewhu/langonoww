@@ -2,11 +2,13 @@
 	import { goto } from '$app/navigation'
 	import { resolve } from '$app/paths'
 	import { page } from '$app/state'
+	import { createSubscriber } from 'svelte/reactivity'
 	import * as languageScope from '#lib/app/languageScope'
 	import * as context from '#lib/composition/context'
 	import * as services from '#lib/services'
 
 	const service = context.getServices()
+	const subscribeDictionary = createSubscriber((update) => service.dictionary.subscribe(update))
 	let scope = $derived(languageScope.languageScope(page.params.lang))
 	let languageCode = $derived(scope.languageCode)
 	let language = $derived(scope.language)
@@ -35,6 +37,7 @@
 	const maxTooltipTranslations = 5
 
 	function translationLinesFor(wordName: string) {
+		subscribeDictionary()
 		const lines: string[] = []
 		for (const translation of service.dictionary.lookupTranslations(language, wordName)) {
 			const line = translation.format()
@@ -42,7 +45,7 @@
 			lines.push(line)
 			if (lines.length === maxTooltipTranslations) break
 		}
-		return lines
+		return { status: service.dictionary.getStatus(language), lines }
 	}
 </script>
 
@@ -60,15 +63,22 @@
 			{#if word.kind === 'newline'}
 				<br />
 			{:else if word.kind === 'word'}
+				{@const translationState = translationLinesFor(word.name)}
 				<div class="tooltip tooltip-bottom">
 					<div class="tooltip-content delay-200" role="tooltip">
 						<div>Word status: {word.word!.status}</div>
 						<div class="mt-2 space-y-1 italic">
-							{#each translationLinesFor(word.name) as translation (translation)}
-								<div>{translation}</div>
-							{:else}
+							{#if translationState.lines.length > 0}
+								{#each translationState.lines as translation (translation)}
+									<div>{translation}</div>
+								{/each}
+							{:else if translationState.status === 'error'}
+								<div>Translations unavailable</div>
+							{:else if translationState.status === 'ready'}
 								<div>No translation</div>
-							{/each}
+							{:else}
+								<div>Loading translations...</div>
+							{/if}
 						</div>
 					</div>
 					<button

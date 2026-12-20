@@ -15,6 +15,9 @@ import {
 	seedDictionary,
 	type DictionarySeed,
 } from '#lib/adapters/db'
+import { LazyDictionaryRepository } from '#lib/adapters/dictionaryRepository'
+import { Language } from '#lib/domain'
+import type { IDictionaryRepository } from '#lib/services'
 import {
 	createItalianDictionarySeed,
 	createSpanishDictionarySeed,
@@ -82,7 +85,11 @@ describe('text reader', () => {
 	async function renderTextPage(
 		content: string,
 		afterCreate?: (services: Services) => Promise<void>,
-		options: { language?: string; dictionarySeed?: DictionarySeed } = {},
+		options: {
+			language?: string
+			dictionarySeed?: DictionarySeed
+			dictionaryRepository?: IDictionaryRepository
+		} = {},
 	) {
 		let services: Services | undefined
 		let resolveReady!: () => void
@@ -108,7 +115,15 @@ describe('text reader', () => {
 		}
 
 		const { store, dictionaryStore } = createSeededStores(options.dictionarySeed)
-		render(TestRuntime, { props: { store, dictionaryStore, setup, component: Page } })
+		render(TestRuntime, {
+			props: {
+				store,
+				dictionaryStore,
+				dictionaryRepository: options.dictionaryRepository,
+				setup,
+				component: Page,
+			},
+		})
 		await ready
 
 		if (!services) throw new Error('Runtime not ready')
@@ -243,6 +258,52 @@ describe('text reader', () => {
 
 		await expect.element(pageTest.getByText('Word status: unknown')).toBeVisible()
 		await expect.element(pageTest.getByText('No translation')).toBeVisible()
+	})
+
+	it('shows Loading translations until the Language Dictionary is ready, then updates Translations', async () => {
+		const spanish = new Language({ code: 'es', name: 'Spanish' })
+		const { dictionaryStore } = createSeededStores()
+		let releaseDictionary!: () => void
+		const dictionaryReady = new Promise<void>((resolve) => {
+			releaseDictionary = resolve
+		})
+		const dictionaryRepository = new LazyDictionaryRepository(async () => {
+			await dictionaryReady
+			return dictionaryStore
+		})
+		await renderTextPage(
+			'hola',
+			async () => {
+				void dictionaryRepository.ensureLoaded(spanish).catch(() => {})
+			},
+			{ dictionaryRepository },
+		)
+
+		await expect.element(pageTest.getByText('Loading translations...')).toBeVisible()
+		expect(pageTest.getByText('hello (interj)').query()).toBeNull()
+
+		releaseDictionary()
+
+		await expect.element(pageTest.getByText('hello (interj)')).toBeVisible()
+		await expect.element(pageTest.getByText('hi (interj)')).toBeVisible()
+		expect(pageTest.getByText('Loading translations...').query()).toBeNull()
+	})
+
+	it('shows Translations unavailable when the Language Dictionary fails to load', async () => {
+		const spanish = new Language({ code: 'es', name: 'Spanish' })
+		const dictionaryRepository = new LazyDictionaryRepository(async () => {
+			throw new Error('dictionary unavailable')
+		})
+		await renderTextPage(
+			'hola',
+			async () => {
+				void dictionaryRepository.ensureLoaded(spanish).catch(() => {})
+			},
+			{ dictionaryRepository },
+		)
+
+		await expect.element(pageTest.getByText('Translations unavailable')).toBeVisible()
+		expect(pageTest.getByText('No translation').query()).toBeNull()
 	})
 
 	it('keeps showing Translations when a Word is Known or Difficult', async () => {
