@@ -2,6 +2,7 @@
 	import { goto } from '$app/navigation'
 	import { resolve } from '$app/paths'
 	import { page } from '$app/state'
+	import { Menu as MenuIcon } from '@lucide/svelte'
 	import type { Snippet } from 'svelte'
 	import * as languageNavigation from '#lib/app/languageNavigation'
 	import * as languagePreference from '#lib/app/languagePreference'
@@ -17,6 +18,7 @@
 	let languageCode = $derived(scope.languageCode)
 	let readerId = $derived(scope.readerId)
 	let pathname = $derived(page.url.pathname)
+	let menuOpen = $state(false)
 
 	$effect(() => {
 		void services.dictionary.ensureLoaded(scope.language).catch(() => {})
@@ -81,11 +83,27 @@
 					{/each}
 				</ul>
 			</div>
-			<details class="dropdown dropdown-end">
-				<summary class="btn btn-ghost px-2 font-normal sm:px-3">Menu</summary>
+			<details class="dropdown dropdown-end" bind:open={menuOpen}>
+				<summary class="btn btn-square btn-ghost" aria-label="Menu" aria-expanded={menuOpen}>
+					<MenuIcon size={20} />
+				</summary>
 				<ul class="dropdown-content menu z-50 mt-2 w-40 rounded-box bg-base-200 p-2 shadow">
-					<li><a href={resolve('/[lang]/texts', { lang: languageCode })}>Texts</a></li>
-					<li><a href={resolve('/[lang]/words', { lang: languageCode })}>Words</a></li>
+					<li>
+						<a
+							href={resolve('/[lang]/texts', { lang: languageCode })}
+							onclick={() => (menuOpen = false)}
+						>
+							Texts
+						</a>
+					</li>
+					<li>
+						<a
+							href={resolve('/[lang]/words', { lang: languageCode })}
+							onclick={() => (menuOpen = false)}
+						>
+							Words
+						</a>
+					</li>
 				</ul>
 			</details>
 		</div>

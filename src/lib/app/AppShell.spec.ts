@@ -136,7 +136,7 @@ describe('AppShell', () => {
 			await expect
 				.element(pageTest.getByRole('link', { name: 'Langonow' }))
 				.toHaveAttribute('href', '/es/texts')
-			await pageTest.getByText('Menu').click()
+			await pageTest.getByLabelText('Menu').click()
 			flushSync()
 			await expect
 				.element(pageTest.getByRole('link', { name: 'Texts' }))
@@ -144,6 +144,25 @@ describe('AppShell', () => {
 			await expect
 				.element(pageTest.getByRole('link', { name: 'Words' }))
 				.toHaveAttribute('href', '/es/words')
+		})
+
+		it('closes the menu when a navigation link is pressed', async () => {
+			await renderShell()
+			await pageTest.getByLabelText('Menu').click()
+			flushSync()
+			await expect.element(pageTest.getByLabelText('Menu')).toHaveAttribute('aria-expanded', 'true')
+			const wordsLink = pageTest.getByRole('link', { name: 'Words' })
+			await expect.element(wordsLink).toBeVisible()
+
+			const element = await wordsLink.element()
+			if (!(element instanceof HTMLElement)) throw new Error('Expected link element')
+			element.addEventListener('click', (event) => event.preventDefault())
+			element.click()
+			flushSync()
+
+			await expect
+				.element(pageTest.getByLabelText('Menu'))
+				.toHaveAttribute('aria-expanded', 'false')
 		})
 	})
 
