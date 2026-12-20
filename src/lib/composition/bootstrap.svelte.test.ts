@@ -33,18 +33,24 @@ afterEach(async () => {
 })
 
 describe('composition bootstrap', () => {
-	it('opens isolated stores, seeds Spanish and Italian defaults, and wires services', async () => {
+	it('renders reading defaults without opening Dictionary stores, then loads only the requested Language', async () => {
 		const readingDb = trackDatabase('bootstrap-reading')
-		const dictionaryDb = trackDatabase('bootstrap-dictionary')
+		const dictionaryDbs = {
+			es: trackDatabase('bootstrap-dictionary-es'),
+			it: trackDatabase('bootstrap-dictionary-it'),
+		}
 		const spanishSeed = createSpanishDictionarySeed({ version: 3 })
 		const italianSeed = createItalianDictionarySeed({ version: 1 })
+		const loadSpanishSeed = vi.fn(async () => spanishSeed)
+		const loadItalianSeed = vi.fn(async () => italianSeed)
 
 		const result = await bootstrap({
 			readingDatabaseName: readingDb,
-			dictionaryDatabaseName: dictionaryDb,
+			dictionaryDatabaseNameFor: (languageCode) =>
+				dictionaryDbs[languageCode as keyof typeof dictionaryDbs],
 			dictionarySeeds: [
-				{ language: 'es', version: 3, loadSeed: async () => spanishSeed },
-				{ language: 'it', version: 1, loadSeed: async () => italianSeed },
+				{ language: 'es', version: 3, loadSeed: loadSpanishSeed },
+				{ language: 'it', version: 1, loadSeed: loadItalianSeed },
 			],
 		})
 		expect(Object.keys(result)).toEqual(['services'])
@@ -60,27 +66,78 @@ describe('composition bootstrap', () => {
 			'1:es': { id: '1:es', user: '1', language: 'es' },
 			'1:it': { id: '1:it', user: '1', language: 'it' },
 		})
-		const dictionary = await readRawTables(dictionaryDb)
-		expect(dictionary.dictionaries).toEqual({
-			es: { language: 'es', version: 3 },
-			it: { language: 'it', version: 1 },
-		})
 
-		expect(services.reader.getReader('1:es')!.language.name).toEqual('Spanish')
-		expect(services.reader.getReader('1:it')!.language.name).toEqual('Italian')
 		const spanish = new domain.Language({ code: 'es', name: 'Spanish' })
 		const italian = new domain.Language({ code: 'it', name: 'Italian' })
+		expect(services.dictionary.getStatus(spanish)).toEqual('idle')
+		expect(services.dictionary.getStatus(italian)).toEqual('idle')
+		expect(loadSpanishSeed).not.toHaveBeenCalled()
+		expect(loadItalianSeed).not.toHaveBeenCalled()
+		expect(services.dictionary.lookupTranslations(spanish, 'hola')).toEqual([])
+		expect(loadSpanishSeed).not.toHaveBeenCalled()
+
+		await services.dictionary.ensureLoaded(spanish)
+
+		expect(loadSpanishSeed).toHaveBeenCalledTimes(1)
+		expect(loadItalianSeed).not.toHaveBeenCalled()
+		expect(services.dictionary.getStatus(spanish)).toEqual('ready')
+		expect(services.dictionary.getStatus(italian)).toEqual('idle')
 		expect(
 			services.dictionary
 				.lookupTranslations(spanish, 'hola')
 				.map((translation) => translation.format()),
 		).toEqual(['hello (interj)', 'hi (interj)'])
+		const spanishRows = await readRawTables(dictionaryDbs.es)
+		expect(spanishRows.dictionaries).toEqual({ es: { language: 'es', version: 3 } })
+		expect(Object.keys(spanishRows.dictionary_entries ?? {})).toEqual(
+			expect.arrayContaining(['es:hola:interj']),
+		)
+		expect(services.dictionary.lookupTranslations(italian, 'uomini')).toEqual([])
+
+		await services.dictionary.ensureLoaded(italian)
+
+		expect(loadItalianSeed).toHaveBeenCalledTimes(1)
+		expect(services.dictionary.getStatus(italian)).toEqual('ready')
 		expect(
 			services.dictionary
 				.lookupTranslations(italian, 'uomini')
 				.map((translation) => translation.format()),
 		).toEqual(['man (n)'])
+		const italianRows = await readRawTables(dictionaryDbs.it)
+		expect(italianRows.dictionaries).toEqual({ it: { language: 'it', version: 1 } })
+		expect(Object.keys(italianRows.dictionary_entries ?? {})).toEqual(
+			expect.arrayContaining(['it:uomo:n']),
+		)
+
 		expect(await services.word.getWords('1:es')).toEqual([])
 		expect(await services.word.getWords('1:it')).toEqual([])
+	})
+
+	it('records a Dictionary load failure on the Language status without failing boot', async () => {
+		const readingDb = trackDatabase('bootstrap-reading')
+		const dictionaryDb = trackDatabase('bootstrap-dictionary-es')
+		const failure = new Error('seed fetch failed')
+		const { services } = await bootstrap({
+			readingDatabaseName: readingDb,
+			dictionaryDatabaseNameFor: () => dictionaryDb,
+			dictionarySeeds: [
+				{
+					language: 'es',
+					version: 3,
+					loadSeed: async () => {
+						throw failure
+					},
+				},
+			],
+		})
+		const spanish = new domain.Language({ code: 'es', name: 'Spanish' })
+
+		await expect(services.dictionary.ensureLoaded(spanish)).rejects.toThrow('seed fetch failed')
+		expect(services.dictionary.getStatus(spanish)).toEqual('error')
+		expect(services.dictionary.getDictionary(spanish)).toBeUndefined()
+		expect((await readRawTables(readingDb)).readers).toEqual({
+			'1:es': { id: '1:es', user: '1', language: 'es' },
+			'1:it': { id: '1:it', user: '1', language: 'it' },
+		})
 	})
 })

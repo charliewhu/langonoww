@@ -1,10 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
-	DICTIONARY_DATABASE_NAME,
-	READING_DATABASE_NAME,
+	createDictionaryStoreWithSchema,
+	dictionaryDatabaseNameFor,
 	openDictionaryStore,
-	openPersistedStore,
 	openReadingStore,
+	READING_DATABASE_NAME,
 } from '#lib/adapters/db'
 import type { DictionarySeed } from '#lib/dictionary/conversion'
 import type { DictionarySeedConfig } from '#lib/dictionary/config'
@@ -96,37 +96,6 @@ const readingTables: RawTables = {
 
 const readingTableNames = ['languages', 'readers', 'text_words', 'texts', 'users', 'words']
 
-function persistedStoreOptions({
-	readingDatabaseName,
-	dictionaryDatabaseName,
-	seeds,
-}: {
-	readingDatabaseName?: string
-	dictionaryDatabaseName?: string
-	seeds: readonly DictionarySeedConfig[]
-}) {
-	return {
-		readingDatabaseName,
-		dictionaryDatabaseName,
-		readingDefaults: appReadingDefaults(),
-		dictionarySeeds: seeds,
-	}
-}
-
-function readingStoreOptions(databaseName: string) {
-	return { databaseName, defaults: appReadingDefaults() }
-}
-
-function dictionaryStoreOptions({
-	databaseName,
-	seeds,
-}: {
-	databaseName: string
-	seeds: readonly DictionarySeedConfig[]
-}) {
-	return { databaseName, seeds }
-}
-
 function seedConfig({
 	language,
 	version,
@@ -150,6 +119,16 @@ function italianConfig(version = 1, overrides: Partial<DictionarySeed> = {}) {
 	return seedConfig({ language: 'it', version, seed })
 }
 
+function dictionaryStoreOptions({
+	databaseName,
+	seed,
+}: {
+	databaseName?: string
+	seed: DictionarySeedConfig
+}) {
+	return { databaseName, seed }
+}
+
 afterEach(async () => {
 	vi.restoreAllMocks()
 	for (const name of databases) {
@@ -158,24 +137,19 @@ afterEach(async () => {
 	databases.clear()
 })
 
-describe('persisted reading and Dictionary stores', () => {
-	it('uses separate IndexedDB databases for reading and Dictionary data', async () => {
+describe('persisted reading store', () => {
+	it('uses a separate database from per-Language Dictionary stores', async () => {
 		expect(READING_DATABASE_NAME).toEqual('langonoww')
-		expect(DICTIONARY_DATABASE_NAME).toEqual('langonoww-dictionary')
+		expect(dictionaryDatabaseNameFor('es')).toEqual('langonoww-dictionary-es')
+		expect(dictionaryDatabaseNameFor('it')).toEqual('langonoww-dictionary-it')
+		expect(dictionaryDatabaseNameFor('es')).not.toEqual(dictionaryDatabaseNameFor('it'))
 
 		const readingDb = trackDatabase('reading')
-		const dictionaryDb = trackDatabase('dictionary')
 		await seedRawTables(readingDb, readingTables)
-		const spanish = spanishConfig()
-		const italian = italianConfig()
-
-		const { store, dictionaryStore } = await openPersistedStore(
-			persistedStoreOptions({
-				readingDatabaseName: readingDb,
-				dictionaryDatabaseName: dictionaryDb,
-				seeds: [spanish, italian],
-			}),
-		)
+		const { store } = await openReadingStore({
+			databaseName: readingDb,
+			defaults: appReadingDefaults(),
+		})
 
 		expect(store.getTable('users')).toEqual(readingTables.users)
 		expect(store.getTable('languages')).toEqual(readingTables.languages)
@@ -185,14 +159,6 @@ describe('persisted reading and Dictionary stores', () => {
 		expect(store.getTable('text_words')).toEqual(readingTables.text_words)
 		expect(Object.keys(store.getTables()).sort()).toEqual(readingTableNames)
 		expect(Object.keys(await readRawTables(readingDb)).sort()).toEqual(readingTableNames)
-
-		expect(dictionaryStore.getRow('dictionaries', 'es')).toEqual({ language: 'es', version: 3 })
-		expect(dictionaryStore.getRow('dictionaries', 'it')).toEqual({ language: 'it', version: 1 })
-		expect(dictionaryStore.getRowCount('dictionary_entries')).toEqual(8)
-		expect(Object.keys(await readRawTables(dictionaryDb)).sort()).toEqual([
-			'dictionaries',
-			'dictionary_entries',
-		])
 	})
 
 	it('does not rewrite the reading database on boot when defaults are already seeded', async () => {
@@ -200,200 +166,24 @@ describe('persisted reading and Dictionary stores', () => {
 		await seedRawTables(readingDb, readingTables)
 		const put = vi.spyOn(IDBObjectStore.prototype, 'put')
 
-		const { store } = await openReadingStore(readingStoreOptions(readingDb))
+		const { store } = await openReadingStore({
+			databaseName: readingDb,
+			defaults: appReadingDefaults(),
+		})
 
 		expect(store.getTable('users')).toEqual(readingTables.users)
-		expect(store.getTable('languages')).toEqual(readingTables.languages)
-		expect(store.getTable('readers')).toEqual(readingTables.readers)
 		expect(store.getTable('texts')).toEqual(readingTables.texts)
 		expect(store.getTable('words')).toEqual(readingTables.words)
-		expect(store.getTable('text_words')).toEqual(readingTables.text_words)
 		expect(put).not.toHaveBeenCalled()
 	})
 
-	it('imports both Language seeds on a fresh Dictionary store and saves once', async () => {
-		const dictionaryDb = trackDatabase('dictionary')
-		const spanish = spanishConfig()
-		const italian = italianConfig()
-		const put = vi.spyOn(IDBObjectStore.prototype, 'put')
-
-		const fresh = await openDictionaryStore(
-			dictionaryStoreOptions({ databaseName: dictionaryDb, seeds: [spanish, italian] }),
-		)
-
-		expect(spanish.loadSeed).toHaveBeenCalledTimes(1)
-		expect(italian.loadSeed).toHaveBeenCalledTimes(1)
-		expect(fresh.store.getRow('dictionaries', 'es')).toEqual({ language: 'es', version: 3 })
-		expect(fresh.store.getRow('dictionaries', 'it')).toEqual({ language: 'it', version: 1 })
-		expect(fresh.store.getRowCount('dictionary_entries')).toEqual(8)
-		expect(put).toHaveBeenCalledTimes(2)
-		const raw = await readRawTables(dictionaryDb)
-		expect(Object.keys(raw).sort()).toEqual(['dictionaries', 'dictionary_entries'])
-		expect(Object.keys(raw.dictionaries ?? {}).sort()).toEqual(['es', 'it'])
-	})
-
-	it('does not import seeds or save when every Language seed is up to date', async () => {
-		const dictionaryDb = trackDatabase('dictionary')
-		const initial = await openDictionaryStore(
-			dictionaryStoreOptions({
-				databaseName: dictionaryDb,
-				seeds: [spanishConfig(), italianConfig()],
-			}),
-		)
-		const before = cloneTables(initial.store.getTables())
-		const put = vi.spyOn(IDBObjectStore.prototype, 'put')
-		const spanish = spanishConfig()
-		const italian = italianConfig()
-
-		const reopened = await openDictionaryStore(
-			dictionaryStoreOptions({ databaseName: dictionaryDb, seeds: [spanish, italian] }),
-		)
-
-		expect(spanish.loadSeed).not.toHaveBeenCalled()
-		expect(italian.loadSeed).not.toHaveBeenCalled()
-		expect(put).not.toHaveBeenCalled()
-		expect(cloneTables(reopened.store.getTables())).toEqual(before)
-	})
-
-	it('imports only a missing Language seed while preserving the current Language Dictionary', async () => {
+	it('persists Reader commits only to the reading database, never the Dictionary store', async () => {
 		const readingDb = trackDatabase('reading')
-		const dictionaryDb = trackDatabase('dictionary')
-		await seedRawTables(readingDb, readingTables)
-		const first = await openPersistedStore(
-			persistedStoreOptions({
-				readingDatabaseName: readingDb,
-				dictionaryDatabaseName: dictionaryDb,
-				seeds: [spanishConfig()],
-			}),
-		)
-		const put = vi.spyOn(IDBObjectStore.prototype, 'put')
-		const spanish = spanishConfig()
-		const italian = italianConfig()
-
-		const second = await openPersistedStore(
-			persistedStoreOptions({
-				readingDatabaseName: readingDb,
-				dictionaryDatabaseName: dictionaryDb,
-				seeds: [spanish, italian],
-			}),
-		)
-
-		expect(spanish.loadSeed).not.toHaveBeenCalled()
-		expect(italian.loadSeed).toHaveBeenCalledTimes(1)
-		expect(put).toHaveBeenCalledTimes(2)
-		expect(second.dictionaryStore.getRow('dictionaries', 'es')).toEqual({
-			language: 'es',
-			version: 3,
+		const { store, persist } = await openReadingStore({
+			databaseName: readingDb,
+			defaults: appReadingDefaults(),
 		})
-		expect(second.dictionaryStore.getRow('dictionaries', 'it')).toEqual({
-			language: 'it',
-			version: 1,
-		})
-		expect(second.dictionaryStore.getRow('dictionary_entries', 'es:hola:interj')).toEqual(
-			first.dictionaryStore.getRow('dictionary_entries', 'es:hola:interj'),
-		)
-		expect(
-			Object.entries(second.dictionaryStore.getTable('dictionary_entries'))
-				.filter(([id]) => id.startsWith('es:'))
-				.map(([, row]) => row),
-		).toEqual(
-			Object.entries(first.dictionaryStore.getTable('dictionary_entries'))
-				.filter(([id]) => id.startsWith('es:'))
-				.map(([, row]) => row),
-		)
-		expect(second.dictionaryStore.getRowCount('dictionary_entries')).toEqual(8)
-		expect(cloneTables(second.store.getTables())).toEqual(readingTables)
-	})
-
-	it('refreshes only the stale Language on seed-version change and leaves other data untouched', async () => {
-		const readingDb = trackDatabase('reading')
-		const dictionaryDb = trackDatabase('dictionary')
-		await seedRawTables(readingDb, readingTables)
-		const first = await openPersistedStore(
-			persistedStoreOptions({
-				readingDatabaseName: readingDb,
-				dictionaryDatabaseName: dictionaryDb,
-				seeds: [spanishConfig(), italianConfig()],
-			}),
-		)
-		const readingBefore = cloneTables(first.store.getTables())
-		const italianBefore = cloneTables([
-			first.dictionaryStore.getRow('dictionaries', 'it'),
-			...Object.entries(first.dictionaryStore.getTable('dictionary_entries'))
-				.filter(([id]) => id.startsWith('it:'))
-				.map(([, row]) => row),
-		])
-		const put = vi.spyOn(IDBObjectStore.prototype, 'put')
-		const spanish = spanishConfig()
-		const updatedItalian = italianConfig(2, {
-			entries: [
-				{
-					...italianDictionaryFixtureEntries.uomo,
-					translations: ['man', 'gentleman'],
-				},
-			],
-		})
-
-		const second = await openPersistedStore(
-			persistedStoreOptions({
-				readingDatabaseName: readingDb,
-				dictionaryDatabaseName: dictionaryDb,
-				seeds: [spanish, updatedItalian],
-			}),
-		)
-
-		expect(spanish.loadSeed).not.toHaveBeenCalled()
-		expect(updatedItalian.loadSeed).toHaveBeenCalledTimes(1)
-		expect(put).toHaveBeenCalledTimes(2)
-		expect(second.dictionaryStore.getRow('dictionaries', 'es')).toEqual({
-			language: 'es',
-			version: 3,
-		})
-		expect(second.dictionaryStore.getRow('dictionaries', 'it')).toEqual({
-			language: 'it',
-			version: 2,
-		})
-		expect(
-			Object.keys(second.dictionaryStore.getTable('dictionary_entries')).filter((id) =>
-				id.startsWith('es:'),
-			),
-		).toEqual(
-			Object.keys(first.dictionaryStore.getTable('dictionary_entries')).filter((id) =>
-				id.startsWith('es:'),
-			),
-		)
-		expect(second.dictionaryStore.getRow('dictionary_entries', 'it:uomo:n')).toEqual({
-			dictionary: 'it',
-			headword: 'uomo',
-			partOfSpeech: 'n',
-			frequency: 0,
-			translations: JSON.stringify(['man', 'gentleman']),
-			forms: JSON.stringify(['uomo', 'uomini']),
-		})
-		expect(
-			Object.keys(second.dictionaryStore.getTable('dictionary_entries')).filter((id) =>
-				id.startsWith('it:'),
-			),
-		).toEqual(['it:uomo:n'])
-		expect(cloneTables(second.store.getTables())).toEqual(readingBefore)
-		expect(italianBefore).not.toEqual([
-			second.dictionaryStore.getRow('dictionaries', 'it'),
-			second.dictionaryStore.getRow('dictionary_entries', 'it:uomo:n'),
-		])
-		expect(Object.keys(await readRawTables(readingDb)).sort()).toEqual(readingTableNames)
-	})
-
-	it('persists Reader commits only to the reading database, never the Dictionary database', async () => {
-		const readingDb = trackDatabase('reading')
-		const dictionaryDb = trackDatabase('dictionary')
-		const seeds = [spanishConfig(), italianConfig()]
-		const { store, dictionaryStore, persist } = await openPersistedStore(
-			persistedStoreOptions({
-				readingDatabaseName: readingDb,
-				dictionaryDatabaseName: dictionaryDb,
-				seeds,
-			}),
-		)
+		const dictionaryStore = createDictionaryStoreWithSchema()
 		const dictionaryBefore = cloneTables(dictionaryStore.getTables())
 		const { uow } = createTestUow(store, dictionaryStore, persist)
 		const writtenDatabases: string[] = []
@@ -420,5 +210,104 @@ describe('persisted reading and Dictionary stores', () => {
 		expect(
 			(rawReading.words?.[text.words[0].word!.id] as { status?: string } | undefined)?.status,
 		).toEqual('known')
+	})
+})
+
+describe('per-Language Dictionary stores', () => {
+	it('imports a seed into a fresh Language store and saves once', async () => {
+		const dictionaryDb = trackDatabase('dictionary-es')
+		const spanish = spanishConfig()
+		const put = vi.spyOn(IDBObjectStore.prototype, 'put')
+
+		const fresh = await openDictionaryStore(
+			dictionaryStoreOptions({ databaseName: dictionaryDb, seed: spanish }),
+		)
+
+		expect(spanish.loadSeed).toHaveBeenCalledTimes(1)
+		expect(fresh.store.getRow('dictionaries', 'es')).toEqual({ language: 'es', version: 3 })
+		expect(fresh.store.getRowCount('dictionary_entries')).toEqual(4)
+		expect(put).toHaveBeenCalledTimes(2)
+		const raw = await readRawTables(dictionaryDb)
+		expect(Object.keys(raw).sort()).toEqual(['dictionaries', 'dictionary_entries'])
+		expect(Object.keys(raw.dictionaries ?? {})).toEqual(['es'])
+	})
+
+	it('does not import the seed or save when the Language seed is up to date', async () => {
+		const dictionaryDb = trackDatabase('dictionary-es')
+		const initial = await openDictionaryStore(
+			dictionaryStoreOptions({ databaseName: dictionaryDb, seed: spanishConfig() }),
+		)
+		const before = cloneTables(initial.store.getTables())
+		const put = vi.spyOn(IDBObjectStore.prototype, 'put')
+		const spanish = spanishConfig()
+
+		const reopened = await openDictionaryStore(
+			dictionaryStoreOptions({ databaseName: dictionaryDb, seed: spanish }),
+		)
+
+		expect(spanish.loadSeed).not.toHaveBeenCalled()
+		expect(put).not.toHaveBeenCalled()
+		expect(cloneTables(reopened.store.getTables())).toEqual(before)
+	})
+
+	it('refreshes only the stale Language rows in its own store and leaves other data untouched', async () => {
+		const dictionaryDb = trackDatabase('dictionary-it')
+		const initial = await openDictionaryStore(
+			dictionaryStoreOptions({ databaseName: dictionaryDb, seed: italianConfig() }),
+		)
+		const before = cloneTables(initial.store.getTables())
+		const put = vi.spyOn(IDBObjectStore.prototype, 'put')
+		const updatedItalian = italianConfig(2, {
+			entries: [
+				{
+					...italianDictionaryFixtureEntries.uomo,
+					translations: ['man', 'gentleman'],
+				},
+			],
+		})
+
+		const second = await openDictionaryStore(
+			dictionaryStoreOptions({ databaseName: dictionaryDb, seed: updatedItalian }),
+		)
+
+		expect(updatedItalian.loadSeed).toHaveBeenCalledTimes(1)
+		expect(put).toHaveBeenCalledTimes(2)
+		expect(second.store.getRow('dictionaries', 'it')).toEqual({ language: 'it', version: 2 })
+		expect(second.store.getCell('dictionaries', 'es', 'version')).toBeUndefined()
+		expect(second.store.getTables()).not.toEqual(before)
+		expect(
+			Object.keys(second.store.getTable('dictionary_entries')).filter((id) => id.startsWith('it:')),
+		).toEqual(['it:uomo:n'])
+		expect(second.store.getRow('dictionary_entries', 'it:uomo:n')).toEqual({
+			dictionary: 'it',
+			headword: 'uomo',
+			partOfSpeech: 'n',
+			frequency: 0,
+			translations: JSON.stringify(['man', 'gentleman']),
+			forms: JSON.stringify(['uomo', 'uomini']),
+		})
+	})
+
+	it('keeps Spanish and Italian stores independent', async () => {
+		const spanishDb = trackDatabase('dictionary-es')
+		const italianDb = trackDatabase('dictionary-it')
+		const spanish = spanishConfig()
+		const italian = italianConfig()
+
+		const spanishStore = await openDictionaryStore(
+			dictionaryStoreOptions({ databaseName: spanishDb, seed: spanish }),
+		)
+		expect(spanish.loadSeed).toHaveBeenCalledTimes(1)
+		expect(italian.loadSeed).not.toHaveBeenCalled()
+		expect(spanishStore.store.getRow('dictionaries', 'es')).toEqual({ language: 'es', version: 3 })
+		expect(spanishStore.store.getCell('dictionaries', 'it', 'version')).toBeUndefined()
+
+		const italianStore = await openDictionaryStore(
+			dictionaryStoreOptions({ databaseName: italianDb, seed: italian }),
+		)
+		expect(italian.loadSeed).toHaveBeenCalledTimes(1)
+		expect(italianStore.store.getRow('dictionaries', 'it')).toEqual({ language: 'it', version: 1 })
+		expect(italianStore.store.getCell('dictionaries', 'es', 'version')).toBeUndefined()
+		expect(Object.keys((await readRawTables(italianDb)).dictionaries ?? {})).toEqual(['it'])
 	})
 })

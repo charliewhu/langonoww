@@ -2,7 +2,11 @@ import { createStore } from 'tinybase/with-schemas'
 import * as storeConnection from '#lib/adapters/storeConnection'
 import type { DictionarySeedConfig } from '#lib/dictionary/config'
 
-export const DICTIONARY_DATABASE_NAME = 'langonoww-dictionary'
+export const DICTIONARY_DATABASE_PREFIX = 'langonoww-dictionary'
+
+export function dictionaryDatabaseNameFor(languageCode: string) {
+	return `${DICTIONARY_DATABASE_PREFIX}-${languageCode}`
+}
 
 export const dictionaryTablesSchema = {
 	dictionaries: {
@@ -79,7 +83,7 @@ export function seedDictionary(store: DictionaryStore, seed: DictionarySeed) {
 
 export interface OpenDictionaryStoreOptions {
 	databaseName?: string
-	seeds: readonly DictionarySeedConfig[]
+	seed: DictionarySeedConfig
 }
 
 function hasSeedVersion(store: DictionaryStore, language: string, version: number) {
@@ -87,21 +91,17 @@ function hasSeedVersion(store: DictionaryStore, language: string, version: numbe
 }
 
 export async function openDictionaryStore({
-	databaseName = DICTIONARY_DATABASE_NAME,
-	seeds,
+	databaseName,
+	seed: seedConfig,
 }: OpenDictionaryStoreOptions) {
 	const { store } = await storeConnection.connectPersistedStore({
 		createStore: createDictionaryStoreWithSchema,
-		databaseName,
+		databaseName: databaseName ?? dictionaryDatabaseNameFor(seedConfig.language),
 		errorMessage: 'Failed to initialize dictionary database:',
 		initialize: async ({ store, persist }) => {
-			let seeded = false
-			for (const config of seeds) {
-				if (hasSeedVersion(store, config.language, config.version)) continue
-				const seed = await config.loadSeed()
-				if (seedDictionary(store, seed)) seeded = true
-			}
-			if (seeded) await persist()
+			if (hasSeedVersion(store, seedConfig.language, seedConfig.version)) return
+			const seed = await seedConfig.loadSeed()
+			if (seedDictionary(store, seed)) await persist()
 		},
 	})
 

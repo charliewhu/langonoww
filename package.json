@@ -91,7 +91,6 @@
 		"#lib/composition/ServicesProvider.svelte": "./src/lib/composition/ServicesProvider.svelte",
 		"#lib/adapters/readingStore": "./src/lib/adapters/readingStore.ts",
 		"#lib/adapters/dictionaryStore": "./src/lib/adapters/dictionaryStore.ts",
-		"#lib/adapters/persistedStore": "./src/lib/adapters/persistedStore.ts",
 		"#lib/adapters/parseStringArray": "./src/lib/adapters/parseStringArray.ts",
 		"#lib/adapters/storeConnection": "./src/lib/adapters/storeConnection.ts",
 		"#lib/domain/compareText": "./src/lib/domain/compareText.ts",

@@ -13,16 +13,18 @@
 	import { createUow } from '#lib/adapters/uow'
 	import { setServices } from '#lib/composition/context'
 	import { appReadingDefaults } from '#lib/composition/defaults'
-	import { createServices, type Services } from '#lib/services'
+	import { createServices, type IDictionaryRepository, type Services } from '#lib/services'
 
 	let {
 		store = createStoreWithSchema(),
 		dictionaryStore = createDictionaryStoreWithSchema(),
+		dictionaryRepository,
 		setup,
 		component: Component,
 	}: {
 		store?: Store<TinybaseSchema>
 		dictionaryStore?: Store<DictionaryTinybaseSchema>
+		dictionaryRepository?: IDictionaryRepository
 		setup?: (services: Services) => unknown
 		component?: SvelteComponent
 	} = $props()
@@ -30,7 +32,7 @@
 	const ready = untrack(() => {
 		seedDefaults(store, appReadingDefaults())
 		const readers = new TinybaseRepository(store, createReactiveReadingTables(store))
-		const dictionaries = new TinybaseDictionaryRepository(dictionaryStore)
+		const dictionaries = dictionaryRepository ?? new TinybaseDictionaryRepository(dictionaryStore)
 		const uow = createUow({ store, readers })
 		const services = createServices({ uow, dictionaries })
 		setServices(services)

@@ -35,7 +35,7 @@ The Unit of Work auto-commits: service commands call `uow.execute` and mutate lo
 
 ### Separate read-only Dictionary port
 
-Dictionary reads do not go through the reading Unit of Work. `IDictionaryRepository` in `src/lib/services/ports.ts` is a separate port with only `get(language)`, returning a `Dictionary` or `undefined`. `src/lib/adapters/dictionaryRepository.ts` reads and caches from the separate Dictionary store, and `src/lib/adapters/dictionaryStore.ts` owns the seed-owned, read-only-at-runtime persistence described in ADR-0002. `createServices` composes the dictionary service with this port alongside the Unit of Work, so Reader writes never touch Dictionary persistence.
+Dictionary reads do not go through the reading Unit of Work. `IDictionaryRepository` in `src/lib/services/ports.ts` is a separate port exposing `get(language)`, lazy `ensureLoaded(language)`, `getStatus(language)` and `subscribe(listener)`, returning a `Dictionary` or `undefined`. `src/lib/adapters/dictionaryRepository.ts` reads and caches from the per-Language Dictionary stores and implements lazy loading/status, and `src/lib/adapters/dictionaryStore.ts` owns the seed-owned, read-only-at-runtime persistence per Language described in ADR-0002. `createServices` composes the dictionary service with this port alongside the Unit of Work, so Reader writes never touch Dictionary persistence.
 
 ### Queries return `undefined`; commands throw typed not-found errors
 

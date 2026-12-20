@@ -3,9 +3,16 @@ import { page as pageTest } from 'vitest/browser'
 import { render } from 'vitest-browser-svelte'
 import { flushSync } from 'svelte'
 import { LANGUAGE_PREFERENCE_KEY } from '#lib/app/languagePreference'
+import { createDictionaryStoreWithSchema, seedDictionary } from '#lib/adapters/db'
+import { LazyDictionaryRepository } from '#lib/adapters/dictionaryRepository'
+import { Language } from '#lib/domain'
 import AppShellHarness from '#lib/test-utils/AppShellHarness.svelte'
 import TestRuntime from '#lib/test-utils/TestRuntime.svelte'
-import type { Services } from '#lib/services'
+import type { IDictionaryRepository, Services } from '#lib/services'
+import {
+	createItalianDictionarySeed,
+	createSpanishDictionarySeed,
+} from '#lib/test-utils/dictionary'
 
 const mockPage = vi.hoisted(() => ({
 	params: { lang: 'es' },
@@ -31,7 +38,7 @@ function setPage(lang: string, pathname: string) {
 	mockPage.url.pathname = pathname
 }
 
-async function renderShell() {
+async function renderShell(dictionaryRepository?: IDictionaryRepository) {
 	let services: Services | undefined
 	let resolveReady!: () => void
 	const ready = new Promise<void>((resolve) => {
@@ -41,6 +48,7 @@ async function renderShell() {
 	render(TestRuntime, {
 		props: {
 			component: AppShellHarness,
+			dictionaryRepository,
 			setup: async (provided: Services) => {
 				services = provided
 				await provided.text.createText('1:es', { title: 'title', content: 'hola amigo' })
@@ -69,6 +77,33 @@ describe('AppShell', () => {
 		mockGoto.mockClear()
 		localStorage.clear()
 		setPage('es', '/es/texts')
+	})
+
+	describe('dictionary loading', () => {
+		it('loads only the current Language dictionary in the background', async () => {
+			const spanish = new Language({ code: 'es', name: 'Spanish' })
+			const italian = new Language({ code: 'it', name: 'Italian' })
+			const loadStore = vi.fn(async (language: Language) => {
+				const store = createDictionaryStoreWithSchema()
+				seedDictionary(
+					store,
+					language.code === 'it' ? createItalianDictionarySeed() : createSpanishDictionarySeed(),
+				)
+				return store
+			})
+			const dictionaryRepository = new LazyDictionaryRepository(loadStore)
+			setPage('it', '/it/words')
+
+			const services = await renderShell(dictionaryRepository)
+
+			await expect
+				.element(pageTest.getByRole('button', { name: 'Language: Italian' }))
+				.toBeVisible()
+			await expect.poll(() => loadStore.mock.calls.length).toBe(1)
+			expect(loadStore.mock.calls[0][0].code).toEqual('it')
+			await expect.poll(() => services.dictionary.getStatus(italian)).toEqual('ready')
+			expect(services.dictionary.getStatus(spanish)).toEqual('idle')
+		})
 	})
 
 	describe('word counts', () => {

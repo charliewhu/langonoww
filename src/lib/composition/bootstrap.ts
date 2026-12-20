@@ -9,26 +9,36 @@ import * as defaults from '#lib/composition/defaults'
 
 export interface BootstrapOptions {
 	readingDatabaseName?: string
-	dictionaryDatabaseName?: string
+	dictionaryDatabaseNameFor?: (languageCode: string) => string
 	dictionarySeeds?: readonly DictionarySeedConfig[]
 }
 
 export async function bootstrap({
 	readingDatabaseName,
-	dictionaryDatabaseName,
+	dictionaryDatabaseNameFor,
 	dictionarySeeds,
 }: BootstrapOptions = {}) {
-	const { store, dictionaryStore, persist } = await db.openPersistedStore({
-		readingDatabaseName,
-		dictionaryDatabaseName,
-		readingDefaults: defaults.appReadingDefaults(),
-		dictionarySeeds: dictionarySeeds ?? defaults.appDictionarySeedConfigs,
+	const { store, persist } = await db.openReadingStore({
+		databaseName: readingDatabaseName,
+		defaults: defaults.appReadingDefaults(),
 	})
 	const readers = new repository.TinybaseRepository(
 		store,
 		tinybase.createReactiveReadingTables(store),
 	)
-	const dictionaries = new dictionaryRepository.TinybaseDictionaryRepository(dictionaryStore)
+	const seedConfigs = dictionarySeeds ?? defaults.appDictionarySeedConfigs
+	const dictionaries = new dictionaryRepository.LazyDictionaryRepository(async (language) => {
+		const config = seedConfigs.find((seedConfig) => seedConfig.language === language.code)
+		if (!config) {
+			throw new Error(`Missing dictionary seed configuration for language: ${language.code}`)
+		}
+		const databaseName = dictionaryDatabaseNameFor?.(language.code)
+		const { store: dictionaryStore } = await db.openDictionaryStore({
+			databaseName,
+			seed: config,
+		})
+		return dictionaryStore
+	})
 	const currentUow = uow.createUow({ store, readers, persist })
 	const service = services.createServices({ uow: currentUow, dictionaries })
 
