@@ -1,16 +1,12 @@
 FROM node:25.6-slim
 
 # install pnpm
-RUN npm uninstall -g yarn pnpm
-RUN npm install -g corepack --force
-ENV PNPM_HOME="/pnpm"
-ENV PATH="$PNPM_HOME:$PATH"
-RUN corepack enable
-
+COPY --from=ghcr.io/pnpm/pnpm:12-alpine /opt/pnpm /opt/pnpm
+RUN for bin in pnpm pn pnpx pnx; do ln -s "/opt/pnpm/$bin" "/usr/local/bin/$bin"; done
 WORKDIR /app
 
 # copy dependencies to workdir
-COPY package.json pnpm-lock.yaml /app/
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml /app/
 
 # install dependencies as stated in lockfile
 RUN pnpm install --frozen-lockfile
