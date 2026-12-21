@@ -1,9 +1,9 @@
 services:
   sveltekit:
     image: ghcr.io/charliewhu/langonoww:latest
-    command: PORT=4000 node --env-file=.env build
-    env_file:
-      - .env
+    environment:
+      PORT: 4000
+    command: ['node', 'build']
     labels:
       caddy: langonoww.charlieavery.site
       caddy.reverse_proxy: '{{upstreams 4000}}'
