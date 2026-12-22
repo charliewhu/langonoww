@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
-import { createDictionaryStoreWithSchema, seedDictionary } from '#lib/adapters/db'
-import { LazyDictionaryRepository, TinybaseDictionaryRepository } from './dictionaryRepository'
 import * as domain from '#lib/domain'
+import { createDictionaryStoreWithSchema, seedDictionary } from '#lib/adapters/dictionary/schema'
+import { createLazyDictionaryRepository } from './lazyDictionaryRepository'
 import { createSpanishDictionarySeed } from '#lib/test-utils/dictionary'
 
 const seed = createSpanishDictionarySeed()
@@ -12,69 +12,6 @@ function createSeededDictionaryStore() {
 	seedDictionary(dictionaryStore, seed)
 	return dictionaryStore
 }
-
-describe('TinybaseDictionaryRepository', () => {
-	it('reconstitutes the Spanish Language Dictionary from persisted rows', () => {
-		const repo = new TinybaseDictionaryRepository(createSeededDictionaryStore())
-		const dictionary = repo.get(spanish)
-
-		expect(dictionary?.language.code).toEqual('es')
-		expect(dictionary?.entries).toHaveLength(4)
-		const hola = dictionary?.entries.find((entry) => entry.headword === 'hola')
-		expect(hola?.partOfSpeech).toEqual('interj')
-		expect(hola?.forms).toEqual(['hola'])
-		expect(hola?.translations.map((translation) => translation.format())).toEqual([
-			'hello (interj)',
-			'hi (interj)',
-		])
-		expect(
-			hola?.translations.every((translation) => translation instanceof domain.Translation),
-		).toEqual(true)
-	})
-
-	it('returns undefined when the Language has no seeded Dictionary', () => {
-		const repo = new TinybaseDictionaryRepository(createDictionaryStoreWithSchema())
-
-		expect(repo.get(spanish)).toBeUndefined()
-	})
-
-	it('refreshes the cached Dictionary when the seed version changes', () => {
-		const dictionaryStore = createSeededDictionaryStore()
-		const repo = new TinybaseDictionaryRepository(dictionaryStore)
-		const before = repo.get(spanish)
-
-		expect(before?.entries).toHaveLength(4)
-
-		seedDictionary(dictionaryStore, {
-			...seed,
-			version: 2,
-			entries: [
-				{
-					headword: 'amigo',
-					partOfSpeech: 'n',
-					frequency: 500,
-					translations: ['pal'],
-					forms: ['amigo', 'amigos'],
-				},
-			],
-		})
-
-		const after = repo.get(spanish)
-		expect(after).not.toBe(before)
-		expect(after?.entries.map((entry) => entry.headword)).toEqual(['amigo'])
-		expect(after?.entries[0].translations.map((translation) => translation.format())).toEqual([
-			'pal (n)',
-		])
-	})
-
-	it('reports a preloaded store as ready and idempotently loaded', async () => {
-		const repo = new TinybaseDictionaryRepository(createSeededDictionaryStore())
-
-		expect(repo.getStatus(spanish)).toEqual('ready')
-		await expect(repo.ensureLoaded(spanish)).resolves.toBeUndefined()
-		expect(repo.subscribe(() => {})).toBeTypeOf('function')
-	})
-})
 
 function deferred<T>() {
 	let resolve!: (value: T) => void
@@ -91,7 +28,7 @@ describe('LazyDictionaryRepository', () => {
 		const italian = new domain.Language({ code: 'it', name: 'Italian' })
 		const gate = deferred<ReturnType<typeof createDictionaryStoreWithSchema>>()
 		const loadStore = vi.fn(() => gate.promise)
-		const repo = new LazyDictionaryRepository(loadStore)
+		const repo = createLazyDictionaryRepository(loadStore)
 		const notifications: string[] = []
 		const unsubscribe = repo.subscribe(() => notifications.push(repo.getStatus(spanish)))
 
@@ -127,7 +64,7 @@ describe('LazyDictionaryRepository', () => {
 		const loadStore = vi.fn(async () => {
 			throw failure
 		})
-		const repo = new LazyDictionaryRepository(loadStore)
+		const repo = createLazyDictionaryRepository(loadStore)
 		const notifications: string[] = []
 		repo.subscribe(() => notifications.push(repo.getStatus(spanish)))
 
@@ -143,7 +80,7 @@ describe('LazyDictionaryRepository', () => {
 	})
 
 	it('fails when the loaded store has no Dictionary for the requested Language', async () => {
-		const repo = new LazyDictionaryRepository(async () => createDictionaryStoreWithSchema())
+		const repo = createLazyDictionaryRepository(async () => createDictionaryStoreWithSchema())
 
 		await expect(repo.ensureLoaded(spanish)).rejects.toThrow(
 			'Dictionary not found for language: es',

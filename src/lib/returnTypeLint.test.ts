@@ -222,8 +222,6 @@ describe('no explicit function return type lint rule', () => {
 <p>{explicitlyTyped()}</p>
 `
 
-		expect(await lintRuleLines('src/lib/app/AppShell.svelte', svelteSource, RULE_ID)).toEqual([
-			2, 5,
-		])
+		expect(await lintRuleLines('src/routes/AppShell.svelte', svelteSource, RULE_ID)).toEqual([2, 5])
 	})
 })

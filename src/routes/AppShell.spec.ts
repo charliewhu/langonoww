@@ -2,11 +2,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { page as pageTest } from 'vitest/browser'
 import { render } from 'vitest-browser-svelte'
 import { flushSync } from 'svelte'
-import { LANGUAGE_PREFERENCE_KEY } from '#lib/app/languagePreference'
-import { createDictionaryStoreWithSchema, seedDictionary } from '#lib/adapters/db'
-import { LazyDictionaryRepository } from '#lib/adapters/dictionaryRepository'
+import { LANGUAGE_PREFERENCE_KEY } from './languagePreference'
+import { createDictionaryStoreWithSchema, seedDictionary } from '#lib/adapters/dictionary/schema'
+import { createLazyDictionaryRepository } from '#lib/adapters/dictionary/lazyDictionaryRepository'
 import { Language } from '#lib/domain'
-import AppShellHarness from '#lib/test-utils/AppShellHarness.svelte'
+import AppShellHarness from './AppShellHarness.svelte'
 import TestRuntime from '#lib/test-utils/TestRuntime.svelte'
 import type { IDictionaryRepository, Services } from '#lib/services'
 import {
@@ -91,7 +91,7 @@ describe('AppShell', () => {
 				)
 				return store
 			})
-			const dictionaryRepository = new LazyDictionaryRepository(loadStore)
+			const dictionaryRepository = createLazyDictionaryRepository(loadStore)
 			setPage('it', '/it/words')
 
 			const services = await renderShell(dictionaryRepository)

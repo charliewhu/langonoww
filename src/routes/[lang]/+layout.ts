@@ -1,6 +1,6 @@
 import { error } from '@sveltejs/kit'
-import * as languages from '#lib/app/languages'
-import * as languagePreference from '#lib/app/languagePreference'
+import * as languages from '../languages'
+import * as languagePreference from '../languagePreference'
 
 export function load({ params }: { params: { lang: string } }) {
 	const language = languages.findLanguage(params.lang)

@@ -34,7 +34,7 @@ Langonoww could only read Spanish, and its Spanish Dictionary came from a bespok
 
 ### Language preference, dropdown and routing
 
-- One client-only helper (`src/lib/app/languagePreference.ts`) stores the selected Language code under local storage key `langonoww.language`, validates it against supported Languages and falls back to Spanish when missing, unsupported or storage is unavailable.
+- One client-only helper (`src/routes/languagePreference.ts`) stores the selected Language code under local storage key `langonoww.language`, validates it against supported Languages and falls back to Spanish when missing, unsupported or storage is unavailable.
 - `/[lang]` remains the Language-scoped route. Valid Language loads persist the preference; direct valid URLs win over the stored preference. `/` and legacy language-less paths (`/texts`, `/texts/add`, Text detail, completed Text, `/words`) redirect to the remembered valid Language with a `307`, and unsupported route codes still return not found.
 - The navbar Language dropdown shows the current Language and links to each supported Language. Cross-Language links preserve `/texts`, `/texts/add` and `/words`; Text detail and completed Text routes land on the target Language's Texts list; selecting the current Language keeps the current place. Selecting a Language stores the preference before navigating.
 
@@ -50,4 +50,4 @@ Langonoww could only read Spanish, and its Spanish Dictionary came from a bespok
 
 - ADR-0001: still language-aware Readers with seeded Wiktionary Dictionaries and a generic TSV converter; now pitched as the full multi-Language pipeline.
 - ADR-0002: still separate Dictionary stores with manual `load()`/`save()`, no Dictionary writes on Reader commits and no seed fetch for up-to-date Languages; each Language now has its own `langonoww-dictionary-<code>` database loaded lazily in the background, with the seed check/fetch/save cycle running per visited Language once.
-- ADR-0003: converter, config and seed loading stay in the dictionary support layer; per-Language store loading stays in adapters (`dictionaryStore.ts`, `dictionaryRepository.ts`) wired by composition; the dictionary service exposes status/subscription over the port without Svelte imports; Language preference and dropdown live in the app layer and consume injected services; no layer boundaries change.
+- ADR-0003: converter, config and seed loading stay in the dictionary support layer; per-Language store loading stays in adapters (`src/lib/adapters/dictionary/schema.ts`, `dictionaryRepository.ts`, `lazyDictionaryRepository.ts`) wired by app composition; the dictionary service exposes status/subscription over the port without Svelte imports; Language preference, Language catalog and dropdown live in routes and consume injected services; no layer boundaries change.

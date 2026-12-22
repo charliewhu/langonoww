@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import * as domain from '#lib/domain'
-import { bootstrap } from '#lib/composition/bootstrap'
+import { bootstrap } from '#lib/app/bootstrap'
 import {
 	createItalianDictionarySeed,
 	createSpanishDictionarySeed,
@@ -8,6 +8,14 @@ import {
 import { readRawTables } from '#lib/test-utils/indexedDb'
 
 const databases = new Set<string>()
+
+const routeConfig = {
+	user: domain.User.reconstitute({ id: '1' }),
+	languages: [
+		new domain.Language({ code: 'es', name: 'Spanish' }),
+		new domain.Language({ code: 'it', name: 'Italian' }),
+	],
+}
 
 function trackDatabase(prefix: string) {
 	const name = `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2)}`
@@ -45,6 +53,7 @@ describe('composition bootstrap', () => {
 		const loadItalianSeed = vi.fn(async () => italianSeed)
 
 		const result = await bootstrap({
+			...routeConfig,
 			readingDatabaseName: readingDb,
 			dictionaryDatabaseNameFor: (languageCode) =>
 				dictionaryDbs[languageCode as keyof typeof dictionaryDbs],
@@ -118,6 +127,7 @@ describe('composition bootstrap', () => {
 		const dictionaryDb = trackDatabase('bootstrap-dictionary-es')
 		const failure = new Error('seed fetch failed')
 		const { services } = await bootstrap({
+			...routeConfig,
 			readingDatabaseName: readingDb,
 			dictionaryDatabaseNameFor: () => dictionaryDb,
 			dictionarySeeds: [
@@ -139,5 +149,15 @@ describe('composition bootstrap', () => {
 			'1:es': { id: '1:es', user: '1', language: 'es' },
 			'1:it': { id: '1:it', user: '1', language: 'it' },
 		})
+	})
+	it('fails fast when an offered Language has no dictionary seed configuration', async () => {
+		const french = new domain.Language({ code: 'fr', name: 'French' })
+
+		await expect(
+			bootstrap({
+				...routeConfig,
+				languages: [...routeConfig.languages, french],
+			}),
+		).rejects.toThrow('Missing dictionary seed configuration for language: fr')
 	})
 })

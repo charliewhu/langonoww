@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { languageHref, languageSection } from '#lib/app/languageNavigation'
+import { languageHref, languageSection } from './languageNavigation'
 
 describe('languageSection', () => {
 	it('recognizes the supported Language-scoped routes', () => {

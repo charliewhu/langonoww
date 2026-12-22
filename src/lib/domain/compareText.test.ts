@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { compareText } from './compareText'
+import { compareText } from './reader'
 
 describe('compareText', () => {
 	it('orders strings lexicographically', () => {

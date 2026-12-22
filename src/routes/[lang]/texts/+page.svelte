@@ -1,8 +1,8 @@
 <script lang="ts">
 	import { resolve } from '$app/paths'
 	import { page } from '$app/state'
-	import * as languageScope from '#lib/app/languageScope'
-	import * as context from '#lib/composition/context'
+	import * as languageScope from '../../languageScope'
+	import * as context from '#lib/app/context'
 	import * as services from '#lib/services'
 
 	const service = context.getServices()

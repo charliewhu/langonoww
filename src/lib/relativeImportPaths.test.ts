@@ -31,9 +31,7 @@ describe('library relative import ban', () => {
 <p>{domain.Reader}</p>
 `
 
-		expect(
-			await lintRuleLines('src/lib/composition/ServicesProvider.svelte', source, RULE_ID),
-		).toEqual([2])
+		expect(await lintRuleLines('src/lib/app/ServicesProvider.svelte', source, RULE_ID)).toEqual([2])
 	})
 
 	it('allows relative imports in tests, test utilities and routes', async () => {
@@ -45,7 +43,11 @@ describe('library relative import ban', () => {
 
 		expect(await lintRuleLines('src/lib/domain/reader.test.ts', source, RULE_ID)).toEqual([])
 		expect(
-			await lintRuleLines('src/lib/adapters/repository.svelte.test.ts', source, RULE_ID),
+			await lintRuleLines(
+				'src/lib/adapters/reading/reactiveTables.svelte.test.ts',
+				source,
+				RULE_ID,
+			),
 		).toEqual([])
 		expect(await lintRuleLines('src/routes/texts/page.svelte.spec.ts', source, RULE_ID)).toEqual([])
 		expect(await lintRuleLines('src/lib/test-utils/services.ts', source, RULE_ID)).toEqual([])

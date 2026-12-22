@@ -4,11 +4,11 @@
 	import { page } from '$app/state'
 	import { Menu as MenuIcon } from '@lucide/svelte'
 	import type { Snippet } from 'svelte'
-	import * as languageNavigation from '#lib/app/languageNavigation'
-	import * as languagePreference from '#lib/app/languagePreference'
-	import * as languageScope from '#lib/app/languageScope'
-	import * as languages from '#lib/app/languages'
-	import * as context from '#lib/composition/context'
+	import * as languageNavigation from './languageNavigation'
+	import * as languagePreference from './languagePreference'
+	import * as languageScope from './languageScope'
+	import * as languages from './languages'
+	import * as context from '#lib/app/context'
 
 	let { children }: { children: Snippet } = $props()
 

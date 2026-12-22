@@ -1,6 +1,6 @@
 import { createStore } from 'tinybase/with-schemas'
 import * as domain from '#lib/domain'
-import * as storeConnection from '#lib/adapters/storeConnection'
+import * as storeConnection from '#lib/adapters/store/connection'
 
 export const READING_DATABASE_NAME = 'langonoww'
 
@@ -40,12 +40,11 @@ export const readingTablesSchema = {
 	},
 } as const
 
-export function createStoreWithSchema() {
+export function createReadingStoreWithSchema() {
 	return createStore().setTablesSchema(readingTablesSchema)
 }
 
-export type TinybaseStore = ReturnType<typeof createStoreWithSchema>
-export type ReadingStore = TinybaseStore
+export type ReadingStore = ReturnType<typeof createReadingStoreWithSchema>
 
 export interface ReadingDefaults {
 	readonly user: domain.User
@@ -82,7 +81,7 @@ export async function openReadingStore({
 	defaults,
 }: OpenReadingStoreOptions) {
 	return storeConnection.connectPersistedStore({
-		createStore: createStoreWithSchema,
+		createStore: createReadingStoreWithSchema,
 		databaseName,
 		errorMessage: 'Failed to initialize database:',
 		initialize: async ({ store, persist }) => {

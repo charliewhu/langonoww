@@ -14,11 +14,11 @@ function svelteFiles(directory: string): string[] {
 }
 
 describe('route and component boundaries', () => {
-	it('do not import the transitional Unit of Work context or pass a Unit of Work into services', () => {
+	it('do not wire composition or pass a Unit of Work into services', () => {
 		const violations = ROOTS.flatMap((root) => svelteFiles(root)).flatMap((file) => {
 			const source = readFileSync(file, 'utf8')
 			const matches = source.match(
-				/\bgetUow\b|\bsetUow\b|#lib\/runtime\/context|\bservices\.\w+\([^)]*\buow\b/g,
+				/\bgetUow\b|\bsetUow\b|#lib\/services\/unitOfWork|\bcreateServices\b|\bservices\.\w+\([^)]*\buow\b/g,
 			)
 			return matches ? [`${file}: ${[...new Set(matches)].join(', ')}`] : []
 		})

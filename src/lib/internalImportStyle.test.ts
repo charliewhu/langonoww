@@ -12,7 +12,7 @@ describe('internal namespace import convention', () => {
 			"import { createServices, type Services } from '#lib/services'",
 			"import * as domain from '#lib/domain'",
 			"import type { Services } from '#lib/services'",
-			"import AppShell from '#lib/app/AppShell.svelte'",
+			"import ServicesProvider from '#lib/app/ServicesProvider.svelte'",
 			"import './side-effect'",
 			"import { readable } from 'svelte/store'",
 		].join('\n')
@@ -47,7 +47,6 @@ describe('internal namespace import convention', () => {
 			"export type { Services } from '#lib/services/container'",
 		].join('\n')
 
-		expect(await lintRuleLines('src/lib/index.ts', source, RULE_ID)).toEqual([])
 		expect(await lintRuleLines('src/lib/domain/index.ts', source, RULE_ID)).toEqual([])
 		expect(await lintRuleLines('src/lib/services/index.ts', source, RULE_ID)).toEqual([])
 	})
@@ -56,7 +55,7 @@ describe('internal namespace import convention', () => {
 		const source = `<script lang="ts">
 	import { getTextUnfamiliarStats } from '#lib/services'
 	import type { Services } from '#lib/services'
-	import { languageScope } from '#lib/app/languageScope'
+	import { getServices } from '#lib/app/context'
 </script>
 
 <p>{getTextUnfamiliarStats}</p>

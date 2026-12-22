@@ -1,13 +1,18 @@
 import type { IReaderRepository, IUnitOfWork } from '#lib/services/ports'
-import type { ReadingStore } from '#lib/adapters/db'
 
-interface UowDependencies {
-	store: ReadingStore
+export interface TransactionCapability {
+	start(): void
+	commit(): void
+	rollback(): void
+}
+
+export interface UnitOfWorkDependencies {
+	transaction: TransactionCapability
 	readers: IReaderRepository
 	persist?: () => Promise<unknown>
 }
 
-export function createUow({ store, readers, persist }: UowDependencies) {
+export function createUnitOfWork({ transaction, readers, persist }: UnitOfWorkDependencies) {
 	const unitOfWork: IUnitOfWork = {
 		get readers() {
 			return readers
@@ -16,13 +21,13 @@ export function createUow({ store, readers, persist }: UowDependencies) {
 	}
 
 	async function execute<T>(work: (uow: IUnitOfWork) => Promise<T>) {
-		store.startTransaction()
+		transaction.start()
 		let result: T
 		try {
 			result = await work(unitOfWork)
-			store.finishTransaction()
+			transaction.commit()
 		} catch (error) {
-			store.finishTransaction(() => true)
+			transaction.rollback()
 			throw error
 		}
 

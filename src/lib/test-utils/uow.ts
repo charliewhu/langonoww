@@ -1,18 +1,32 @@
-import {
-	createDictionaryStoreWithSchema,
-	createStoreWithSchema,
-	seedDefaults,
-} from '#lib/adapters/db'
-import { TinybaseRepository } from '#lib/adapters/repository'
-import { createUow } from '#lib/adapters/uow'
-import { appReadingDefaults } from '#lib/composition/defaults'
+import * as domain from '#lib/domain'
+import * as dictionarySchema from '#lib/adapters/dictionary/schema'
+import * as readerRepository from '#lib/adapters/reading/readerRepository'
+import * as readingSchema from '#lib/adapters/reading/schema'
+import * as tinybaseTransaction from '#lib/adapters/store/tinybaseTransaction'
+import * as unitOfWork from '#lib/services/unitOfWork'
+
+export const testReadingDefaults = {
+	user: domain.User.reconstitute({ id: '1' }),
+	languages: [
+		new domain.Language({ code: 'es', name: 'Spanish' }),
+		new domain.Language({ code: 'it', name: 'Italian' }),
+	],
+}
 
 export function createTestUow(
-	store = createStoreWithSchema(),
-	dictionaryStore = createDictionaryStoreWithSchema(),
+	store = readingSchema.createReadingStoreWithSchema(),
+	dictionaryStore = dictionarySchema.createDictionaryStoreWithSchema(),
 	persist?: () => Promise<unknown>,
 ) {
-	seedDefaults(store, appReadingDefaults())
-	const readers = new TinybaseRepository(store)
-	return { store, dictionaryStore, uow: createUow({ store, readers, persist }) }
+	readingSchema.seedDefaults(store, testReadingDefaults)
+	const readers = readerRepository.createReaderRepository(store)
+	return {
+		store,
+		dictionaryStore,
+		uow: unitOfWork.createUnitOfWork({
+			transaction: tinybaseTransaction.createTinybaseTransaction(store),
+			readers,
+			persist,
+		}),
+	}
 }
