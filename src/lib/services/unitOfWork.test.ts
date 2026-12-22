@@ -1,14 +1,12 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
+import { createDictionaryStoreWithSchema, seedDictionary } from '#lib/adapters/dictionary/schema'
 import {
-	createDictionaryStoreWithSchema,
-	createStoreWithSchema,
+	createReadingStoreWithSchema,
 	seedDefaults,
-	seedDictionary,
 	type ReadingStore,
-} from '#lib/adapters/db'
-import { appReadingDefaults } from '#lib/composition/defaults'
+} from '#lib/adapters/reading/schema'
 import { createSpanishDictionarySeed } from '#lib/test-utils/dictionary'
-import { createTestUow } from '#lib/test-utils/uow'
+import { createTestUow, testReadingDefaults } from '#lib/test-utils/uow'
 
 describe('tinybase uow', () => {
 	let store: ReadingStore
@@ -28,7 +26,7 @@ describe('tinybase uow', () => {
 
 	it('rolls back on error without persisting', async () => {
 		const persist = vi.fn(async () => {})
-		const persistedStore = createStoreWithSchema()
+		const persistedStore = createReadingStoreWithSchema()
 		const persistedUow = createTestUow(
 			persistedStore,
 			createDictionaryStoreWithSchema(),
@@ -48,7 +46,7 @@ describe('tinybase uow', () => {
 
 	it('persists exactly once when work resolves', async () => {
 		const persist = vi.fn(async () => {})
-		const persistedStore = createStoreWithSchema()
+		const persistedStore = createReadingStoreWithSchema()
 		const persistedUow = createTestUow(
 			persistedStore,
 			createDictionaryStoreWithSchema(),
@@ -64,9 +62,9 @@ describe('tinybase uow', () => {
 	})
 
 	it('persists reading commits without changing the separate dictionary store', async () => {
-		const readingStore = createStoreWithSchema()
+		const readingStore = createReadingStoreWithSchema()
 		const dictionaryStore = createDictionaryStoreWithSchema()
-		seedDefaults(readingStore, appReadingDefaults())
+		seedDefaults(readingStore, testReadingDefaults)
 		seedDictionary(dictionaryStore, createSpanishDictionarySeed())
 		const dictionaryBefore = dictionaryStore.getTables()
 		const persist = vi.fn(async () => {})

@@ -1,5 +1,5 @@
 import { createStore } from 'tinybase/with-schemas'
-import * as storeConnection from '#lib/adapters/storeConnection'
+import * as storeConnection from '#lib/adapters/store/connection'
 import type { DictionarySeedConfig } from '#lib/dictionary/config'
 
 export const DICTIONARY_DATABASE_PREFIX = 'langonoww-dictionary'

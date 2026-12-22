@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { getServices } from '#lib/composition/context'
+	import { getServices } from '#lib/app/context'
 
 	const services = getServices()
 	let reader = $derived(services.reader.getReader('1:es'))

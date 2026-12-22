@@ -1,13 +1,17 @@
 <script lang="ts">
 	import './layout.css'
 	import favicon from '#lib/assets/favicon.svg'
-	import AppShell from '#lib/app/AppShell.svelte'
-	import * as bootstrap from '#lib/composition/bootstrap'
-	import ServicesProvider from '#lib/composition/ServicesProvider.svelte'
+	import * as bootstrap from '#lib/app/bootstrap'
+	import ServicesProvider from '#lib/app/ServicesProvider.svelte'
+	import AppShell from './AppShell.svelte'
+	import * as languages from './languages'
 
 	let { children } = $props()
 
-	const bootstrapPromise = bootstrap.bootstrap()
+	const bootstrapPromise = bootstrap.bootstrap({
+		user: languages.DEFAULT_USER,
+		languages: languages.supportedLanguages(),
+	})
 </script>
 
 <svelte:head><link rel="icon" href={favicon} /></svelte:head>

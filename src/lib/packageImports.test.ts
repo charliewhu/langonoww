@@ -84,7 +84,8 @@ describe('library package imports', () => {
 		const usedSpecifiers = new Set(productionFiles.flatMap(collectSpecifiers))
 		const missing = [...usedSpecifiers].filter((specifier) => !importKeys.has(specifier))
 
-		expect(usedSpecifiers.has('#lib/app/AppShell.svelte')).toBe(true)
+		expect(usedSpecifiers.has('#lib/app/bootstrap')).toBe(true)
+		expect(usedSpecifiers.has('#lib/services/unitOfWork')).toBe(true)
 		expect(missing).toEqual([])
 	})
 })

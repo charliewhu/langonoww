@@ -35,22 +35,19 @@ const noRestrictedImports = (message, regex) => [
 ]
 
 const domainForbiddenImports =
-	'^(?:#lib/(?:services|adapters|composition|app|runtime|dictionary|routing|test-utils)(?:/|$)|(?:.*/)?(?:services|adapters|composition|app|runtime|dictionary|routing|test-utils)/|svelte(?:/|$)|tinybase(?:/|$)|\\$app(?:/|$)|@sveltejs/)'
+	'^(?:#lib/(?:services|adapters|app|runtime|dictionary|test-utils)(?:/|$)|(?:.*/)?(?:services|adapters|app|runtime|dictionary|test-utils)/|svelte(?:/|$)|tinybase(?:/|$)|\\$app(?:/|$)|@sveltejs/)'
 
 const servicesForbiddenImports =
-	'^(?:#lib/(?:adapters|composition|app|runtime|dictionary|routing|test-utils)(?:/|$)|(?:.*/)?(?:adapters|composition|app|runtime|dictionary|routing|test-utils)/|svelte(?:/|$)|tinybase(?:/|$)|\\$app(?:/|$)|@sveltejs/)'
+	'^(?:#lib/(?:adapters|app|runtime|dictionary|test-utils)(?:/|$)|(?:.*/)?(?:adapters|app|runtime|dictionary|test-utils)/|svelte(?:/|$)|tinybase(?:/|$)|\\$app(?:/|$)|@sveltejs/)'
 
 const dictionaryForbiddenImports =
-	'^(?:#lib/(?:services|adapters|composition|app|runtime|routing|test-utils)(?:/|$)|(?:.*/)?(?:services|adapters|composition|app|runtime|routing|test-utils)/|svelte(?:/|$)|tinybase(?:/|$)|\\$app(?:/|$)|@sveltejs/)'
-
-const libIndexForbiddenImports =
-	'^(?:#lib/(?:adapters|composition|app|runtime|routing|test-utils)(?:/|$)|(?:.*/)?(?:adapters|composition|app|runtime|routing|test-utils)/|svelte(?:/|$)|tinybase(?:/|$)|\\$app(?:/|$)|@sveltejs/)'
+	'^(?:#lib/(?:services|adapters|app|runtime|test-utils)(?:/|$)|(?:.*/)?(?:services|adapters|app|runtime|test-utils)/|svelte(?:/|$)|tinybase(?:/|$)|\\$app(?:/|$)|@sveltejs/)'
 
 const adaptersForbiddenImports =
-	'^(?:#lib/(?:app|composition|runtime|routing|test-utils)(?:/|$)|#lib/services(?:$|/(?!ports$).*)|(?:.*/)?(?:app|composition|runtime|routing|test-utils)/|.*\\.svelte$|svelte$|\\$app(?:/|$)|@sveltejs/)'
+	'^(?:#lib/(?:app|runtime|test-utils)(?:/|$)|#lib/services(?:$|/(?!ports$|unitOfWork$).*)|(?:.*/)?(?:app|runtime|test-utils)/|.*\\.svelte$|svelte$|\\$app(?:/|$)|@sveltejs/)'
 
 const routesForbiddenImports =
-	'^(?:#lib/(?:adapters|runtime|test-utils)(?:/|$)|#lib/composition(?:$|/(?!context$).*)|(?:.*/)?(?:adapters|runtime|test-utils)/|tinybase(?:/|$))'
+	'^(?:#lib/(?:adapters|runtime|test-utils)(?:/|$)|#lib/app(?:$|/(?!context$).*)|(?:.*/)?(?:adapters|runtime|test-utils)/|tinybase(?:/|$))'
 
 const productionTestUtilsForbiddenImports = '^(?:#lib/test-utils(?:/|$)|(?:.*/)?test-utils/)'
 
@@ -101,15 +98,6 @@ export default defineConfig(
 		},
 	},
 	{
-		files: ['src/lib/index.ts'],
-		rules: {
-			'no-restricted-imports': noRestrictedImports(
-				'The library barrel may re-export domain, services and dictionary support only.',
-				libIndexForbiddenImports,
-			),
-		},
-	},
-	{
 		files: ['src/lib/adapters/**/*.{ts,js,svelte}'],
 		ignores: testFiles,
 		rules: {
@@ -120,25 +108,21 @@ export default defineConfig(
 		},
 	},
 	{
-		files: [
-			'src/routes/**/*.{ts,js,svelte}',
-			'src/lib/app/**/*.{ts,js,svelte}',
-			'src/lib/routing/**/*.{ts,js,svelte}',
-		],
+		files: ['src/routes/**/*.{ts,js,svelte}'],
 		// Root layout is the composition entry point; it may import bootstrap and providers.
 		ignores: [...testFiles, 'src/routes/+layout.svelte'],
 		rules: {
 			'no-restricted-imports': noRestrictedImports(
-				'Routes, components, routing and app consume injected services rather than adapters, runtime or test helpers.',
+				'Routes and UI consume injected services rather than adapters, runtime, test helpers or app wiring.',
 				routesForbiddenImports,
 			),
 		},
 	},
 	{
-		files: ['src/lib/composition/**/*.{ts,js,svelte}'],
+		files: ['src/lib/app/**/*.{ts,js,svelte}'],
 		ignores: testFiles,
 		rules: {
-			// Composition is the sole layer allowed to import adapters, services and app defaults.
+			// App composition is the sole layer allowed to import adapters, services and dictionary support.
 			'no-restricted-imports': noRestrictedImports(
 				'Production code must not import test utilities.',
 				productionTestUtilsForbiddenImports,

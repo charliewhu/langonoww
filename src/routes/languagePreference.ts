@@ -1,4 +1,4 @@
-import * as languages from '#lib/app/languages'
+import * as languages from './languages'
 
 export const LANGUAGE_PREFERENCE_KEY = 'langonoww.language'
 

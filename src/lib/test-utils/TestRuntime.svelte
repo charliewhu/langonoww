@@ -1,42 +1,55 @@
 <script lang="ts">
 	import { untrack, type Component as SvelteComponent } from 'svelte'
 	import type { Store } from 'tinybase/with-schemas'
-	import {
-		createDictionaryStoreWithSchema,
-		createStoreWithSchema,
-		seedDefaults,
-	} from '#lib/adapters/db'
-	import { TinybaseDictionaryRepository } from '#lib/adapters/dictionaryRepository'
-	import { TinybaseRepository } from '#lib/adapters/repository'
-	import { createReactiveReadingTables } from '#lib/adapters/tinybase'
-	import type { DictionaryTinybaseSchema, TinybaseSchema } from '#lib/adapters/tinybase'
-	import { createUow } from '#lib/adapters/uow'
-	import { setServices } from '#lib/composition/context'
-	import { appReadingDefaults } from '#lib/composition/defaults'
-	import { createServices, type IDictionaryRepository, type Services } from '#lib/services'
+	import * as dictionaryRepository from '#lib/adapters/dictionary/dictionaryRepository'
+	import * as dictionarySchema from '#lib/adapters/dictionary/schema'
+	import * as reactiveTables from '#lib/adapters/reading/reactiveTables'
+	import * as readerRepository from '#lib/adapters/reading/readerRepository'
+	import * as readingSchema from '#lib/adapters/reading/schema'
+	import * as tinybaseTransaction from '#lib/adapters/store/tinybaseTransaction'
+	import * as context from '#lib/app/context'
+	import * as domain from '#lib/domain'
+	import * as services from '#lib/services'
+	import * as unitOfWork from '#lib/services/unitOfWork'
+
+	const testReadingDefaults = {
+		user: domain.User.reconstitute({ id: '1' }),
+		languages: [
+			new domain.Language({ code: 'es', name: 'Spanish' }),
+			new domain.Language({ code: 'it', name: 'Italian' }),
+		],
+	}
 
 	let {
-		store = createStoreWithSchema(),
-		dictionaryStore = createDictionaryStoreWithSchema(),
-		dictionaryRepository,
+		store = readingSchema.createReadingStoreWithSchema(),
+		dictionaryStore = dictionarySchema.createDictionaryStoreWithSchema(),
+		dictionaryRepository: providedDictionaryRepository,
 		setup,
 		component: Component,
 	}: {
-		store?: Store<TinybaseSchema>
-		dictionaryStore?: Store<DictionaryTinybaseSchema>
-		dictionaryRepository?: IDictionaryRepository
-		setup?: (services: Services) => unknown
+		store?: Store<reactiveTables.ReadingTinybaseSchema>
+		dictionaryStore?: Store<reactiveTables.DictionaryTinybaseSchema>
+		dictionaryRepository?: services.IDictionaryRepository
+		setup?: (services: services.Services) => unknown
 		component?: SvelteComponent
 	} = $props()
 
 	const ready = untrack(() => {
-		seedDefaults(store, appReadingDefaults())
-		const readers = new TinybaseRepository(store, createReactiveReadingTables(store))
-		const dictionaries = dictionaryRepository ?? new TinybaseDictionaryRepository(dictionaryStore)
-		const uow = createUow({ store, readers })
-		const services = createServices({ uow, dictionaries })
-		setServices(services)
-		return setup ? Promise.resolve(setup(services)) : undefined
+		readingSchema.seedDefaults(store, testReadingDefaults)
+		const readers = readerRepository.createReaderRepository(
+			store,
+			reactiveTables.createReactiveReadingTables(store),
+		)
+		const dictionaries =
+			providedDictionaryRepository ??
+			dictionaryRepository.createDictionaryRepository(dictionaryStore)
+		const uow = unitOfWork.createUnitOfWork({
+			transaction: tinybaseTransaction.createTinybaseTransaction(store),
+			readers,
+		})
+		const appServices = services.createServices({ uow, dictionaries })
+		context.setServices(appServices)
+		return setup ? Promise.resolve(setup(appServices)) : undefined
 	})
 </script>
 

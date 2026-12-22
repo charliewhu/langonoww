@@ -1,6 +1,33 @@
-import * as compareText from '#lib/domain/compareText'
-import * as language from '#lib/domain/language'
+import * as reader from '#lib/domain/reader'
 import * as validation from '#lib/domain/validation'
+
+export class Language {
+	readonly code: string
+	readonly name: string
+
+	constructor({ code, name }: { code: string; name: string }) {
+		validation.assertNonEmptyString(code, 'language code')
+		validation.assertNonEmptyString(name, 'language name')
+		this.code = code
+		this.name = name
+	}
+}
+
+export class Translation {
+	readonly text: string
+	readonly partOfSpeech: string
+
+	constructor({ text, partOfSpeech }: { text: string; partOfSpeech: string }) {
+		validation.assertNonEmptyString(text, 'translation text')
+		validation.assertNonEmptyString(partOfSpeech, 'translation part of speech')
+		this.text = text
+		this.partOfSpeech = partOfSpeech
+	}
+
+	format() {
+		return `${this.text} (${this.partOfSpeech})`
+	}
+}
 
 function assertEntryFields({
 	headword,
@@ -25,7 +52,7 @@ export class DictionaryEntry {
 	readonly headword: string
 	readonly partOfSpeech: string
 	readonly frequency: number
-	readonly translations: readonly language.Translation[]
+	readonly translations: readonly Translation[]
 	readonly forms: readonly string[]
 
 	private constructor({
@@ -38,7 +65,7 @@ export class DictionaryEntry {
 		headword: string
 		partOfSpeech: string
 		frequency: number
-		translations: readonly language.Translation[]
+		translations: readonly Translation[]
 		forms: readonly string[]
 	}) {
 		this.headword = headword.toLowerCase()
@@ -58,12 +85,12 @@ export class DictionaryEntry {
 		headword: string
 		partOfSpeech: string
 		frequency: number
-		translations: readonly language.Translation[]
+		translations: readonly Translation[]
 		forms?: readonly string[]
 	}) {
 		assertEntryFields({ headword, partOfSpeech, frequency, forms })
 		validation.assertArray(translations, 'dictionary translations')
-		if (!translations.every((translation) => translation instanceof language.Translation)) {
+		if (!translations.every((translation) => translation instanceof Translation)) {
 			throw new Error('Invalid dictionary translations')
 		}
 		if (translations.length === 0) throw new Error('Invalid dictionary translations')
@@ -93,14 +120,14 @@ export class DictionaryEntry {
 			headword,
 			partOfSpeech,
 			frequency,
-			translations: translations.map((text) => new language.Translation({ text, partOfSpeech })),
+			translations: translations.map((text) => new Translation({ text, partOfSpeech })),
 			forms,
 		})
 	}
 }
 
 export class Dictionary {
-	readonly language: language.Language
+	readonly language: Language
 	readonly entries: readonly DictionaryEntry[]
 	private readonly entriesByForm: ReadonlyMap<string, readonly DictionaryEntry[]>
 
@@ -108,7 +135,7 @@ export class Dictionary {
 		language: currentLanguage,
 		entries,
 	}: {
-		language: language.Language
+		language: Language
 		entries: readonly DictionaryEntry[]
 	}) {
 		this.language = currentLanguage
@@ -125,7 +152,7 @@ export class Dictionary {
 		this.entriesByForm = entriesByForm
 	}
 
-	static create(input: { language: language.Language; entries: readonly DictionaryEntry[] }) {
+	static create(input: { language: Language; entries: readonly DictionaryEntry[] }) {
 		return Dictionary.reconstitute(input)
 	}
 
@@ -133,10 +160,10 @@ export class Dictionary {
 		language: currentLanguage,
 		entries,
 	}: {
-		language: language.Language
+		language: Language
 		entries: readonly DictionaryEntry[]
 	}) {
-		if (!(currentLanguage instanceof language.Language)) {
+		if (!(currentLanguage instanceof Language)) {
 			throw new Error('Invalid dictionary language')
 		}
 		validation.assertArray(entries, 'dictionary entries')
@@ -167,8 +194,8 @@ export class Dictionary {
 		matches.sort(
 			(a, b) =>
 				b.frequency - a.frequency ||
-				compareText.compareText(a.headword, b.headword) ||
-				compareText.compareText(a.partOfSpeech, b.partOfSpeech),
+				reader.compareText(a.headword, b.headword) ||
+				reader.compareText(a.partOfSpeech, b.partOfSpeech),
 		)
 		return matches
 	}

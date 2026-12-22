@@ -1,5 +1,5 @@
 <script lang="ts">
-	import AppShell from '#lib/app/AppShell.svelte'
+	import AppShell from './AppShell.svelte'
 </script>
 
 <AppShell>

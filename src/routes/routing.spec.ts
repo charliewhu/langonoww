@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { isHttpError, isRedirect } from '@sveltejs/kit'
-import { LANGUAGE_PREFERENCE_KEY } from '#lib/app/languagePreference'
+import { LANGUAGE_PREFERENCE_KEY } from './languagePreference'
 import { load as rootLoad } from './+page'
 import { load as legacyTextsLoad } from './texts/+page'
 import { load as legacyAddTextLoad } from './texts/add/+page'

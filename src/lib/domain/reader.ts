@@ -1,6 +1,27 @@
-import * as language from '#lib/domain/language'
-import * as user from '#lib/domain/user'
+import * as dictionary from '#lib/domain/dictionary'
 import * as validation from '#lib/domain/validation'
+
+export function compareText(a: string, b: string) {
+	return a < b ? -1 : a > b ? 1 : 0
+}
+
+export class User {
+	readonly id: string
+
+	private constructor(id: string) {
+		this.id = id
+	}
+
+	static create(id: string = crypto.randomUUID()) {
+		validation.assertNonEmptyString(id, 'user id')
+		return new User(id)
+	}
+
+	static reconstitute({ id }: { id: string }) {
+		validation.assertNonEmptyString(id, 'user id')
+		return new User(id)
+	}
+}
 
 export function readerIdFor(userId: string, languageCode: string) {
 	validation.assertNonEmptyString(userId, 'user id')
@@ -21,8 +42,8 @@ const WORD_STATUSES: readonly WordStatus[] = ['known', 'unknown', 'difficult']
 
 export class Reader {
 	readonly id: string
-	readonly user: user.User
-	readonly language: language.Language
+	readonly user: User
+	readonly language: dictionary.Language
 	#texts: Text[]
 	#words: Word[]
 
@@ -32,8 +53,8 @@ export class Reader {
 		texts,
 		words,
 	}: {
-		user: user.User
-		language: language.Language
+		user: User
+		language: dictionary.Language
 		texts: readonly Text[]
 		words: readonly Word[]
 	}) {
@@ -48,11 +69,12 @@ export class Reader {
 		user: currentUser,
 		language: currentLanguage,
 	}: {
-		user: user.User
-		language: language.Language
+		user: User
+		language: dictionary.Language
 	}) {
-		if (!(currentUser instanceof user.User)) throw new Error('Invalid reader user')
-		if (!(currentLanguage instanceof language.Language)) throw new Error('Invalid reader language')
+		if (!(currentUser instanceof User)) throw new Error('Invalid reader user')
+		if (!(currentLanguage instanceof dictionary.Language))
+			throw new Error('Invalid reader language')
 
 		return new Reader({ user: currentUser, language: currentLanguage, texts: [], words: [] })
 	}
@@ -63,13 +85,14 @@ export class Reader {
 		texts,
 		words,
 	}: {
-		user: user.User
-		language: language.Language
+		user: User
+		language: dictionary.Language
 		texts: readonly Text[]
 		words: readonly Word[]
 	}) {
-		if (!(currentUser instanceof user.User)) throw new Error('Invalid reader user')
-		if (!(currentLanguage instanceof language.Language)) throw new Error('Invalid reader language')
+		if (!(currentUser instanceof User)) throw new Error('Invalid reader user')
+		if (!(currentLanguage instanceof dictionary.Language))
+			throw new Error('Invalid reader language')
 		validation.assertArray(texts, 'reader texts')
 		validation.assertArray(words, 'reader words')
 		if (!texts.every((text) => text instanceof Text)) throw new Error('Invalid reader texts')

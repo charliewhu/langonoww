@@ -1,8 +1,12 @@
 import { describe, it, expect, beforeEach } from 'vitest'
-import { createStoreWithSchema, seedDefaults, type TinybaseStore } from '#lib/adapters/db'
-import { appReadingDefaults } from '#lib/composition/defaults'
-import { TinybaseRepository } from './repository'
-import { createReactiveReadingTables } from '#lib/adapters/tinybase'
+import {
+	createReadingStoreWithSchema,
+	seedDefaults,
+	type ReadingStore,
+} from '#lib/adapters/reading/schema'
+import { createReactiveReadingTables } from '#lib/adapters/reading/reactiveTables'
+import { testReadingDefaults } from '#lib/test-utils/uow'
+import { createReaderRepository } from './readerRepository'
 import * as domain from '#lib/domain'
 
 const readerId = '1:es'
@@ -35,7 +39,7 @@ interface SeedReaderOptions {
 }
 
 function seedRawReader(
-	store: TinybaseStore,
+	store: ReadingStore,
 	{
 		userId = '1',
 		language = spanishLanguage,
@@ -77,13 +81,13 @@ function seedRawReader(
 }
 
 describe('TinybaseRepository', () => {
-	let store: TinybaseStore
-	let repo: TinybaseRepository
+	let store: ReadingStore
+	let repo: ReturnType<typeof createReaderRepository>
 
 	beforeEach(() => {
-		store = createStoreWithSchema()
-		seedDefaults(store, appReadingDefaults())
-		repo = new TinybaseRepository(store)
+		store = createReadingStoreWithSchema()
+		seedDefaults(store, testReadingDefaults)
+		repo = createReaderRepository(store)
 	})
 
 	it('saves normalized rows and reconstitutes the Reader aggregate', () => {
@@ -192,7 +196,7 @@ describe('TinybaseRepository', () => {
 	it.each([
 		[
 			'blank Text title',
-			(store: TinybaseStore) => {
+			(store: ReadingStore) => {
 				const { textId } = seedRawReader(store)
 				store.setCell('texts', textId, 'title', '')
 			},
@@ -200,7 +204,7 @@ describe('TinybaseRepository', () => {
 		],
 		[
 			'missing Reader user',
-			(store: TinybaseStore) => {
+			(store: ReadingStore) => {
 				const { readerId } = seedRawReader(store)
 				store.setCell('readers', readerId, 'user', '')
 			},
@@ -208,7 +212,7 @@ describe('TinybaseRepository', () => {
 		],
 		[
 			'missing Language row',
-			(store: TinybaseStore) => {
+			(store: ReadingStore) => {
 				seedRawReader(store)
 				store.delRow('languages', 'es')
 			},
@@ -216,7 +220,7 @@ describe('TinybaseRepository', () => {
 		],
 		[
 			'invalid Word status',
-			(store: TinybaseStore) => {
+			(store: ReadingStore) => {
 				const { wordId } = seedRawReader(store)
 				store.setCell('words', wordId, 'status', 'bogus')
 			},
@@ -224,7 +228,7 @@ describe('TinybaseRepository', () => {
 		],
 		[
 			'missing referenced Word',
-			(store: TinybaseStore) => {
+			(store: ReadingStore) => {
 				const { wordId } = seedRawReader(store)
 				store.delRow('words', wordId)
 			},
@@ -278,7 +282,7 @@ describe('TinybaseRepository', () => {
 	})
 
 	it('reads updates made directly to the store through the reactive reading tables', () => {
-		const readers = new TinybaseRepository(store, createReactiveReadingTables(store))
+		const readers = createReaderRepository(store, createReactiveReadingTables(store))
 
 		store.setRow('words', 'w1', { reader: '1:es', name: 'hello', status: 'known' })
 		store.setRow('texts', 't1', { reader: '1:es', title: 'Direct', content: 'hello' })

@@ -7,16 +7,15 @@ import '../../../layout.css'
 import Page from './+page.svelte'
 import TestRuntime from '#lib/test-utils/TestRuntime.svelte'
 import type { Services } from '#lib/services'
-import { appReadingDefaults } from '#lib/composition/defaults'
 import {
 	createDictionaryStoreWithSchema,
-	createStoreWithSchema,
-	seedDefaults,
 	seedDictionary,
 	type DictionarySeed,
-} from '#lib/adapters/db'
-import { LazyDictionaryRepository } from '#lib/adapters/dictionaryRepository'
+} from '#lib/adapters/dictionary/schema'
+import { createReadingStoreWithSchema, seedDefaults } from '#lib/adapters/reading/schema'
+import { createLazyDictionaryRepository } from '#lib/adapters/dictionary/lazyDictionaryRepository'
 import { Language } from '#lib/domain'
+import * as languages from '../../../languages'
 import type { IDictionaryRepository } from '#lib/services'
 import {
 	createItalianDictionarySeed,
@@ -45,8 +44,11 @@ const dictionarySeed = createSpanishDictionarySeed({
 })
 
 function createSeededStores(seed: DictionarySeed = dictionarySeed) {
-	const store = createStoreWithSchema()
-	seedDefaults(store, appReadingDefaults())
+	const store = createReadingStoreWithSchema()
+	seedDefaults(store, {
+		user: languages.DEFAULT_USER,
+		languages: languages.supportedLanguages(),
+	})
 	const dictionaryStore = createDictionaryStoreWithSchema()
 	seedDictionary(dictionaryStore, seed)
 	return { store, dictionaryStore }
@@ -267,7 +269,7 @@ describe('text reader', () => {
 		const dictionaryReady = new Promise<void>((resolve) => {
 			releaseDictionary = resolve
 		})
-		const dictionaryRepository = new LazyDictionaryRepository(async () => {
+		const dictionaryRepository = createLazyDictionaryRepository(async () => {
 			await dictionaryReady
 			return dictionaryStore
 		})
@@ -291,7 +293,7 @@ describe('text reader', () => {
 
 	it('shows Translations unavailable when the Language Dictionary fails to load', async () => {
 		const spanish = new Language({ code: 'es', name: 'Spanish' })
-		const dictionaryRepository = new LazyDictionaryRepository(async () => {
+		const dictionaryRepository = createLazyDictionaryRepository(async () => {
 			throw new Error('dictionary unavailable')
 		})
 		await renderTextPage(

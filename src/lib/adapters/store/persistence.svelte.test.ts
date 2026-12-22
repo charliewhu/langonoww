@@ -3,12 +3,11 @@ import {
 	createDictionaryStoreWithSchema,
 	dictionaryDatabaseNameFor,
 	openDictionaryStore,
-	openReadingStore,
-	READING_DATABASE_NAME,
-} from '#lib/adapters/db'
+} from '#lib/adapters/dictionary/schema'
+import { openReadingStore, READING_DATABASE_NAME } from '#lib/adapters/reading/schema'
 import type { DictionarySeed } from '#lib/dictionary/conversion'
 import type { DictionarySeedConfig } from '#lib/dictionary/config'
-import { appReadingDefaults } from '#lib/composition/defaults'
+import { testReadingDefaults } from '#lib/test-utils/uow'
 import { createTestUow } from '#lib/test-utils/uow'
 import { createTextService, createWordService } from '#lib/services'
 import {
@@ -148,7 +147,7 @@ describe('persisted reading store', () => {
 		await seedRawTables(readingDb, readingTables)
 		const { store } = await openReadingStore({
 			databaseName: readingDb,
-			defaults: appReadingDefaults(),
+			defaults: testReadingDefaults,
 		})
 
 		expect(store.getTable('users')).toEqual(readingTables.users)
@@ -168,7 +167,7 @@ describe('persisted reading store', () => {
 
 		const { store } = await openReadingStore({
 			databaseName: readingDb,
-			defaults: appReadingDefaults(),
+			defaults: testReadingDefaults,
 		})
 
 		expect(store.getTable('users')).toEqual(readingTables.users)
@@ -181,7 +180,7 @@ describe('persisted reading store', () => {
 		const readingDb = trackDatabase('reading')
 		const { store, persist } = await openReadingStore({
 			databaseName: readingDb,
-			defaults: appReadingDefaults(),
+			defaults: testReadingDefaults,
 		})
 		const dictionaryStore = createDictionaryStoreWithSchema()
 		const dictionaryBefore = cloneTables(dictionaryStore.getTables())

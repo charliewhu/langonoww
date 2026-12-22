@@ -1,22 +1,21 @@
 import { describe, it, expect } from 'vitest'
 import {
-	createDictionaryStoreWithSchema,
-	createStoreWithSchema,
+	createReadingStoreWithSchema,
 	seedDefaults,
-	seedDictionary,
-	type TinybaseStore,
-} from '#lib/adapters/db'
+	type ReadingStore,
+} from '#lib/adapters/reading/schema'
+import { createDictionaryStoreWithSchema, seedDictionary } from '#lib/adapters/dictionary/schema'
 import { Language, User } from '#lib/domain'
-import { appReadingDefaults } from '#lib/composition/defaults'
 import { createSpanishDictionarySeed } from '#lib/test-utils/dictionary'
+import { testReadingDefaults } from '#lib/test-utils/uow'
 
 const title = 'title'
 const content = 'This: example'
-const defaults = appReadingDefaults()
+const defaults = testReadingDefaults
 
 describe('reading store schema', () => {
 	it('excludes dictionary tables from the reading store', () => {
-		const store = createStoreWithSchema()
+		const store = createReadingStoreWithSchema()
 
 		const tableNames = Object.keys(JSON.parse(store.getTablesSchemaJson())).sort()
 
@@ -26,7 +25,7 @@ describe('reading store schema', () => {
 
 describe('seedDefaults', () => {
 	it('seeds the single User, supported Languages, and a Reader for each Language', () => {
-		const store = createStoreWithSchema()
+		const store = createReadingStoreWithSchema()
 
 		seedDefaults(store, defaults)
 
@@ -42,7 +41,7 @@ describe('seedDefaults', () => {
 	})
 
 	it('is idempotent and does not overwrite existing data', () => {
-		const store = createStoreWithSchema()
+		const store = createReadingStoreWithSchema()
 		seedDefaults(store, defaults)
 		store.setRow('texts', 'existing', {
 			reader: '1:es',
@@ -72,7 +71,7 @@ describe('seedDefaults', () => {
 	})
 
 	it('adds a missing Language and Reader idempotently without touching existing reading data', () => {
-		const store = createStoreWithSchema()
+		const store = createReadingStoreWithSchema()
 		const spanishOnlyDefaults = { ...defaults, languages: [defaults.languages[0]] }
 		seedDefaults(store, spanishOnlyDefaults)
 		store.setRow('texts', 'existing', {
@@ -126,7 +125,7 @@ describe('seedDefaults', () => {
 	})
 
 	it('seeds only the defaults supplied by composition', () => {
-		const store = createStoreWithSchema()
+		const store = createReadingStoreWithSchema()
 		const french = new Language({ code: 'fr', name: 'French' })
 		const user = User.reconstitute({ id: '9' })
 
@@ -143,7 +142,7 @@ describe('seedDefaults', () => {
 	})
 })
 
-function snapshotReaderData(store: TinybaseStore) {
+function snapshotReaderData(store: ReadingStore) {
 	return {
 		users: store.getTable('users'),
 		languages: store.getTable('languages'),
@@ -173,7 +172,7 @@ describe('seedDictionary', () => {
 	})
 
 	it('leaves User, Reader, Language, Text and Word data untouched', () => {
-		const readingStore = createStoreWithSchema()
+		const readingStore = createReadingStoreWithSchema()
 		seedDefaults(readingStore, defaults)
 		readingStore.setRow('texts', 'text-1', {
 			reader: '1:es',
