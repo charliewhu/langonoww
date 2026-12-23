@@ -135,7 +135,8 @@ export function createSyncController({
 	let attempt: Attempt | undefined
 	let retryTimer: ReturnType<typeof setTimeout> | undefined
 	let retryAttempt = 0
-	let hasFailed = false
+	let connectivityFailed = false
+	let syncFailed = false
 
 	function notify() {
 		for (const listener of [...listeners]) listener()
@@ -148,11 +149,11 @@ export function createSyncController({
 	function deriveStatus() {
 		if (!started) return 'offline'
 		if (!online) return 'offline'
-		if (!attempt) return hasFailed ? 'error' : 'offline'
-		if (attempt.phase === 'connecting') return 'syncing'
+		if (!attempt) return syncFailed ? 'error' : 'offline'
+		if (attempt.syncError) return 'error'
+		if (attempt.phase === 'connecting') return connectivityFailed ? 'offline' : 'syncing'
 		if (!attempt.syncReady) return 'syncing'
 		if (attempt.syncTransferring) return 'syncing'
-		if (attempt.syncError) return 'error'
 		return 'synced'
 	}
 
@@ -170,6 +171,11 @@ export function createSyncController({
 	}
 
 	function closeSocket(socket: SyncWebSocket) {
+		try {
+			socket.addEventListener('error', () => {})
+		} catch {
+			// Ignore listener attachment failures while tearing down.
+		}
 		try {
 			socket.close()
 		} catch {
@@ -191,7 +197,6 @@ export function createSyncController({
 	async function disposeAttempt(current: Attempt) {
 		if (current.disposed) return
 		current.disposed = true
-		removeSocketListeners(current)
 		if (current.synchronizer) {
 			if (current.statusListenerId !== undefined) {
 				try {
@@ -208,6 +213,7 @@ export function createSyncController({
 		} else {
 			closeSocket(current.socket)
 		}
+		removeSocketListeners(current)
 	}
 
 	function scheduleRetry() {
@@ -221,7 +227,7 @@ export function createSyncController({
 		}, delay)
 	}
 
-	function failAttempt(current: Attempt) {
+	function failAttempt(current: Attempt, kind: 'connectivity' | 'sync' = 'connectivity') {
 		if (!isActiveAttempt(current)) return
 		attempt = undefined
 		void disposeAttempt(current)
@@ -230,12 +236,14 @@ export function createSyncController({
 			return
 		}
 		if (!online) {
-			hasFailed = false
+			connectivityFailed = false
+			syncFailed = false
 			clearRetryTimer()
 			recompute()
 			return
 		}
-		hasFailed = true
+		if (kind === 'sync') syncFailed = true
+		else connectivityFailed = true
 		scheduleRetry()
 		recompute()
 	}
@@ -261,7 +269,7 @@ export function createSyncController({
 				},
 			)
 		} catch {
-			if (isActiveAttempt(current)) failAttempt(current)
+			if (isActiveAttempt(current)) failAttempt(current, 'sync')
 			return
 		}
 		if (!isActiveAttempt(current)) {
@@ -283,7 +291,7 @@ export function createSyncController({
 		try {
 			await synchronizer.startSync()
 		} catch {
-			if (isActiveAttempt(current)) failAttempt(current)
+			if (isActiveAttempt(current)) failAttempt(current, 'sync')
 			return
 		}
 		if (!isActiveAttempt(current)) return
@@ -291,7 +299,8 @@ export function createSyncController({
 		current.syncTransferring = synchronizer.getStatus() !== IDLE_PERSISTER_STATUS
 		if (!current.syncError) {
 			retryAttempt = 0
-			hasFailed = false
+			connectivityFailed = false
+			syncFailed = false
 		}
 		recompute()
 	}
@@ -313,7 +322,7 @@ export function createSyncController({
 			const targetUrl = url ?? defaultSyncUrl(userId)
 			socket = new (WebSocketConstructor as SyncWebSocketConstructor)(targetUrl)
 		} catch {
-			hasFailed = true
+			connectivityFailed = true
 			scheduleRetry()
 			recompute()
 			return
@@ -334,6 +343,7 @@ export function createSyncController({
 			if (!isActiveAttempt(current)) return
 			current.phase = 'open'
 			current.syncTransferring = true
+			connectivityFailed = false
 			recompute()
 			void setupSynchronizer(current)
 		}
@@ -365,7 +375,8 @@ export function createSyncController({
 		if (current && current.phase === 'open' && deriveStatus() !== 'error') return
 		clearRetryTimer()
 		retryAttempt = 0
-		hasFailed = false
+		connectivityFailed = false
+		syncFailed = false
 		attempt = undefined
 		if (current) void disposeAttempt(current)
 		connect()
@@ -386,7 +397,8 @@ export function createSyncController({
 		online = false
 		clearRetryTimer()
 		retryAttempt = 0
-		hasFailed = false
+		connectivityFailed = false
+		syncFailed = false
 		const current = attempt
 		attempt = undefined
 		if (current) void disposeAttempt(current)
@@ -429,7 +441,8 @@ export function createSyncController({
 		attempt = undefined
 		if (current) await disposeAttempt(current)
 		retryAttempt = 0
-		hasFailed = false
+		connectivityFailed = false
+		syncFailed = false
 		recompute()
 	}
 
@@ -447,7 +460,8 @@ export function createSyncController({
 			online = isOnline()
 			wasHidden = !isVisible()
 			retryAttempt = 0
-			hasFailed = false
+			connectivityFailed = false
+			syncFailed = false
 			attachEvents()
 			if (!online) {
 				recompute()
