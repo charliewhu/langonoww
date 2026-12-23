@@ -10,6 +10,7 @@ type SyncWorld = {
 	freshPage?: Page
 	production?: ProductionServer
 	productionTab?: Page
+	pageErrors?: string[]
 }
 
 export const test = base.extend<{ syncWorld: SyncWorld }>({
@@ -108,6 +109,16 @@ Then('the fresh browser shows {string}', async ({ syncWorld }, title: string) =>
 Then('the fresh browser shows {int} known Words', async ({ syncWorld }, count: number) => {
 	const freshPage = freshPageFor(syncWorld)
 	await expect(freshPage.getByTestId('known-words')).toHaveText(`Known Words: ${count}`)
+})
+
+Then('the fresh browser shows at least {int} known Words', async ({ syncWorld }, count: number) => {
+	const freshPage = freshPageFor(syncWorld)
+	await expect
+		.poll(async () => {
+			const text = await freshPage.getByTestId('known-words').textContent()
+			return Number(text?.match(/\d+/)?.[0] ?? 0)
+		})
+		.toBeGreaterThanOrEqual(count)
 })
 
 When('I reload the fresh browser', async ({ syncWorld }) => {
@@ -249,6 +260,8 @@ Given('the production server is running with a fresh database', async ({ syncWor
 
 When('I open the production app', async ({ page, syncWorld }) => {
 	const production = productionFor(syncWorld)
+	syncWorld.pageErrors = []
+	page.on('pageerror', (error) => syncWorld.pageErrors?.push(error.message))
 	await goto(page, `${production.url}/es/texts`)
 	await page.evaluate(async () => {
 		await navigator.serviceWorker.ready
@@ -276,6 +289,7 @@ When(
 	'I open a new tab at {string} while the server is stopped',
 	async ({ context, syncWorld }, path: string) => {
 		const tab = await context.newPage()
+		tab.on('pageerror', (error) => syncWorld.pageErrors?.push(error.message))
 		syncWorld.productionTab = tab
 		await goto(tab, `${productionFor(syncWorld).url}${path}`)
 	},
@@ -286,4 +300,8 @@ Then('the new tab shows {string}', async ({ syncWorld }, title: string) => {
 	await expect(
 		syncWorld.productionTab.getByRole('listitem').filter({ hasText: title }),
 	).toBeVisible()
+})
+
+Then('no application errors occurred', async ({ syncWorld }) => {
+	expect(syncWorld.pageErrors ?? []).toEqual([])
 })

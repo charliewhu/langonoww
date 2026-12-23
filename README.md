@@ -37,6 +37,14 @@ To create a production version of your app:
 npm run build
 ```
 
-You can preview the production build with `npm run preview`.
+## Offline production preview
+
+The offline-capable target is the built production entry, not `pnpm dev` (Vite development remains online-only).
+
+```sh
+pnpm build && pnpm preview
+```
+
+`pnpm preview` runs `node build/productionEntry.js`, serving the built app with the sync WebSocket server mounted on the local SQLite database (`db/sync.sqlite`). Override with `PORT`, `HOST` or `SYNC_DATABASE_PATH` if needed. Open the production URL once online to install the offline app shell, then stop and restart the server to exercise offline shell, local reading, Dictionary recovery and sync reconnect locally.
 
 > To deploy your app, you may need to install an [adapter](https://svelte.dev/docs/kit/adapters) for your target environment.

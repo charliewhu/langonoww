@@ -2,6 +2,8 @@
 
 _Status: accepted._
 
+_Offline status semantics, Dictionary recovery, service-worker caching and the local production preview are amended by [ADR-0006](./0006-offline-app-shell-and-resilient-sync.md)._
+
 ## Context
 
 Reading data lives only in each browser's IndexedDB, so clearing site data or switching devices loses progress. Sync must keep local-first behaviour, run in the existing single Node process and share the existing origin without disrupting Vite HMR or other WebSocket upgrades. The server needs durable storage that survives restarts and accepts whatever tables and cells future client versions sync.
