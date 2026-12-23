@@ -1,6 +1,5 @@
 import { createStore } from 'tinybase/with-schemas'
 import * as storeConnection from '#lib/adapters/store/connection'
-import type { DictionarySeedConfig } from '#lib/adapters/dictionary/config'
 
 export const DICTIONARY_DATABASE_PREFIX = 'langonoww-dictionary'
 
@@ -43,6 +42,26 @@ export interface DictionarySeed {
 	readonly entries: readonly DictionarySeedEntry[]
 }
 
+export interface DictionarySeedSpec {
+	readonly language: string
+	readonly version: number
+	readonly loadSeed: () => Promise<DictionarySeed>
+}
+
+export function assertDictionarySeedMatches(
+	seed: DictionarySeed,
+	expected: { readonly language: string; readonly version: number },
+) {
+	if (seed.language !== expected.language) {
+		throw new Error(`Dictionary seed language mismatch for ${expected.language}: ${seed.language}`)
+	}
+	if (seed.version !== expected.version) {
+		throw new Error(
+			`Dictionary seed version mismatch for ${expected.language}: expected ${expected.version}, got ${seed.version}`,
+		)
+	}
+}
+
 export function seedDictionary(store: DictionaryStore, seed: DictionarySeed) {
 	const existing = store.getRow('dictionaries', seed.language)
 	if (existing.version === seed.version) return false
@@ -83,7 +102,7 @@ export function seedDictionary(store: DictionaryStore, seed: DictionarySeed) {
 
 export interface OpenDictionaryStoreOptions {
 	databaseName?: string
-	seed: DictionarySeedConfig
+	seed: DictionarySeedSpec
 }
 
 function hasSeedVersion(store: DictionaryStore, language: string, version: number) {
@@ -101,6 +120,7 @@ export async function openDictionaryStore({
 		initialize: async ({ store, persist }) => {
 			if (hasSeedVersion(store, seedConfig.language, seedConfig.version)) return
 			const seed = await seedConfig.loadSeed()
+			assertDictionarySeedMatches(seed, seedConfig)
 			if (seedDictionary(store, seed)) await persist()
 		},
 	})

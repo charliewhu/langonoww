@@ -7,15 +7,18 @@ Hexagonal layers are defined in [ADR-0003](./adr/0003-hexagonal-architecture.md)
 ```
 src/
   routes/                         # SvelteKit UI and route-owned app configuration
-    +layout.svelte                # composition entry point: passes User/Languages to bootstrap
+    +layout.svelte                # composition entry point: passes User to bootstrap
     AppShell.svelte               # shell UI, Language dropdown, menu
-    languages.ts                  # supported Languages, default Language and default User
+    defaultUser.ts                # placeholder default User id
     languageScope.ts              # route Language code -> Language + Reader id
     languageNavigation.ts         # preserve section when switching Languages
     languagePreference.ts         # localStorage Language preference
     redirect.ts                   # remembered-Language redirects
     [lang]/...                    # pages, layouts and page specs
   lib/
+    catalogue/
+      manifest.json               # generated default Language and Language metadata/seed versions
+      languages.ts                # manifest validation, supported/default Language and lookup
     domain/                       # business rules only; no framework or storage imports
       reader.ts                   # User, Reader, Text, TextWord, Word, tokenize, WordStatus,
                                   # readerIdFor, compareText
@@ -45,8 +48,8 @@ src/
         schema.ts                 # per-Language dictionary tables, seeding, open
         dictionaryRepository.ts   # IDictionaryRepository over one dictionary store
         lazyDictionaryRepository.ts # per-Language lazy loading/status/subscription
-        conversion.ts             # Wiktionary TSV -> Dictionary seed conversion
-        config.ts                 # per-Language dictionary build config and seed loaders
+        conversion.ts             # Wiktionary TSV -> Dictionary seed conversion + pinned source metadata
+        seed.ts                   # generic /dictionaries/<code>.seed lazy loader
     app/                          # composition root only
       bootstrap.ts                # wires adapters, repositories, UoW, services
       context.ts                  # Svelte context getServices/setServices
@@ -54,11 +57,11 @@ src/
     test-utils/                   # shared test runtime, fixtures and indexedDb helpers
 ```
 
-Deleted concepts: no `src/lib/composition/`, no `src/lib/routing/`, no `src/lib/adapters/db.ts` barrel, no empty `src/lib/index.ts`, no defaults module. Routes own offered Languages, default Language, default User, browser preference and shell; the library only receives `{ user, languages }` from the root layout.
+Deleted concepts: no `src/lib/composition/`, no `src/lib/routing/`, no `src/lib/adapters/db.ts` barrel, no empty `src/lib/index.ts`, no defaults module. The generated manifest in `src/lib/catalogue/` owns supported Languages, default Language and seed versions. Routes own the placeholder default User (until authentication), browser preference and shell; the root layout passes only `{ user }` to bootstrap.
 
 ## Query trace: render the Texts list for Spanish
 
-1. **Composition entry** — `src/routes/+layout.svelte` awaits `bootstrap({ user: languages.DEFAULT_USER, languages: languages.supportedLanguages() })` from `src/lib/app/bootstrap.ts`. Bootstrap resolves each offered Language's seed config from `src/lib/adapters/dictionary/config.ts` (throws if one is missing), opens only the reading store via `adapters/reading/schema.ts`, creates `createReaderRepository` with `createReactiveReadingTables`, creates the lazy dictionary repository and Unit of Work, and exposes `Services` through `app/ServicesProvider.svelte` + `app/context.ts`.
+1. **Composition entry** — `src/routes/+layout.svelte` awaits `bootstrap({ user: defaultUser.DEFAULT_USER })` from `src/lib/app/bootstrap.ts`. Bootstrap reads supported Languages and their manifest seed versions from `src/lib/catalogue/languages.ts`, opens only the reading store via `adapters/reading/schema.ts`, creates `createReaderRepository` with `createReactiveReadingTables`, creates the lazy dictionary repository (loading each Language's `/dictionaries/<code>.seed` through `adapters/dictionary/seed.ts` when stale or missing) and Unit of Work, and exposes `Services` through `app/ServicesProvider.svelte` + `app/context.ts`.
 2. **Route asks injected services** — `src/routes/[lang]/texts/+page.svelte` calls `context.getServices()`, derives scope from `src/routes/languageScope.ts`, and reads `services.reader.getReader(readerId)` and `services.getTextUnfamiliarStats(text)`.
 3. **Service** — `src/lib/services/reader.ts` calls `uow.readers.get(id)`; `getTextUnfamiliarStats` lives in `src/lib/services/text.ts`.
 4. **Port to adapter** — `IReaderRepository` (`services/ports.ts`) is implemented by the private class behind `createReaderRepository` (`adapters/reading/readerRepository.ts`). It reads the tables callback supplied by `createReactiveReadingTables` (`adapters/reading/reactiveTables.ts`), reconstituting `domain.Reader`, `Text`, `TextWord` and `Word` through `src/lib/domain/reader.ts`.

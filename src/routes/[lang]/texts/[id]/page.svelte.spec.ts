@@ -15,7 +15,8 @@ import {
 import { createReadingStoreWithSchema, seedDefaults } from '#lib/adapters/reading/schema'
 import { createLazyDictionaryRepository } from '#lib/adapters/dictionary/lazyDictionaryRepository'
 import { Language } from '#lib/domain'
-import * as languages from '../../../languages'
+import * as defaultUser from '../../../defaultUser'
+import * as catalogue from '#lib/catalogue/languages'
 import type { IDictionaryRepository } from '#lib/services'
 import {
 	createItalianDictionarySeed,
@@ -46,8 +47,8 @@ const dictionarySeed = createSpanishDictionarySeed({
 function createSeededStores(seed: DictionarySeed = dictionarySeed) {
 	const store = createReadingStoreWithSchema()
 	seedDefaults(store, {
-		user: languages.DEFAULT_USER,
-		languages: languages.supportedLanguages(),
+		user: defaultUser.DEFAULT_USER,
+		languages: catalogue.supportedLanguages(),
 	})
 	const dictionaryStore = createDictionaryStoreWithSchema()
 	seedDictionary(dictionaryStore, seed)

@@ -11,10 +11,6 @@ const databases = new Set<string>()
 
 const routeConfig = {
 	user: domain.User.reconstitute({ id: '1' }),
-	languages: [
-		new domain.Language({ code: 'es', name: 'Spanish' }),
-		new domain.Language({ code: 'it', name: 'Italian' }),
-	],
 }
 
 function trackDatabase(prefix: string) {
@@ -150,14 +146,27 @@ describe('composition bootstrap', () => {
 			'1:it': { id: '1:it', user: '1', language: 'it' },
 		})
 	})
-	it('fails fast when an offered Language has no dictionary seed configuration', async () => {
-		const french = new domain.Language({ code: 'fr', name: 'French' })
+	it('rejects a fetched seed whose version does not match the manifest version', async () => {
+		const readingDb = trackDatabase('bootstrap-reading')
+		const dictionaryDb = trackDatabase('bootstrap-dictionary-es')
+		const { services } = await bootstrap({
+			...routeConfig,
+			readingDatabaseName: readingDb,
+			dictionaryDatabaseNameFor: () => dictionaryDb,
+			dictionarySeeds: [
+				{
+					language: 'es',
+					version: 3,
+					loadSeed: async () => createSpanishDictionarySeed({ version: 2 }),
+				},
+			],
+		})
+		const spanish = new domain.Language({ code: 'es', name: 'Spanish' })
 
-		await expect(
-			bootstrap({
-				...routeConfig,
-				languages: [...routeConfig.languages, french],
-			}),
-		).rejects.toThrow('Missing dictionary seed configuration for language: fr')
+		await expect(services.dictionary.ensureLoaded(spanish)).rejects.toThrow(
+			/Dictionary seed version mismatch for es/,
+		)
+		expect(services.dictionary.getStatus(spanish)).toEqual('error')
+		expect(services.dictionary.getDictionary(spanish)).toBeUndefined()
 	})
 })

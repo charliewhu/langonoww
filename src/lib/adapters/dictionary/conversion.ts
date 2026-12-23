@@ -1,15 +1,19 @@
 import * as domain from '#lib/domain'
 
-export const SPANISH_DICTIONARY_SEED_VERSION = 3
-export const SPANISH_DICTIONARY_LANGUAGE = 'es'
-export const ITALIAN_DICTIONARY_SEED_VERSION = 1
-export const ITALIAN_DICTIONARY_LANGUAGE = 'it'
-
 export interface DictionarySource {
 	readonly repository: string
 	readonly commit: string
 	readonly attribution: string
 	readonly license: string
+}
+
+export const WIKTIONARY_DICTIONARIES_SOURCE: DictionarySource = {
+	repository: 'https://github.com/Vuizur/Wiktionary-Dictionaries',
+	commit: 'be0cfb8d614470bc8b9d9006ddff8b921cd5c2e3',
+	attribution:
+		'Wiktionary data (CC BY-SA 3.0 and GFDL) via Vuizur/Wiktionary-Dictionaries (Wiktextract/kaikki); see upstream README terms',
+	license:
+		'CC BY-SA 3.0 and GFDL (Wiktionary); Vuizur/Wiktionary-Dictionaries has no separate LICENSE file (README terms recorded)',
 }
 
 export interface DictionaryEntry {

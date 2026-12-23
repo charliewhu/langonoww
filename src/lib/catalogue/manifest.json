@@ -1,0 +1,15 @@
+{
+	"defaultLanguage": "es",
+	"languages": [
+		{
+			"code": "es",
+			"name": "Spanish",
+			"seedVersion": 3
+		},
+		{
+			"code": "it",
+			"name": "Italian",
+			"seedVersion": 1
+		}
+	]
+}
