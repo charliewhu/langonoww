@@ -73,6 +73,7 @@
 		"#lib/adapters/reading/readerRepository": "./src/lib/adapters/reading/readerRepository.ts",
 		"#lib/adapters/reading/schema": "./src/lib/adapters/reading/schema.ts",
 		"#lib/adapters/store/parseStringArray": "./src/lib/adapters/store/parseStringArray.ts",
+		"#lib/adapters/sync/controller": "./src/lib/adapters/sync/controller.ts",
 		"#lib/adapters/unitOfWork": "./src/lib/adapters/unitOfWork.ts",
 		"#lib/app/ServicesProvider.svelte": "./src/lib/app/ServicesProvider.svelte",
 		"#lib/app/bootstrap": "./src/lib/app/bootstrap.ts",

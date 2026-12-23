@@ -172,6 +172,22 @@ describe('layer import boundaries', () => {
 		expect(await restrictedImportLines('src/lib/app/server/example.ts', imports)).toEqual([5])
 	})
 
+	it('allows the sync adapter to use the client synchronizer and status port but not server packages', async () => {
+		const imports = [
+			'tinybase',
+			'tinybase/synchronizers/synchronizer-ws-client',
+			'#lib/services/ports',
+			'ws',
+			'node:net',
+			'tinybase/synchronizers/synchronizer-ws-server',
+			'#lib/app/server/syncServer',
+		]
+
+		expect(await restrictedImportLines('src/lib/adapters/sync/example.ts', imports)).toEqual([
+			4, 5, 6, 7,
+		])
+	})
+
 	it('keeps Node, ws and TinyBase server packages out of other production layers', async () => {
 		const imports = [
 			'node:sqlite',
