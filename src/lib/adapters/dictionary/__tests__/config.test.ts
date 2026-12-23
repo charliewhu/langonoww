@@ -5,13 +5,13 @@ import {
 	ITALIAN_DICTIONARY_SEED_VERSION,
 	SPANISH_DICTIONARY_LANGUAGE,
 	SPANISH_DICTIONARY_SEED_VERSION,
-} from '#lib/dictionary/conversion'
+} from '#lib/adapters/dictionary/conversion'
 import {
 	dictionaryConfigs,
 	findDictionaryConfig,
 	loadItalianDictionarySeed,
 	loadSpanishDictionarySeed,
-} from '#lib/dictionary/config'
+} from '#lib/adapters/dictionary/config'
 
 describe('dictionary configuration', () => {
 	it('declares one config per supported Language with build and seed fields', () => {
@@ -55,7 +55,7 @@ function stubSeedFetch(url: string, name: string) {
 	const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
 		expect(input).toEqual(url)
 		return new Response(
-			readFileSync(new URL(`../../../../static/dictionaries/${name}`, import.meta.url)),
+			readFileSync(new URL(`../../../../../static/dictionaries/${name}`, import.meta.url)),
 			{
 				status: 200,
 				headers: { 'content-type': 'application/json' },

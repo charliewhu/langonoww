@@ -5,8 +5,8 @@ import {
 	openDictionaryStore,
 } from '#lib/adapters/dictionary/schema'
 import { openReadingStore, READING_DATABASE_NAME } from '#lib/adapters/reading/schema'
-import type { DictionarySeed } from '#lib/dictionary/conversion'
-import type { DictionarySeedConfig } from '#lib/dictionary/config'
+import type { DictionarySeed } from '#lib/adapters/dictionary/conversion'
+import type { DictionarySeedConfig } from '#lib/adapters/dictionary/config'
 import { testReadingDefaults } from '#lib/test-utils/uow'
 import { createTestUow } from '#lib/test-utils/uow'
 import { createTextService, createWordService } from '#lib/services'

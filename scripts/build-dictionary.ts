@@ -4,11 +4,11 @@ import {
 	dictionaryConfigs,
 	findDictionaryConfig,
 	type DictionaryConfig,
-} from '../src/lib/dictionary/config.ts'
+} from '../src/lib/adapters/dictionary/config.ts'
 import {
 	convertWiktionaryDictionary,
 	serializeDictionarySeed,
-} from '../src/lib/dictionary/conversion.ts'
+} from '../src/lib/adapters/dictionary/conversion.ts'
 
 function readArgument(name: string) {
 	const values = process.argv

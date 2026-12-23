@@ -23,7 +23,7 @@ describe('layer import boundaries', () => {
 			'#lib/services',
 			'#lib/adapters/reading/readerRepository',
 			'#lib/app/bootstrap',
-			'#lib/dictionary/config',
+			'#lib/adapters/dictionary/config',
 			'#lib/test-utils/dictionary',
 			'svelte',
 			'tinybase',
@@ -41,7 +41,7 @@ describe('layer import boundaries', () => {
 			'#lib/services/reader',
 			'#lib/adapters/store/tinybaseTransaction',
 			'#lib/app/bootstrap',
-			'#lib/dictionary/config',
+			'#lib/adapters/dictionary/config',
 			'#lib/test-utils/services',
 			'svelte',
 			'tinybase',
@@ -59,7 +59,7 @@ describe('layer import boundaries', () => {
 			'#lib/services/unitOfWork',
 			'#lib/adapters/reading/schema',
 			'#lib/app/bootstrap',
-			'#lib/dictionary/config',
+			'#lib/adapters/dictionary/conversion',
 			'#lib/services',
 			'#lib/services/reader',
 		]
@@ -82,36 +82,18 @@ describe('layer import boundaries', () => {
 		expect(await restrictedImportLines('src/routes/example.ts', imports)).toEqual([3, 4, 5, 6])
 	})
 
-	it('allows app composition to wire adapters, services and dictionary support but not test utilities', async () => {
+	it('allows app composition to wire adapters and services but not test utilities', async () => {
 		const imports = [
 			'#lib/domain',
 			'#lib/services',
 			'#lib/services/unitOfWork',
 			'#lib/adapters/reading/readerRepository',
 			'#lib/adapters/store/tinybaseTransaction',
-			'#lib/dictionary/config',
+			'#lib/adapters/dictionary/config',
 			'#lib/test-utils/services',
 		]
 
 		expect(await restrictedImportLines('src/lib/app/example.ts', imports)).toEqual([7])
-	})
-
-	it('keeps dictionary support free of higher layers, adapters, Svelte and TinyBase', async () => {
-		const imports = [
-			'#lib/dictionary/conversion',
-			'#lib/domain',
-			'#lib/services',
-			'#lib/adapters/reading/schema',
-			'#lib/app/bootstrap',
-			'#lib/test-utils/dictionary',
-			'svelte',
-			'tinybase',
-			'node:fs',
-		]
-
-		expect(await restrictedImportLines('src/lib/dictionary/example.ts', imports)).toEqual([
-			3, 4, 5, 6, 7, 8,
-		])
 	})
 
 	it('keeps production composition free of test utilities', async () => {

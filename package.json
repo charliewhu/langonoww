@@ -62,6 +62,8 @@
 	},
 	"packageManager": "pnpm@10.28.2+sha512.41872f037ad22f7348e3b1debbaf7e867cfd448f2726d9cf74c08f19507c31d2c8e7a11525b983febc2df640b5438dee6023ebb1f84ed43cc2d654d2bc326264",
 	"imports": {
+		"#lib/adapters/dictionary/config": "./src/lib/adapters/dictionary/config.ts",
+		"#lib/adapters/dictionary/conversion": "./src/lib/adapters/dictionary/conversion.ts",
 		"#lib/adapters/dictionary/dictionaryRepository": "./src/lib/adapters/dictionary/dictionaryRepository.ts",
 		"#lib/adapters/dictionary/lazyDictionaryRepository": "./src/lib/adapters/dictionary/lazyDictionaryRepository.ts",
 		"#lib/adapters/dictionary/schema": "./src/lib/adapters/dictionary/schema.ts",
@@ -75,8 +77,6 @@
 		"#lib/app/bootstrap": "./src/lib/app/bootstrap.ts",
 		"#lib/app/context": "./src/lib/app/context.ts",
 		"#lib/assets/favicon.svg": "./src/lib/assets/favicon.svg",
-		"#lib/dictionary/config": "./src/lib/dictionary/config.ts",
-		"#lib/dictionary/conversion": "./src/lib/dictionary/conversion.ts",
 		"#lib/domain": "./src/lib/domain/index.ts",
 		"#lib/domain/dictionary": "./src/lib/domain/dictionary.ts",
 		"#lib/domain/reader": "./src/lib/domain/reader.ts",
