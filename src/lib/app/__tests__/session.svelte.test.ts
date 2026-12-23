@@ -121,6 +121,27 @@ describe('session User resolution', () => {
 		expect(await readRawTables(readingSchema.READING_DATABASE_NAME)).toEqual(legacyReadingTables)
 	})
 
+	it('adopts legacy User 1 when persisted mergeable reading data is present', async () => {
+		const { store, save } = await readingSchema.openReadingStoreAtDatabase(
+			readingSchema.READING_DATABASE_NAME,
+		)
+		store.setRow('users', '1', { id: '1' })
+		store.setRow('languages', 'es', { code: 'es', name: 'Spanish' })
+		store.setRow('readers', '1:es', { id: '1:es', user: '1', language: 'es' })
+		store.setRow('words', 'word-1', {
+			reader: '1:es',
+			name: 'hola',
+			status: 'known',
+			seen: 2,
+		})
+		await save()
+
+		const user = await session.resolveCurrentUser()
+
+		expect(user.id).toEqual('1')
+		expect(localStorage.getItem(USER_KEY)).toEqual('1')
+	})
+
 	it('resolves a fresh persisted UUID when IndexedDB is unavailable', async () => {
 		vi.stubGlobal('indexedDB', {})
 
@@ -177,10 +198,12 @@ describe('session User resolution', () => {
 
 		expect(reader.id).toEqual(`${user.id}:es`)
 		expect(reader.user.id).toEqual(user.id)
-		const raw = await readRawTables(readingDb)
-		expect(raw.users).toEqual({ [user.id]: { id: user.id } })
-		expect(raw.languages).toEqual({ es: { code: 'es', name: 'Spanish' } })
-		expect(raw.readers).toEqual({
+		const reopened = await readingSchema.openReadingStoreAtDatabase(readingDb)
+		expect(reopened.store.getTable('users')).toEqual({ [user.id]: { id: user.id } })
+		expect(reopened.store.getTable('languages')).toEqual({
+			es: { code: 'es', name: 'Spanish' },
+		})
+		expect(reopened.store.getTable('readers')).toEqual({
 			[`${user.id}:es`]: { id: `${user.id}:es`, user: user.id, language: 'es' },
 		})
 	})

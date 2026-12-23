@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import * as domain from '#lib/domain'
+import * as readingSchema from '#lib/adapters/reading/schema'
 import { bootstrap } from '#lib/app/bootstrap'
 import {
 	createItalianDictionarySeed,
@@ -103,10 +104,12 @@ describe('composition bootstrap', () => {
 		expect(await services.word.getWords(italian)).toEqual([])
 
 		await services.reader.ensureReader(spanish)
-		const afterEnsure = await readRawTables(readingDb)
-		expect(afterEnsure.users).toEqual({ '1': { id: '1' } })
-		expect(afterEnsure.languages).toEqual({ es: { code: 'es', name: 'Spanish' } })
-		expect(afterEnsure.readers).toEqual({
+		const reopened = await readingSchema.openReadingStoreAtDatabase(readingDb)
+		expect(reopened.store.getTable('users')).toEqual({ '1': { id: '1' } })
+		expect(reopened.store.getTable('languages')).toEqual({
+			es: { code: 'es', name: 'Spanish' },
+		})
+		expect(reopened.store.getTable('readers')).toEqual({
 			'1:es': { id: '1:es', user: '1', language: 'es' },
 		})
 	})

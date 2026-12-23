@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { untrack, type Component as SvelteComponent } from 'svelte'
-	import type { Store } from 'tinybase/with-schemas'
+	import type { MergeableStore, Store } from 'tinybase/with-schemas'
 	import * as dictionaryRepository from '#lib/adapters/dictionary/dictionaryRepository'
 	import * as dictionarySchema from '#lib/adapters/dictionary/schema'
 	import * as reactiveTables from '#lib/adapters/reading/reactiveTables'
@@ -20,7 +20,7 @@
 		setup,
 		component: Component,
 	}: {
-		store?: Store<reactiveTables.ReadingTinybaseSchema>
+		store?: MergeableStore<reactiveTables.ReadingTinybaseSchema>
 		dictionaryStore?: Store<reactiveTables.DictionaryTinybaseSchema>
 		dictionaryRepository?: services.IDictionaryRepository
 		setup?: (services: services.Services) => unknown

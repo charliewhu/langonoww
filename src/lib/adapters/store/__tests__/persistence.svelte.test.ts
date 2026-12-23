@@ -6,6 +6,8 @@ import {
 	type DictionarySeedSpec,
 } from '#lib/adapters/dictionary/schema'
 import { openReadingStoreAtDatabase, READING_DATABASE_NAME } from '#lib/adapters/reading/schema'
+import { readingTablesSchema } from '#lib/adapters/reading/schema'
+import { createMergeableStore } from 'tinybase/with-schemas'
 import type { DictionarySeed } from '#lib/adapters/dictionary/conversion'
 import { testUser } from '#lib/test-utils/uow'
 import { createTestUow } from '#lib/test-utils/uow'
@@ -62,7 +64,7 @@ const readingTables: RawTables = {
 	},
 }
 
-const readingTableNames = ['languages', 'readers', 'text_words', 'texts', 'users', 'words']
+const readingTableNames = ['languages', 'readers', 'text_words', 'texts', 'users', 'words'] as const
 
 function seedConfig({
 	language,
@@ -144,11 +146,76 @@ describe('persisted reading store', () => {
 
 		store.setRow('words', 'word-1', { reader: '1:es', name: 'hola' })
 
-		expect((await readRawTables(readingDb)).words).toBeUndefined()
+		expect((await openReadingStoreAtDatabase(readingDb)).store.getTable('words')).toEqual({})
 		await save()
-		expect((await readRawTables(readingDb)).words).toEqual({
+		expect((await openReadingStoreAtDatabase(readingDb)).store.getTable('words')).toEqual({
 			'word-1': { reader: '1:es', name: 'hola', status: 'unknown', seen: 0 },
 		})
+	})
+
+	it('round-trips merge metadata across reopen so an older local value cannot clobber a newer edit', async () => {
+		const readingDb = trackDatabase('reading')
+		const first = await openReadingStoreAtDatabase(readingDb)
+		first.store.setRow('words', 'word-1', {
+			reader: '1:es',
+			name: 'hola',
+			status: 'difficult',
+			seen: 0,
+		})
+		await first.save()
+
+		await new Promise((resolve) => setTimeout(resolve, 25))
+		const newerEditTime = Date.now()
+		const remote = createMergeableStore('remote', () => newerEditTime).setTablesSchema(
+			readingTablesSchema,
+		)
+		remote.setRow('words', 'word-1', {
+			reader: '1:es',
+			name: 'hola',
+			status: 'known',
+			seen: 0,
+		})
+		await new Promise((resolve) => setTimeout(resolve, 25))
+
+		const reopened = await openReadingStoreAtDatabase(readingDb)
+
+		expect(reopened.store.getCell('words', 'word-1', 'status')).toEqual('difficult')
+		reopened.store.merge(remote)
+		expect(reopened.store.getCell('words', 'word-1', 'status')).toEqual('known')
+	})
+
+	it('does not resurrect legacy reading data after a mergeable store has been saved', async () => {
+		const readingDb = trackDatabase('reading')
+		await writeRawTables(readingDb, readingTables)
+		const first = await openReadingStoreAtDatabase(readingDb)
+		expect(first.store.getTable('words')).toEqual(readingTables.words)
+
+		for (const tableName of readingTableNames) {
+			for (const rowId of first.store.getRowIds(tableName)) {
+				first.store.delRow(tableName, rowId)
+			}
+		}
+		await first.save()
+
+		const reopened = await openReadingStoreAtDatabase(readingDb)
+
+		expect(reopened.store.getTable('readers')).toEqual({})
+		expect(reopened.store.getTable('texts')).toEqual({})
+		expect(reopened.store.getTable('words')).toEqual({})
+	})
+
+	it('saves migrated legacy reading data into mergeable persistence on first commit', async () => {
+		const readingDb = trackDatabase('reading')
+		await writeRawTables(readingDb, readingTables)
+		const { store, save } = await openReadingStoreAtDatabase(readingDb)
+
+		store.setCell('words', 'word-hola', 'status', 'difficult')
+		await save()
+
+		const reopened = await openReadingStoreAtDatabase(readingDb)
+		expect(reopened.store.getCell('words', 'word-hola', 'status')).toEqual('difficult')
+		expect(reopened.store.getTable('texts')).toEqual(readingTables.texts)
+		expect((await readRawTables(readingDb)).words).toEqual(readingTables.words)
 	})
 
 	it('does not rewrite the reading database on boot when reading data already exists', async () => {
@@ -189,11 +256,10 @@ describe('persisted reading store', () => {
 		expect(put).toHaveBeenCalled()
 		expect(new Set(writtenDatabases)).toEqual(new Set([readingDb]))
 		expect(dictionaryStore.getTables()).toEqual(dictionaryBefore)
-		const rawReading = await readRawTables(readingDb)
-		expect(Object.keys(rawReading).sort()).toEqual(readingTableNames)
-		expect(
-			(rawReading.words?.[text.words[0].word!.id] as { status?: string } | undefined)?.status,
-		).toEqual('known')
+		const reopened = await openReadingStoreAtDatabase(readingDb)
+		expect(Object.keys(reopened.store.getTables()).sort()).toEqual(readingTableNames)
+		expect(reopened.store.getCell('words', text.words[0].word!.id, 'status')).toEqual('known')
+		expect((await readRawTables(readingDb)).words).toBeUndefined()
 	})
 })
 
