@@ -1,0 +1,40 @@
+# Server sync endpoint with SQLite persistence
+
+_Status: accepted._
+
+## Context
+
+Reading data lives only in each browser's IndexedDB, so clearing site data or switching devices loses progress. Sync must keep local-first behaviour, run in the existing single Node process and share the existing origin without disrupting Vite HMR or other WebSocket upgrades. The server needs durable storage that survives restarts and accepts whatever tables and cells future client versions sync.
+
+## Decision
+
+### Sync transport and server module
+
+- The server-only app composition module `src/lib/app/server/syncServer.ts` (`createSyncServer(httpServer, { databasePath? })`) attaches sync to an existing Node HTTP server. It lives under `src/lib/app/server` and is the only production area allowed to import Node modules, `ws` or TinyBase server packages.
+- It creates a `WebSocketServer` in `noServer` mode, a TinyBase `WsServer` and one schema-less `MergeableStore` per sync channel path through `createPersisterForPath`. `WsServer` owns channel loading/saving and starts sync only after the channel store has loaded from SQLite.
+- The module listens for HTTP `upgrade` requests and handles only URLs under `/sync` (`/sync/<channel>`), stripping the `/sync` prefix so a client connecting to `/sync/user/<id>` synchronizes channel `user/<id>`. Other upgrade requests are left untouched for Vite HMR or any other listener.
+- The channel stays a single opaque whole-reading-store channel (`user/<id>`, currently User `1`) and is not split per Language or per Reader yet. The path-based setup allows more channels later without changing transport.
+- Closing the returned handle removes the upgrade listener, destroys the `WsServer` (closing connected sockets and flushing pending persister saves) and closes the SQLite database. `createSyncServer` accepts a configurable `databasePath` or falls back to `SYNC_DATABASE_PATH`, then to the gitignored `db/sync.sqlite`.
+
+### SQLite persistence
+
+- The database uses Node's built-in `node:sqlite` `DatabaseSync` in WAL mode. The parent directory is created if missing. The database is initialized (WAL pragma and table creation) before clients can connect.
+- SQLite is an opaque sync store, not a relational model: one `tinybase` table holds one row per channel path in `_id` with TinyBase's encoded mergeable-store JSON in `store`. No server-side querying, reporting or relational schema is built over it.
+- TinyBase's stock `createSqliteNodePersister` JSON mode hardcodes the single row id `_` in its `tinybase` table, so by itself it cannot scope one row per channel in one table. The server instead builds a per-channel `createCustomPersister` over prepared `node:sqlite` statements that reads and writes the same TinyBase mergeable JSON content format (including merge metadata) under the channel path. This preserves restart durability and merge metadata while meeting the one-row-per-channel requirement. There is no polling or external database-change listener; only the server process writes sync rows.
+
+### Client and trade-offs
+
+- Clients use a `MergeableStore` and TinyBase's `WsSynchronizer`/`WsServer` sync protocol. Conflict resolution is TinyBase's cell-level last-write-wins CRDT with merge metadata persisted on both client and server. This is accepted because a User is not expected to edit from two devices at once; stale old devices are not specially handled. Duplicate-Word and counter (Seen count, completion count) conflict redesign is out of scope.
+- There is no authentication or authorization gate for now: the deployment is single-user and `/sync/...` channels are open. This is a deliberate, recorded gap for a later slice.
+- Sync is single-process and single-replica; horizontal scaling and SQLite-to-Postgres migration are out of scope. The SQLite file (and its WAL files) must live on a persistent volume and be backed up operationally.
+
+## Trade-offs
+
+- Storing each channel as one opaque JSON blob is simple and schema-less, so clients can add fields before the server is redeployed, but SQLite cannot be queried relationally and updates rewrite the whole channel blob.
+- Last-write-wins can lose a concurrent edit from a stale device; acceptable while a User edits from one device at a time.
+- Open `/sync` channels are accepted for the current single-user deployment, but unauthenticated clients can read and write any channel path until an access gate is added.
+- A custom persister duplicates a small amount of TinyBase's JSON persister plumbing to gain per-channel row scoping that the stock persister does not provide.
+
+## Compatibility
+
+The sync server is inert until a client or mounting entry point connects to it. Existing IndexedDB reading data, seeding, Unit of Work transactions, services, routes and Dictionary persistence are unchanged. See [ADR-0003](./0003-hexagonal-architecture.md) for layer boundaries and [docs/tinybase.md](../tinybase.md) for sync conventions.
