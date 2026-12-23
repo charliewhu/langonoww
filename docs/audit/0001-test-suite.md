@@ -2,7 +2,7 @@
 
 _Status: proposed from #90 design session. Do not implement the refactor in #90; migration tickets below carry the work._
 
-_Historical snapshot: the inventory and file paths below record the pre-refactor state at #90. Later issues (#98–#103 and #141–#148) moved library tests into sibling `__tests__/` directories, removed the separate dictionary layer, introduced the manifest catalogue, session boot and adapter-owned Unit of Work, and removed boot-time defaults and legacy migration. Use [docs/architecture.md](../architecture.md), [docs/tinybase.md](../tinybase.md) and `.cursor/rules/testing.mdc` for the current layout; do not treat the paths below as current files._
+_Historical snapshot: the inventory and file paths below record the pre-refactor state at #90. Later issues (#98–#103 and #141–#148) moved library tests into sibling `__tests__/` directories, removed the separate dictionary layer, introduced the manifest catalogue, session boot and adapter-owned Unit of Work, removed boot-time default seeding, and retained legacy local User `'1'` adoption. Use [docs/architecture.md](../architecture.md), [docs/tinybase.md](../tinybase.md) and `.cursor/rules/testing.mdc` for the current layout; do not treat the paths below as current files._
 
 ## Why
 

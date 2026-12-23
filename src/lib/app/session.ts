@@ -21,11 +21,19 @@ function storeUserId(userId: string) {
 	}
 }
 
+async function hasExistingLegacyReadingData() {
+	try {
+		return await readingSchema.hasExistingLocalReadingData()
+	} catch {
+		return false
+	}
+}
+
 export async function resolveCurrentUser() {
 	const storedId = readStoredUserId()
 	if (storedId !== undefined) return domain.User.reconstitute({ id: storedId })
 
-	const hasLegacyReadingData = await readingSchema.hasExistingLocalReadingData()
+	const hasLegacyReadingData = await hasExistingLegacyReadingData()
 	const user = hasLegacyReadingData
 		? domain.User.reconstitute({ id: LEGACY_USER_ID })
 		: domain.User.create()
