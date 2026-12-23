@@ -3,10 +3,10 @@ import {
 	createDictionaryStoreWithSchema,
 	dictionaryDatabaseNameFor,
 	openDictionaryStore,
+	type DictionarySeedSpec,
 } from '#lib/adapters/dictionary/schema'
 import { openReadingStore, READING_DATABASE_NAME } from '#lib/adapters/reading/schema'
 import type { DictionarySeed } from '#lib/adapters/dictionary/conversion'
-import type { DictionarySeedConfig } from '#lib/adapters/dictionary/config'
 import { testReadingDefaults } from '#lib/test-utils/uow'
 import { createTestUow } from '#lib/test-utils/uow'
 import { createTextService, createWordService } from '#lib/services'
@@ -123,7 +123,7 @@ function dictionaryStoreOptions({
 	seed,
 }: {
 	databaseName?: string
-	seed: DictionarySeedConfig
+	seed: DictionarySeedSpec
 }) {
 	return { databaseName, seed }
 }

@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
 import {
-	SPANISH_DICTIONARY_SEED_VERSION,
 	convertWiktionaryDictionary,
 	serializeDictionarySeed,
 	type DictionarySource,
@@ -56,7 +55,6 @@ describe('convertWiktionaryDictionary', () => {
 		expect(seed.version).toEqual(7)
 		expect(seed.language).toEqual('es')
 		expect(seed.source).toEqual(source)
-		expect(SPANISH_DICTIONARY_SEED_VERSION).toEqual(3)
 	})
 
 	it('parses headword and forms, lowercasing, trimming, deduplicating and sorting forms', () => {

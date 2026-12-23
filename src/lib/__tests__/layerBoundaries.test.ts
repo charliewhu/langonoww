@@ -23,7 +23,7 @@ describe('layer import boundaries', () => {
 			'#lib/services',
 			'#lib/adapters/reading/readerRepository',
 			'#lib/app/bootstrap',
-			'#lib/adapters/dictionary/config',
+			'#lib/adapters/dictionary/seed',
 			'#lib/test-utils/dictionary',
 			'svelte',
 			'tinybase',
@@ -41,7 +41,7 @@ describe('layer import boundaries', () => {
 			'#lib/services/reader',
 			'#lib/adapters/store/tinybaseTransaction',
 			'#lib/app/bootstrap',
-			'#lib/adapters/dictionary/config',
+			'#lib/adapters/dictionary/seed',
 			'#lib/test-utils/services',
 			'svelte',
 			'tinybase',
@@ -77,6 +77,7 @@ describe('layer import boundaries', () => {
 			'#lib/app/bootstrap',
 			'#lib/test-utils/TestRuntime.svelte',
 			'tinybase',
+			'#lib/catalogue/languages',
 		]
 
 		expect(await restrictedImportLines('src/routes/example.ts', imports)).toEqual([3, 4, 5, 6])
@@ -89,7 +90,7 @@ describe('layer import boundaries', () => {
 			'#lib/services/unitOfWork',
 			'#lib/adapters/reading/readerRepository',
 			'#lib/adapters/store/tinybaseTransaction',
-			'#lib/adapters/dictionary/config',
+			'#lib/adapters/dictionary/seed',
 			'#lib/test-utils/services',
 		]
 

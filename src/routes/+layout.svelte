@@ -4,13 +4,12 @@
 	import * as bootstrap from '#lib/app/bootstrap'
 	import ServicesProvider from '#lib/app/ServicesProvider.svelte'
 	import AppShell from './AppShell.svelte'
-	import * as languages from './languages'
+	import * as defaultUser from './defaultUser'
 
 	let { children } = $props()
 
 	const bootstrapPromise = bootstrap.bootstrap({
-		user: languages.DEFAULT_USER,
-		languages: languages.supportedLanguages(),
+		user: defaultUser.DEFAULT_USER,
 	})
 </script>
 

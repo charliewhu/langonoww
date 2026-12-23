@@ -7,7 +7,7 @@
 	import * as languageNavigation from './languageNavigation'
 	import * as languagePreference from './languagePreference'
 	import * as languageScope from './languageScope'
-	import * as languages from './languages'
+	import * as catalogue from '#lib/catalogue/languages'
 	import * as context from '#lib/app/context'
 
 	let { children }: { children: Snippet } = $props()
@@ -69,7 +69,7 @@
 					tabindex="-1"
 					class="dropdown-content menu z-50 mt-2 w-48 rounded-box bg-base-200 p-2 shadow"
 				>
-					{#each languages.supportedLanguages() as language (language.code)}
+					{#each catalogue.supportedLanguages() as language (language.code)}
 						{@const href = languageHref(language.code)}
 						<li>
 							<a
