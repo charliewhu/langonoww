@@ -1,6 +1,9 @@
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import * as syncServer from '#lib/app/server/syncServer'
 
+export const DEFAULT_PRODUCTION_PORT = 3000
+export const DEFAULT_PRODUCTION_HOST = '0.0.0.0'
+
 export type ProductionRequestHandler = (
 	request: IncomingMessage,
 	response: ServerResponse,
@@ -56,8 +59,8 @@ export function createProductionServer(options: ProductionServerOptions) {
 	}
 
 	const listen = async (listenOptions: ProductionListenOptions = {}) => {
-		const port = listenOptions.port ?? 3000
-		const host = listenOptions.host ?? '0.0.0.0'
+		const port = listenOptions.port ?? DEFAULT_PRODUCTION_PORT
+		const host = listenOptions.host ?? DEFAULT_PRODUCTION_HOST
 		await new Promise<void>((resolve, reject) => {
 			httpServer.once('error', reject)
 			httpServer.listen(port, host, () => {

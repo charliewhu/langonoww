@@ -5,6 +5,7 @@ import type { Duplex } from 'node:stream'
 import { DatabaseSync } from 'node:sqlite'
 import { createMergeableStore } from 'tinybase'
 import { createCustomPersister } from 'tinybase/persisters'
+import type { Persists } from 'tinybase/persisters'
 import { createWsServer } from 'tinybase/synchronizers/synchronizer-ws-server'
 import { WebSocketServer } from 'ws'
 
@@ -12,8 +13,8 @@ const SYNC_PATH_PREFIX = '/sync'
 const DATABASE_PATH_ENV = 'SYNC_DATABASE_PATH'
 const DEFAULT_DATABASE_PATH = 'db/sync.sqlite'
 const DATABASE_TABLE = 'tinybase'
-// TinyBase's Persists.MergeableStoreOnly value (const enum cannot be read with verbatimModuleSyntax).
-const MERGEABLE_STORE_ONLY = 2
+// TinyBase declares Persists as a const enum, which cannot be read as a value under verbatimModuleSyntax.
+const MERGEABLE_STORE_ONLY: Persists.MergeableStoreOnly = 2
 
 export interface SyncServerOptions {
 	databasePath?: string

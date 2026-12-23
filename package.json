@@ -104,6 +104,7 @@
 		"#lib/test-utils/dictionary": "./src/lib/test-utils/dictionary.ts",
 		"#lib/test-utils/indexedDb": "./src/lib/test-utils/indexedDb.ts",
 		"#lib/test-utils/services": "./src/lib/test-utils/services.ts",
+		"#lib/test-utils/sync": "./src/lib/test-utils/sync.ts",
 		"#lib/test-utils/uow": "./src/lib/test-utils/uow.ts",
 		"#lib/*": "./src/lib/*"
 	}

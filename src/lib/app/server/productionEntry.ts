@@ -2,11 +2,8 @@ import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import * as productionServer from '#lib/app/server/productionServer'
 
-const DEFAULT_PORT = 3000
-const DEFAULT_HOST = '0.0.0.0'
-
 function readPort(value: string | undefined) {
-	if (!value) return DEFAULT_PORT
+	if (!value) return productionServer.DEFAULT_PRODUCTION_PORT
 	const port = Number(value)
 	if (!Number.isInteger(port) || port < 0 || port > 65535) {
 		throw new Error(`Invalid PORT value: ${value}`)
@@ -44,7 +41,7 @@ async function startProductionEntry() {
 	process.once('SIGTERM', () => shutdown(0))
 
 	const port = readPort(process.env.PORT)
-	const host = process.env.HOST || DEFAULT_HOST
+	const host = process.env.HOST || productionServer.DEFAULT_PRODUCTION_HOST
 	const listeningPort = await server.listen({ port, host })
 	console.log(`Listening on http://${host}:${listeningPort}`)
 }

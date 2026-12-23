@@ -55,8 +55,11 @@ export interface ReadingConnection {
 }
 
 const MERGEABLE_OBJECT_STORE = 'm'
+// Legacy TinyBase IndexedDbPersister stores tables in object store `t` and values in `v`.
 const LEGACY_TABLES_OBJECT_STORE = 't'
-const LEGACY_VALUES_OBJECT_STORE = 'v'
+// Keys TinyBase writes inside mergeable object store `m` for tables and values content.
+const MERGEABLE_CONTENT_TABLES_KEY = 't'
+const MERGEABLE_CONTENT_VALUES_KEY = 'v'
 const LOCAL_READING_DATA_TABLES = ['readers', 'texts', 'text_words', 'words']
 
 async function readObjectStoreEntries(databaseName: string, objectStoreName: string) {
@@ -70,10 +73,23 @@ async function readObjectStoreEntries(databaseName: string, objectStoreName: str
 			resolve(value)
 		}
 
+		const warnReadFailure = (reason: string, error?: unknown) => {
+			console.warn(
+				`Failed to read IndexedDB object store "${objectStoreName}" from "${databaseName}": ${reason}`,
+				...(error === undefined ? [] : [error]),
+			)
+		}
+
 		try {
 			const request = indexedDB.open(databaseName)
-			request.onblocked = () => finish(undefined)
-			request.onerror = () => finish(undefined)
+			request.onblocked = () => {
+				warnReadFailure('open was blocked')
+				finish(undefined)
+			}
+			request.onerror = () => {
+				warnReadFailure('open failed', request.error)
+				finish(undefined)
+			}
 			request.onsuccess = () => {
 				const db = request.result
 				if (settled) {
@@ -97,15 +113,18 @@ async function readObjectStoreEntries(databaseName: string, objectStoreName: str
 						finish(Object.fromEntries(entries.map(({ k, v }) => [k, v])))
 					}
 					transaction.onerror = transaction.onabort = () => {
+						warnReadFailure('transaction failed', transaction.error ?? getAll.error)
 						db.close()
 						finish(undefined)
 					}
-				} catch {
+				} catch (error) {
+					warnReadFailure('read setup threw', error)
 					db.close()
 					finish(undefined)
 				}
 			}
-		} catch {
+		} catch (error) {
+			warnReadFailure('open threw', error)
 			finish(undefined)
 		}
 	})
@@ -114,8 +133,8 @@ async function readObjectStoreEntries(databaseName: string, objectStoreName: str
 function hasPersistedMergeableMetadata(entries: Record<string, unknown> | undefined) {
 	return (
 		entries !== undefined &&
-		(Object.prototype.hasOwnProperty.call(entries, LEGACY_TABLES_OBJECT_STORE) ||
-			Object.prototype.hasOwnProperty.call(entries, LEGACY_VALUES_OBJECT_STORE))
+		(Object.prototype.hasOwnProperty.call(entries, MERGEABLE_CONTENT_TABLES_KEY) ||
+			Object.prototype.hasOwnProperty.call(entries, MERGEABLE_CONTENT_VALUES_KEY))
 	)
 }
 
@@ -195,5 +214,5 @@ export async function hasExistingLocalReadingData() {
 		READING_DATABASE_NAME,
 		MERGEABLE_OBJECT_STORE,
 	)
-	return hasMergeableReadingTables(mergeableEntries?.[LEGACY_TABLES_OBJECT_STORE])
+	return hasMergeableReadingTables(mergeableEntries?.[MERGEABLE_CONTENT_TABLES_KEY])
 }

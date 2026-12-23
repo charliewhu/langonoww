@@ -1,75 +1,24 @@
-import { createServer, type Server } from 'node:http'
-import { mkdtempSync, rmSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createMergeableStore } from 'tinybase'
-import { createWsSynchronizer } from 'tinybase/synchronizers/synchronizer-ws-client'
 import { WebSocket, WebSocketServer } from 'ws'
-import { createSyncServer } from '#lib/app/server/syncServer'
-import type { SyncStatus } from '#lib/services/ports'
 import { createSyncController } from '#lib/adapters/sync/controller'
+import type { SyncStatus } from '#lib/services/ports'
+import { createSyncTestHarness, waitFor } from '#lib/test-utils/sync'
 
-type SyncServerHandle = ReturnType<typeof createSyncServer>
-type Synchronizer = Awaited<ReturnType<typeof createWsSynchronizer>>
 type Controller = ReturnType<typeof createSyncController>
 
-const httpServers: Server[] = []
-const syncServers: SyncServerHandle[] = []
-const synchronizers: Synchronizer[] = []
-const sockets: WebSocket[] = []
-const extraWebSocketServers: WebSocketServer[] = []
-const controllers: Controller[] = []
-const directories: string[] = []
-
-function createDatabasePath() {
-	const directory = mkdtempSync(join(tmpdir(), 'langonoww-controller-'))
-	directories.push(directory)
-	return join(directory, 'sync.sqlite')
-}
-
-async function listen(server: Server, port = 0) {
-	await new Promise<void>((resolve, reject) => {
-		server.once('error', reject)
-		server.listen(port, '127.0.0.1', () => {
-			server.off('error', reject)
-			resolve()
-		})
-	})
-	const address = server.address()
-	if (!address || typeof address === 'string') throw new Error('Expected a TCP address')
-	return address.port
-}
-
-async function startSyncServer(databasePath = createDatabasePath(), port = 0) {
-	const httpServer = createServer((_request, response) => {
-		response.writeHead(404)
-		response.end()
-	})
-	httpServers.push(httpServer)
-	const syncServer = createSyncServer(httpServer, { databasePath })
-	syncServers.push(syncServer)
-	const listeningPort = await listen(httpServer, port)
-	return { databasePath, httpServer, syncServer, port: listeningPort }
-}
-
-async function stopSyncServer(handle: { httpServer: Server; syncServer: SyncServerHandle }) {
-	await handle.syncServer.close()
-	await new Promise<void>((resolve) => handle.httpServer.close(() => resolve()))
-}
-
-async function connectRaw(store: ReturnType<typeof createMergeableStore>, port: number) {
-	const webSocket = new WebSocket(`ws://127.0.0.1:${port}/sync/user/1`)
-	sockets.push(webSocket)
-	const synchronizer = await createWsSynchronizer(store, webSocket)
-	synchronizers.push(synchronizer)
-	await synchronizer.startSync()
-	return synchronizer
-}
-
-function waitFor(assertion: () => void) {
-	return vi.waitFor(assertion, { timeout: 5000, interval: 20 })
-}
+const harness = createSyncTestHarness()
+const {
+	createDatabasePath,
+	createHttpServer,
+	listen,
+	startSyncServer,
+	stopSyncServer,
+	connect,
+	trackWebSocketServer,
+	trackController,
+	cleanup,
+} = harness
 
 function waitForStatus(controller: Controller, status: SyncStatus) {
 	return vi.waitFor(() => expect(controller.getStatus()).toBe(status), {
@@ -95,53 +44,63 @@ function createEventTarget() {
 	}
 }
 
+function createHangingWebSocketClass() {
+	const created: Array<{ closed: boolean; readyState: number }> = []
+	class HangingWebSocket {
+		readyState = 0
+		closed = false
+		#listeners = new Map<string, Set<(event: unknown) => void>>()
+
+		constructor() {
+			created.push(this)
+		}
+
+		addEventListener(type: string, listener: (event: unknown) => void) {
+			const set = this.#listeners.get(type) ?? new Set()
+			set.add(listener)
+			this.#listeners.set(type, set)
+		}
+
+		removeEventListener(type: string, listener: (event: unknown) => void) {
+			this.#listeners.get(type)?.delete(listener)
+		}
+
+		send() {}
+
+		close() {
+			this.closed = true
+			this.readyState = 3
+		}
+	}
+	return { HangingWebSocket, created }
+}
+
 async function reservePort() {
-	const server = createServer()
+	const server = createHttpServer()
 	const port = await listen(server)
-	await new Promise<void>((resolve) => server.close(() => resolve()))
+	await harness.closeHttpServer(server)
 	return port
 }
 
-afterEach(async () => {
-	await Promise.allSettled(controllers.splice(0).map((controller) => controller.destroy()))
-	await Promise.allSettled(synchronizers.splice(0).map((synchronizer) => synchronizer.destroy()))
-	for (const socket of sockets.splice(0)) {
-		if (socket.readyState === WebSocket.OPEN || socket.readyState === WebSocket.CONNECTING) {
-			socket.close()
-		}
-	}
-	for (const syncServer of syncServers.splice(0)) {
-		await syncServer.close().catch(() => {})
-	}
-	for (const webSocketServer of extraWebSocketServers.splice(0)) {
-		for (const client of webSocketServer.clients) client.terminate()
-		await new Promise<void>((resolve) => webSocketServer.close(() => resolve()))
-	}
-	for (const httpServer of httpServers.splice(0)) {
-		if (!httpServer.listening) continue
-		await new Promise<void>((resolve) => httpServer.close(() => resolve()))
-	}
-	for (const directory of directories.splice(0)) {
-		rmSync(directory, { recursive: true, force: true })
-	}
-})
+afterEach(() => cleanup())
 
 describe('sync controller', () => {
 	it('syncs data in both directions and reports syncing then synced', async () => {
 		const { port } = await startSyncServer()
 		const serverStore = createMergeableStore('server-store')
-		await connectRaw(serverStore, port)
+		await connect(serverStore, port, '/sync/user/1')
 
 		const store = createMergeableStore('local-store')
 		store.setRow('texts', 'text-1', { title: 'Hola' })
-		const controller = createSyncController({
-			store,
-			userId: '1',
-			url: `ws://127.0.0.1:${port}/sync/user/1`,
-			WebSocket,
-			retry: { initialDelayMs: 20, maxDelayMs: 50 },
-		})
-		controllers.push(controller)
+		const controller = trackController(
+			createSyncController({
+				store,
+				userId: '1',
+				url: `ws://127.0.0.1:${port}/sync/user/1`,
+				WebSocket,
+				retry: { initialDelayMs: 20, maxDelayMs: 50 },
+			}),
+		)
 		const statuses: SyncStatus[] = []
 		expect(controller.getStatus()).toBe('offline')
 		controller.subscribe(() => statuses.push(controller.getStatus()))
@@ -168,18 +127,19 @@ describe('sync controller', () => {
 	it('reports offline and reconciles local edits after reconnecting', async () => {
 		const { port } = await startSyncServer()
 		const remoteStore = createMergeableStore('remote-store')
-		await connectRaw(remoteStore, port)
+		await connect(remoteStore, port, '/sync/user/1')
 		const onlineTarget = createEventTarget()
 		const store = createMergeableStore('local-store')
-		const controller = createSyncController({
-			store,
-			userId: '1',
-			url: `ws://127.0.0.1:${port}/sync/user/1`,
-			WebSocket,
-			retry: { initialDelayMs: 10, maxDelayMs: 20 },
-			onlineTarget,
-		})
-		controllers.push(controller)
+		const controller = trackController(
+			createSyncController({
+				store,
+				userId: '1',
+				url: `ws://127.0.0.1:${port}/sync/user/1`,
+				WebSocket,
+				retry: { initialDelayMs: 10, maxDelayMs: 20 },
+				onlineTarget,
+			}),
+		)
 		const statuses: SyncStatus[] = []
 		controller.subscribe(() => statuses.push(controller.getStatus()))
 
@@ -207,14 +167,15 @@ describe('sync controller', () => {
 		const port = await reservePort()
 		const databasePath = createDatabasePath()
 		const store = createMergeableStore('local-store')
-		const controller = createSyncController({
-			store,
-			userId: '1',
-			url: `ws://127.0.0.1:${port}/sync/user/1`,
-			WebSocket,
-			retry: { initialDelayMs: 10, maxDelayMs: 30 },
-		})
-		controllers.push(controller)
+		const controller = trackController(
+			createSyncController({
+				store,
+				userId: '1',
+				url: `ws://127.0.0.1:${port}/sync/user/1`,
+				WebSocket,
+				retry: { initialDelayMs: 10, maxDelayMs: 30 },
+			}),
+		)
 		const statuses: SyncStatus[] = []
 		controller.subscribe(() => statuses.push(controller.getStatus()))
 
@@ -229,7 +190,7 @@ describe('sync controller', () => {
 		expect(statuses).toContain('error')
 
 		const freshStore = createMergeableStore('fresh-store')
-		await connectRaw(freshStore, port)
+		await connect(freshStore, port, '/sync/user/1')
 		await waitFor(() => {
 			expect(freshStore.getRow('texts', 'local-text')).toEqual({ title: 'Local' })
 		})
@@ -239,14 +200,15 @@ describe('sync controller', () => {
 		const databasePath = createDatabasePath()
 		const first = await startSyncServer(databasePath)
 		const store = createMergeableStore('local-store')
-		const controller = createSyncController({
-			store,
-			userId: '1',
-			url: `ws://127.0.0.1:${first.port}/sync/user/1`,
-			WebSocket,
-			retry: { initialDelayMs: 10, maxDelayMs: 30 },
-		})
-		controllers.push(controller)
+		const controller = trackController(
+			createSyncController({
+				store,
+				userId: '1',
+				url: `ws://127.0.0.1:${first.port}/sync/user/1`,
+				WebSocket,
+				retry: { initialDelayMs: 10, maxDelayMs: 30 },
+			}),
+		)
 
 		controller.start()
 		await waitForStatus(controller, 'synced')
@@ -260,7 +222,7 @@ describe('sync controller', () => {
 		await waitForStatus(controller, 'synced')
 
 		const freshStore = createMergeableStore('fresh-store')
-		await connectRaw(freshStore, first.port)
+		await connect(freshStore, first.port, '/sync/user/1')
 		await waitFor(() => {
 			expect(freshStore.getRow('texts', 'outage-text')).toEqual({ title: 'Outage' })
 		})
@@ -271,15 +233,16 @@ describe('sync controller', () => {
 		const first = await startSyncServer(databasePath)
 		const onlineTarget = createEventTarget()
 		const store = createMergeableStore('local-store')
-		const controller = createSyncController({
-			store,
-			userId: '1',
-			url: `ws://127.0.0.1:${first.port}/sync/user/1`,
-			WebSocket,
-			retry: { initialDelayMs: 60_000, maxDelayMs: 60_000 },
-			onlineTarget,
-		})
-		controllers.push(controller)
+		const controller = trackController(
+			createSyncController({
+				store,
+				userId: '1',
+				url: `ws://127.0.0.1:${first.port}/sync/user/1`,
+				WebSocket,
+				retry: { initialDelayMs: 60_000, maxDelayMs: 60_000 },
+				onlineTarget,
+			}),
+		)
 
 		controller.start()
 		await waitForStatus(controller, 'synced')
@@ -291,26 +254,118 @@ describe('sync controller', () => {
 		await waitForStatus(controller, 'synced')
 	})
 
-	it('starts offline and retries immediately when the network comes back', async () => {
+	it('starts offline and retries immediately when the network probe comes back online', async () => {
 		const { port } = await startSyncServer()
 		const onlineTarget = createEventTarget()
+		let online = false
 		const store = createMergeableStore('local-store')
-		const controller = createSyncController({
-			store,
-			userId: '1',
-			url: `ws://127.0.0.1:${port}/sync/user/1`,
-			WebSocket,
-			retry: { initialDelayMs: 60_000, maxDelayMs: 60_000 },
-			onlineTarget,
-			isOnline: () => false,
-		})
-		controllers.push(controller)
+		const controller = trackController(
+			createSyncController({
+				store,
+				userId: '1',
+				url: `ws://127.0.0.1:${port}/sync/user/1`,
+				WebSocket,
+				retry: { initialDelayMs: 60_000, maxDelayMs: 60_000 },
+				onlineTarget,
+				isOnline: () => online,
+			}),
+		)
 
 		controller.start()
 		expect(controller.getStatus()).toBe('offline')
 
+		online = true
 		onlineTarget.dispatch('online')
 		await waitForStatus(controller, 'synced')
+	})
+
+	it('stays offline when the online event fires but the network probe still reports offline', async () => {
+		const { port } = await startSyncServer()
+		const onlineTarget = createEventTarget()
+		const createdSockets: WebSocket[] = []
+		class TrackingWebSocket extends WebSocket {
+			constructor(url: string) {
+				super(url)
+				createdSockets.push(this)
+			}
+		}
+		const store = createMergeableStore('local-store')
+		const controller = trackController(
+			createSyncController({
+				store,
+				userId: '1',
+				url: `ws://127.0.0.1:${port}/sync/user/1`,
+				WebSocket: TrackingWebSocket,
+				retry: { initialDelayMs: 60_000, maxDelayMs: 60_000 },
+				onlineTarget,
+				isOnline: () => false,
+			}),
+		)
+
+		controller.start()
+		onlineTarget.dispatch('online')
+		await new Promise((resolve) => setTimeout(resolve, 30))
+
+		expect(controller.getStatus()).toBe('offline')
+		expect(createdSockets).toHaveLength(0)
+	})
+
+	it('retries a hung connecting attempt immediately on the online event', async () => {
+		const onlineTarget = createEventTarget()
+		const { HangingWebSocket, created } = createHangingWebSocketClass()
+		const store = createMergeableStore('local-store')
+		const controller = trackController(
+			createSyncController({
+				store,
+				userId: '1',
+				url: 'ws://127.0.0.1:1/sync/user/1',
+				WebSocket: HangingWebSocket,
+				retry: { initialDelayMs: 60_000, maxDelayMs: 60_000 },
+				onlineTarget,
+			}),
+		)
+
+		controller.start()
+		expect(controller.getStatus()).toBe('syncing')
+		expect(created).toHaveLength(1)
+
+		onlineTarget.dispatch('online')
+
+		expect(created).toHaveLength(2)
+		expect(created[0]?.closed).toBe(true)
+		expect(controller.getStatus()).toBe('syncing')
+	})
+
+	it('retries a hung connecting attempt immediately when a hidden tab becomes visible', async () => {
+		const visibilityTarget = createEventTarget()
+		let visible = true
+		const { HangingWebSocket, created } = createHangingWebSocketClass()
+		const store = createMergeableStore('local-store')
+		const controller = trackController(
+			createSyncController({
+				store,
+				userId: '1',
+				url: 'ws://127.0.0.1:1/sync/user/1',
+				WebSocket: HangingWebSocket,
+				retry: { initialDelayMs: 60_000, maxDelayMs: 60_000 },
+				visibilityTarget,
+				isVisible: () => visible,
+			}),
+		)
+
+		controller.start()
+		expect(created).toHaveLength(1)
+
+		visible = false
+		visibilityTarget.dispatch('visibilitychange')
+		expect(created).toHaveLength(1)
+
+		visible = true
+		visibilityTarget.dispatch('visibilitychange')
+
+		expect(created).toHaveLength(2)
+		expect(created[0]?.closed).toBe(true)
+		expect(controller.getStatus()).toBe('syncing')
 	})
 
 	it('retries immediately when a hidden tab becomes visible', async () => {
@@ -319,16 +374,17 @@ describe('sync controller', () => {
 		const visibilityTarget = createEventTarget()
 		let visible = true
 		const store = createMergeableStore('local-store')
-		const controller = createSyncController({
-			store,
-			userId: '1',
-			url: `ws://127.0.0.1:${first.port}/sync/user/1`,
-			WebSocket,
-			retry: { initialDelayMs: 60_000, maxDelayMs: 60_000 },
-			visibilityTarget,
-			isVisible: () => visible,
-		})
-		controllers.push(controller)
+		const controller = trackController(
+			createSyncController({
+				store,
+				userId: '1',
+				url: `ws://127.0.0.1:${first.port}/sync/user/1`,
+				WebSocket,
+				retry: { initialDelayMs: 60_000, maxDelayMs: 60_000 },
+				visibilityTarget,
+				isVisible: () => visible,
+			}),
+		)
 
 		controller.start()
 		await waitForStatus(controller, 'synced')
@@ -347,14 +403,9 @@ describe('sync controller', () => {
 	})
 
 	it('reports a synchronizer error while keeping local data usable', async () => {
-		const httpServer = createServer((_request, response) => {
-			response.writeHead(404)
-			response.end()
-		})
-		httpServers.push(httpServer)
+		const httpServer = createHttpServer()
 		const port = await listen(httpServer)
-		const silentServer = new WebSocketServer({ noServer: true })
-		extraWebSocketServers.push(silentServer)
+		const silentServer = trackWebSocketServer(new WebSocketServer({ noServer: true }))
 		httpServer.on('upgrade', (request, socket, head) => {
 			silentServer.handleUpgrade(request, socket, head, (webSocket) => {
 				silentServer.emit('connection', webSocket, request)
@@ -362,20 +413,60 @@ describe('sync controller', () => {
 		})
 
 		const store = createMergeableStore('local-store')
-		const controller = createSyncController({
-			store,
-			userId: '1',
-			url: `ws://127.0.0.1:${port}/sync/user/1`,
-			WebSocket,
-			retry: { initialDelayMs: 60_000, maxDelayMs: 60_000 },
-		})
-		controllers.push(controller)
+		const controller = trackController(
+			createSyncController({
+				store,
+				userId: '1',
+				url: `ws://127.0.0.1:${port}/sync/user/1`,
+				WebSocket,
+				retry: { initialDelayMs: 60_000, maxDelayMs: 60_000 },
+			}),
+		)
 
 		controller.start()
 		await waitForStatus(controller, 'error')
 		store.setRow('texts', 'local-text', { title: 'Local' })
 		expect(store.getRow('texts', 'local-text')).toEqual({ title: 'Local' })
 		await waitForStatus(controller, 'error')
+	})
+
+	it('replaces an open attempt in error on immediate retry', async () => {
+		const httpServer = createHttpServer()
+		const port = await listen(httpServer)
+		const silentServer = trackWebSocketServer(new WebSocketServer({ noServer: true }))
+		httpServer.on('upgrade', (request, socket, head) => {
+			silentServer.handleUpgrade(request, socket, head, (webSocket) => {
+				silentServer.emit('connection', webSocket, request)
+			})
+		})
+		const onlineTarget = createEventTarget()
+		const createdSockets: WebSocket[] = []
+		class TrackingWebSocket extends WebSocket {
+			constructor(url: string) {
+				super(url)
+				createdSockets.push(this)
+			}
+		}
+
+		const store = createMergeableStore('local-store')
+		const controller = trackController(
+			createSyncController({
+				store,
+				userId: '1',
+				url: `ws://127.0.0.1:${port}/sync/user/1`,
+				WebSocket: TrackingWebSocket,
+				retry: { initialDelayMs: 60_000, maxDelayMs: 60_000 },
+				onlineTarget,
+			}),
+		)
+
+		controller.start()
+		await waitForStatus(controller, 'error')
+		expect(createdSockets).toHaveLength(1)
+
+		onlineTarget.dispatch('online')
+		await waitFor(() => expect(createdSockets).toHaveLength(2))
+		await waitFor(() => expect(createdSockets[0]?.readyState).not.toBe(WebSocket.OPEN))
 	})
 
 	it('stops retrying after the configured attempt limit', async () => {
@@ -388,14 +479,15 @@ describe('sync controller', () => {
 			}
 		}
 		const store = createMergeableStore('local-store')
-		const controller = createSyncController({
-			store,
-			userId: '1',
-			url: `ws://127.0.0.1:${port}/sync/user/1`,
-			WebSocket: TrackingWebSocket,
-			retry: { initialDelayMs: 5, maxDelayMs: 5, maxAttempts: 2 },
-		})
-		controllers.push(controller)
+		const controller = trackController(
+			createSyncController({
+				store,
+				userId: '1',
+				url: `ws://127.0.0.1:${port}/sync/user/1`,
+				WebSocket: TrackingWebSocket,
+				retry: { initialDelayMs: 5, maxDelayMs: 5, maxAttempts: 2 },
+			}),
+		)
 
 		controller.start()
 		await waitForStatus(controller, 'error')
@@ -415,14 +507,15 @@ describe('sync controller', () => {
 		}
 
 		const store = createMergeableStore('local-store')
-		const controller = createSyncController({
-			store,
-			userId: '1',
-			url: `ws://127.0.0.1:${port}/sync/user/1`,
-			WebSocket: TrackingWebSocket,
-			retry: { initialDelayMs: 5, maxDelayMs: 10 },
-		})
-		controllers.push(controller)
+		const controller = trackController(
+			createSyncController({
+				store,
+				userId: '1',
+				url: `ws://127.0.0.1:${port}/sync/user/1`,
+				WebSocket: TrackingWebSocket,
+				retry: { initialDelayMs: 5, maxDelayMs: 10 },
+			}),
+		)
 		const statuses: SyncStatus[] = []
 		controller.subscribe(() => statuses.push(controller.getStatus()))
 
@@ -438,14 +531,15 @@ describe('sync controller', () => {
 		expect(statuses.length).toBe(statusCountAfterStop)
 
 		const { port: livePort } = await startSyncServer()
-		const liveController = createSyncController({
-			store,
-			userId: '1',
-			url: `ws://127.0.0.1:${livePort}/sync/user/1`,
-			WebSocket: TrackingWebSocket,
-			retry: { initialDelayMs: 5, maxDelayMs: 10 },
-		})
-		controllers.push(liveController)
+		const liveController = trackController(
+			createSyncController({
+				store,
+				userId: '1',
+				url: `ws://127.0.0.1:${livePort}/sync/user/1`,
+				WebSocket: TrackingWebSocket,
+				retry: { initialDelayMs: 5, maxDelayMs: 10 },
+			}),
+		)
 		liveController.start()
 		await waitForStatus(liveController, 'synced')
 		const liveSocket = createdSockets.at(-1)!

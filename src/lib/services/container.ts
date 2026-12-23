@@ -22,7 +22,7 @@ export function createServices({
 		text: text.createTextService(uow, user),
 		word: word.createWordService(uow, user),
 		dictionary: dictionary.createDictionaryService(dictionaries),
-		sync: sync.createSyncService(syncStatus),
+		sync: syncStatus ?? sync.createStaticSyncStatus(),
 	}
 }
 

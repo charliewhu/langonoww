@@ -1,4 +1,4 @@
-import type { ISyncStatus, SyncStatus } from '#lib/services/ports'
+import type { SyncStatus } from '#lib/services/ports'
 
 export function createStaticSyncStatus(initialStatus: SyncStatus = 'offline') {
 	const status = initialStatus
@@ -12,12 +12,5 @@ export function createStaticSyncStatus(initialStatus: SyncStatus = 'offline') {
 				listeners.delete(listener)
 			}
 		},
-	}
-}
-
-export function createSyncService(sync: ISyncStatus = createStaticSyncStatus()) {
-	return {
-		getStatus: () => sync.getStatus(),
-		subscribe: (listener: () => void) => sync.subscribe(listener),
 	}
 }

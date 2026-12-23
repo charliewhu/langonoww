@@ -141,6 +141,10 @@ export function createSyncController({
 		for (const listener of [...listeners]) listener()
 	}
 
+	function isActiveAttempt(current: Attempt) {
+		return !current.disposed && current === attempt
+	}
+
 	function deriveStatus() {
 		if (!started) return 'offline'
 		if (!online) return 'offline'
@@ -218,7 +222,7 @@ export function createSyncController({
 	}
 
 	function failAttempt(current: Attempt) {
-		if (current.disposed || current !== attempt) return
+		if (!isActiveAttempt(current)) return
 		attempt = undefined
 		void disposeAttempt(current)
 		if (!started || destroyed) {
@@ -245,22 +249,22 @@ export function createSyncController({
 				1,
 				undefined,
 				() => {
-					if (current.disposed || current !== attempt) return
+					if (!isActiveAttempt(current)) return
 					if (!current.syncError) return
 					current.syncError = false
 					recompute()
 				},
 				() => {
-					if (current.disposed || current !== attempt) return
+					if (!isActiveAttempt(current)) return
 					current.syncError = true
 					recompute()
 				},
 			)
 		} catch {
-			if (!current.disposed && current === attempt) failAttempt(current)
+			if (isActiveAttempt(current)) failAttempt(current)
 			return
 		}
-		if (current.disposed || current !== attempt) {
+		if (!isActiveAttempt(current)) {
 			try {
 				await synchronizer.destroy()
 			} catch {
@@ -270,7 +274,7 @@ export function createSyncController({
 		}
 		current.synchronizer = synchronizer
 		current.statusListenerId = synchronizer.addStatusListener((_persister, persisterStatus) => {
-			if (current.disposed || current !== attempt) return
+			if (!isActiveAttempt(current)) return
 			current.syncTransferring = persisterStatus !== IDLE_PERSISTER_STATUS
 			recompute()
 		})
@@ -279,10 +283,10 @@ export function createSyncController({
 		try {
 			await synchronizer.startSync()
 		} catch {
-			if (!current.disposed && current === attempt) failAttempt(current)
+			if (isActiveAttempt(current)) failAttempt(current)
 			return
 		}
-		if (current.disposed || current !== attempt) return
+		if (!isActiveAttempt(current)) return
 		current.syncReady = true
 		current.syncTransferring = synchronizer.getStatus() !== IDLE_PERSISTER_STATUS
 		if (!current.syncError) {
@@ -327,7 +331,7 @@ export function createSyncController({
 		attempt = current
 
 		const onOpen = () => {
-			if (current.disposed || current !== attempt) return
+			if (!isActiveAttempt(current)) return
 			current.phase = 'open'
 			current.syncTransferring = true
 			recompute()
@@ -357,12 +361,11 @@ export function createSyncController({
 			recompute()
 			return
 		}
-		if (attempt?.phase === 'connecting') return
-		if (attempt?.phase === 'open' && deriveStatus() === 'synced') return
+		const current = attempt
+		if (current && current.phase === 'open' && deriveStatus() !== 'error') return
 		clearRetryTimer()
 		retryAttempt = 0
 		hasFailed = false
-		const current = attempt
 		attempt = undefined
 		if (current) void disposeAttempt(current)
 		connect()
@@ -370,6 +373,10 @@ export function createSyncController({
 
 	function handleOnline() {
 		if (!started || destroyed) return
+		if (!isOnline()) {
+			handleOffline()
+			return
+		}
 		online = true
 		retryNow()
 	}
