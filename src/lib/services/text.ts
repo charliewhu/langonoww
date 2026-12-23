@@ -43,11 +43,11 @@ export function buildTextCompletionSummary(text: domain.Text) {
 	}
 }
 
-export function createTextService(uow: IUnitOfWork) {
-	const readers = reader.createReaderService(uow)
+export function createTextService(uow: IUnitOfWork, user: domain.User) {
+	const readers = reader.createReaderService(uow, user)
 
-	async function getText(readerId: string, id: string) {
-		const currentReader = readers.getReader(readerId)
+	async function getText(language: domain.Language, id: string) {
+		const currentReader = readers.getReader(language)
 
 		return currentReader?.texts.find((t) => t.id === id)
 	}
@@ -55,16 +55,16 @@ export function createTextService(uow: IUnitOfWork) {
 	return {
 		getText,
 
-		async getTextCompletionSummary(readerId: string, id: string) {
-			const text = await getText(readerId, id)
+		async getTextCompletionSummary(language: domain.Language, id: string) {
+			const text = await getText(language, id)
 			if (!text) return undefined
 
 			return buildTextCompletionSummary(text)
 		},
 
-		async completeText(readerId: string, id: string) {
+		async completeText(language: domain.Language, id: string) {
 			return uow.execute(async (uow) => {
-				const currentReader = reader.getRequiredReader(uow, readerId)
+				const currentReader = reader.getRequiredReader(uow, user, language)
 
 				const text = currentReader.texts.find((t) => t.id === id)
 				if (!text) throw new errors.NotFoundError('Text')
@@ -77,9 +77,9 @@ export function createTextService(uow: IUnitOfWork) {
 			})
 		},
 
-		async createText(id: string, payload: Parameters<domain.Reader['addText']>[0]) {
+		async createText(language: domain.Language, payload: Parameters<domain.Reader['addText']>[0]) {
 			const text = await uow.execute(async (uow) => {
-				const currentReader = reader.getRequiredReader(uow, id)
+				const currentReader = reader.getOrCreateReader(uow, user, language)
 
 				const text = currentReader.addText(payload)
 

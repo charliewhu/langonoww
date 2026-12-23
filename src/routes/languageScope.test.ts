@@ -8,13 +8,12 @@ describe('languageScope', () => {
 		const spanish = languageScope('es')
 		expect(spanish.language).toBe(DEFAULT_LANGUAGE)
 		expect(spanish.languageCode).toEqual('es')
-		expect(spanish.readerId).toEqual('1:es')
+		expect(Object.keys(spanish).sort()).toEqual(['language', 'languageCode'])
 
 		const italian = languageScope('it')
 		expect(italian.language).toEqual(expect.objectContaining({ code: 'it', name: 'Italian' }))
 		expect(italian.language).toBeInstanceOf(Language)
 		expect(italian.languageCode).toEqual('it')
-		expect(italian.readerId).toEqual('1:it')
 	})
 
 	it('falls back to the default Language for unknown or missing route codes', () => {

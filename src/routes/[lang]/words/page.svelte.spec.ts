@@ -4,8 +4,12 @@ import { render } from 'vitest-browser-svelte'
 import { flushSync } from 'svelte'
 
 import Page from './+page.svelte'
+import { Language } from '#lib/domain'
 import TestRuntime from '#lib/test-utils/TestRuntime.svelte'
 import type { Services } from '#lib/services'
+
+const spanish = new Language({ code: 'es', name: 'Spanish' })
+const italian = new Language({ code: 'it', name: 'Italian' })
 
 const mockPageParams = vi.hoisted(() => {
 	return {
@@ -42,12 +46,12 @@ describe('words list', () => {
 				component: Page,
 				setup: async (provided: Services) => {
 					services = provided
-					const text = await provided.text.createText('1:es', {
+					const text = await provided.text.createText(spanish, {
 						title: 'hola',
 						content: 'hola amigo',
 					})
 					const amigo = text.words.find((word) => word.name === 'amigo')!.word!
-					await provided.word.markWordKnown('1:es', amigo.id)
+					await provided.word.markWordKnown(spanish, amigo.id)
 					resolveReady()
 				},
 			},
@@ -62,8 +66,8 @@ describe('words list', () => {
 			.element(pageTest.getByTestId('word-row').filter({ hasText: 'hola - ' }))
 			.toHaveTextContent('hola - unknown - seen 0 times')
 
-		const amigo = (await services.word.getWords('1:es')).find((word) => word.name === 'amigo')!
-		await services.word.markWordDifficult('1:es', amigo.id)
+		const amigo = (await services.word.getWords(spanish)).find((word) => word.name === 'amigo')!
+		await services.word.markWordDifficult(spanish, amigo.id)
 		flushSync()
 
 		await expect
@@ -84,13 +88,13 @@ describe('words list', () => {
 				component: Page,
 				setup: async (provided: Services) => {
 					services = provided
-					const text = await provided.text.createText('1:it', {
+					const text = await provided.text.createText(italian, {
 						title: 'ciao',
 						content: 'ciao amico',
 					})
 					const amico = text.words.find((word) => word.name === 'amico')!.word!
-					await provided.word.markWordKnown('1:it', amico.id)
-					await provided.text.createText('1:es', {
+					await provided.word.markWordKnown(italian, amico.id)
+					await provided.text.createText(spanish, {
 						title: 'hola',
 						content: 'hola',
 					})

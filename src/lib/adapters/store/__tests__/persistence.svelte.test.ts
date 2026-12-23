@@ -10,6 +10,7 @@ import type { DictionarySeed } from '#lib/adapters/dictionary/conversion'
 import { testReadingDefaults } from '#lib/test-utils/uow'
 import { createTestUow } from '#lib/test-utils/uow'
 import { createTextService, createWordService } from '#lib/services'
+import { Language } from '#lib/domain'
 import {
 	createItalianDictionarySeed,
 	createSpanishDictionarySeed,
@@ -67,6 +68,8 @@ function seedRawTables(databaseName: string, tables: RawTables) {
 function cloneTables(tables: unknown) {
 	return JSON.parse(JSON.stringify(tables)) as unknown
 }
+
+const spanish = new Language({ code: 'es', name: 'Spanish' })
 
 const readingTables: RawTables = {
 	users: { '1': { id: '1' } },
@@ -195,11 +198,14 @@ describe('persisted reading store', () => {
 			return originalPut.apply(this, args as never)
 		})
 
-		const text = await createTextService(uow).createText('1:es', {
+		const text = await createTextService(uow, testReadingDefaults.user).createText(spanish, {
 			title: 'Hola',
 			content: 'hola amigo',
 		})
-		await createWordService(uow).markWordKnown('1:es', text.words[0].word!.id)
+		await createWordService(uow, testReadingDefaults.user).markWordKnown(
+			spanish,
+			text.words[0].word!.id,
+		)
 
 		expect(put).toHaveBeenCalled()
 		expect(new Set(writtenDatabases)).toEqual(new Set([readingDb]))

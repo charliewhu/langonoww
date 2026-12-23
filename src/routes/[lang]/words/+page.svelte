@@ -5,9 +5,8 @@
 
 	const services = context.getServices()
 	let scope = $derived(languageScope.languageScope(page.params.lang))
-	let readerId = $derived(scope.readerId)
-	let reader = $derived(services.reader.getReader(readerId))
-	let words = $derived(await services.word.getWords(readerId))
+	let reader = $derived(services.reader.getReader(scope.language))
+	let words = $derived(await services.word.getWords(scope.language))
 </script>
 
 <h1 class="mb-4 text-3xl font-bold">Words</h1>

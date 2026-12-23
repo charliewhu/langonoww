@@ -47,7 +47,11 @@
 			transaction: tinybaseTransaction.createTinybaseTransaction(store),
 			readers,
 		})
-		const appServices = services.createServices({ uow, dictionaries })
+		const appServices = services.createServices({
+			user: testReadingDefaults.user,
+			uow,
+			dictionaries,
+		})
 		context.setServices(appServices)
 		return setup ? Promise.resolve(setup(appServices)) : undefined
 	})

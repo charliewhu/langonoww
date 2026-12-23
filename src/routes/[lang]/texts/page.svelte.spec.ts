@@ -4,8 +4,13 @@ import { render } from 'vitest-browser-svelte'
 import { flushSync } from 'svelte'
 
 import Page from './+page.svelte'
+import { createReadingStoreWithSchema, type ReadingStore } from '#lib/adapters/reading/schema'
+import { Language } from '#lib/domain'
 import TestRuntime from '#lib/test-utils/TestRuntime.svelte'
 import type { Services } from '#lib/services'
+
+const spanish = new Language({ code: 'es', name: 'Spanish' })
+const italian = new Language({ code: 'it', name: 'Italian' })
 
 const mockPageParams = vi.hoisted(() => {
 	return {
@@ -30,7 +35,10 @@ describe('texts list', () => {
 		mockPageParams.lang = 'es'
 	})
 
-	async function renderTextsPage(setup?: (services: Services) => Promise<void>) {
+	async function renderTextsPage(
+		setup?: (services: Services) => Promise<void>,
+		{ store }: { store?: ReadingStore } = {},
+	) {
 		let services: Services | undefined
 		let resolveReady!: () => void
 		let rejectReady!: (error: unknown) => void
@@ -42,6 +50,7 @@ describe('texts list', () => {
 		render(TestRuntime, {
 			props: {
 				component: Page,
+				store,
 				setup: async (providedServices: Services) => {
 					services = providedServices
 					try {
@@ -61,11 +70,11 @@ describe('texts list', () => {
 
 	it('shows each text title with its unfamiliar count and percentage, updating live', async () => {
 		const { services } = await renderTextsPage(async (services) => {
-			await services.text.createText('1:es', {
+			await services.text.createText(spanish, {
 				title: 'hola',
 				content: 'hola amigo como estas',
 			})
-			await services.text.createText('1:es', { title: 'adios', content: 'adios mi amor' })
+			await services.text.createText(spanish, { title: 'adios', content: 'adios mi amor' })
 		})
 
 		await expect.element(pageTest.getByRole('link', { name: 'hola' })).toBeVisible()
@@ -73,18 +82,30 @@ describe('texts list', () => {
 		await expect.element(pageTest.getByText('4 unfamiliar · 100%')).toBeVisible()
 		await expect.element(pageTest.getByText('3 unfamiliar · 100%')).toBeVisible()
 
-		const holaWord = (await services.word.getWords('1:es')).find((word) => word.name === 'hola')!
-		await services.word.markWordKnown('1:es', holaWord.id)
+		const holaWord = (await services.word.getWords(spanish)).find((word) => word.name === 'hola')!
+		await services.word.markWordKnown(spanish, holaWord.id)
 		flushSync()
 
 		await expect.element(pageTest.getByText('3 unfamiliar · 75%')).toBeVisible()
 		await expect.element(pageTest.getByText('3 unfamiliar · 100%')).toBeVisible()
 	})
 
+	it('shows a loading state while the Reader does not exist yet', async () => {
+		const store = createReadingStoreWithSchema()
+		await renderTextsPage(
+			async () => {
+				store.delRow('readers', '1:es')
+			},
+			{ store },
+		)
+
+		await expect.element(pageTest.getByText('Loading texts...')).toBeVisible()
+	})
+
 	it('links stay within the current Language section', async () => {
 		let textId = ''
 		await renderTextsPage(async (services) => {
-			const text = await services.text.createText('1:es', { title: 'hola', content: 'hola' })
+			const text = await services.text.createText(spanish, { title: 'hola', content: 'hola' })
 			textId = text.id
 		})
 
@@ -101,17 +122,17 @@ describe('texts list', () => {
 		const lastCompletedAt = Date.parse('2026-01-03T12:00:00.000Z')
 
 		await renderTextsPage(async (services) => {
-			const completed = await services.text.createText('1:es', {
+			const completed = await services.text.createText(spanish, {
 				title: 'completed',
 				content: 'hola',
 			})
-			await services.text.createText('1:es', { title: 'open', content: 'adios' })
+			await services.text.createText(spanish, { title: 'open', content: 'adios' })
 			const now = vi.spyOn(Date, 'now')
 			try {
 				now.mockReturnValue(firstCompletedAt)
-				await services.text.completeText('1:es', completed.id)
+				await services.text.completeText(spanish, completed.id)
 				now.mockReturnValue(lastCompletedAt)
-				await services.text.completeText('1:es', completed.id)
+				await services.text.completeText(spanish, completed.id)
 			} finally {
 				now.mockRestore()
 			}
@@ -130,19 +151,19 @@ describe('texts list', () => {
 	it('keeps a Completed text marked completed while its unfamiliar stats update after word changes', async () => {
 		const completedAt = Date.parse('2026-01-03T12:00:00.000Z')
 		await renderTextsPage(async (services) => {
-			const text = await services.text.createText('1:es', {
+			const text = await services.text.createText(spanish, {
 				title: 'title',
 				content: 'new content',
 			})
 			const now = vi.spyOn(Date, 'now')
 			try {
 				now.mockReturnValue(completedAt)
-				await services.text.completeText('1:es', text.id)
+				await services.text.completeText(spanish, text.id)
 			} finally {
 				now.mockRestore()
 			}
-			const word = (await services.word.getWords('1:es')).find((word) => word.name === 'new')!
-			await services.word.markWordDifficult('1:es', word.id)
+			const word = (await services.word.getWords(spanish)).find((word) => word.name === 'new')!
+			await services.word.markWordDifficult(spanish, word.id)
 		})
 
 		const row = pageTest.getByRole('listitem').filter({ hasText: 'title' })
@@ -156,12 +177,12 @@ describe('texts list', () => {
 		mockPageParams.lang = 'it'
 		let italianTextId = ''
 		await renderTextsPage(async (services) => {
-			const italian = await services.text.createText('1:it', {
+			const italianText = await services.text.createText(italian, {
 				title: 'ciao',
 				content: 'ciao amico',
 			})
-			italianTextId = italian.id
-			await services.text.createText('1:es', { title: 'hola', content: 'hola' })
+			italianTextId = italianText.id
+			await services.text.createText(spanish, { title: 'hola', content: 'hola' })
 		})
 
 		await expect

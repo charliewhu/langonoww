@@ -16,16 +16,16 @@
 
 	let scope = $derived(languageScope.languageScope(page.params.lang))
 	let languageCode = $derived(scope.languageCode)
-	let readerId = $derived(scope.readerId)
 	let pathname = $derived(page.url.pathname)
 	let menuOpen = $state(false)
 
 	$effect(() => {
 		void services.dictionary.ensureLoaded(scope.language).catch(() => {})
+		void services.reader.ensureReader(scope.language).catch(() => {})
 	})
 
-	let knownWordsCount = $derived(services.word.getKnownWordsCount(readerId))
-	let difficultWordsCount = $derived(services.word.getDifficultWordsCount(readerId))
+	let knownWordsCount = $derived(services.word.getKnownWordsCount(scope.language))
+	let difficultWordsCount = $derived(services.word.getDifficultWordsCount(scope.language))
 
 	function languageHref(targetLanguageCode: string) {
 		return languageNavigation.languageHref({

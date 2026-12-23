@@ -114,8 +114,8 @@ describe('composition bootstrap', () => {
 			expect.arrayContaining(['it:uomo:n']),
 		)
 
-		expect(await services.word.getWords('1:es')).toEqual([])
-		expect(await services.word.getWords('1:it')).toEqual([])
+		expect(await services.word.getWords(spanish)).toEqual([])
+		expect(await services.word.getWords(italian)).toEqual([])
 	})
 
 	it('records a Dictionary load failure on the Language status without failing boot', async () => {

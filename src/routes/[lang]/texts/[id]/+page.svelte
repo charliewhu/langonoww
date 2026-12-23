@@ -13,13 +13,12 @@
 	let languageCode = $derived(scope.languageCode)
 	let language = $derived(scope.language)
 	let id = $derived(page.params.id!)
-	let readerId = $derived(scope.readerId)
 
-	let reader = $derived(service.reader.getReader(readerId))
-	let text = $derived(await service.text.getText(readerId, id))
+	let reader = $derived(service.reader.getReader(language))
+	let text = $derived(await service.text.getText(language, id))
 
 	async function complete() {
-		await service.text.completeText(readerId, id)
+		await service.text.completeText(language, id)
 		await goto(resolve('/[lang]/texts/[id]/completed', { lang: languageCode, id }))
 	}
 
@@ -83,7 +82,7 @@
 					</div>
 					<button
 						class={`${buttonStyle} ${statusClasses[word.word!.status]}`}
-						onclick={() => nextStatus[word.word!.status](readerId, word.word!.id)}
+						onclick={() => nextStatus[word.word!.status](language, word.word!.id)}
 					>
 						{word.name}
 					</button>
