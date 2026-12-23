@@ -1,16 +1,22 @@
 import { expect, type Browser, type BrowserContext, type Page } from '@playwright/test'
 import { createBdd, test as base } from 'playwright-bdd'
+import { createProductionServer } from './productionServer'
+
+type ProductionServer = Awaited<ReturnType<typeof createProductionServer>>
 
 type SyncWorld = {
 	browser: Browser
 	freshContext?: BrowserContext
 	freshPage?: Page
+	production?: ProductionServer
+	productionTab?: Page
 }
 
 export const test = base.extend<{ syncWorld: SyncWorld }>({
 	syncWorld: async ({ browser }, use) => {
 		const world: SyncWorld = { browser }
 		await use(world)
+		await world.production?.dispose().catch(() => {})
 		await world.freshContext?.close().catch(() => {})
 	},
 })
@@ -229,4 +235,55 @@ Then('the completion summary shows {int} newly known words', async ({ page }, co
 
 Then('the completion summary shows {int}% unfamiliar', async ({ page }, percentage: number) => {
 	await expect(page.getByTestId('summary-unfamiliar')).toHaveText(`${percentage}% unfamiliar`)
+})
+
+function productionFor(world: SyncWorld) {
+	if (!world.production) throw new Error('Production server has not been started')
+	return world.production
+}
+
+Given('the production server is running with a fresh database', async ({ syncWorld }) => {
+	syncWorld.production ??= await createProductionServer()
+	await syncWorld.production.start()
+})
+
+When('I open the production app', async ({ page, syncWorld }) => {
+	const production = productionFor(syncWorld)
+	await goto(page, `${production.url}/es/texts`)
+	await page.evaluate(async () => {
+		await navigator.serviceWorker.ready
+	})
+	await page.waitForFunction(() => navigator.serviceWorker.controller !== null)
+})
+
+When('I stop the production server', async ({ syncWorld }) => {
+	await productionFor(syncWorld).stop()
+})
+
+When('I restart the production server', async ({ syncWorld }) => {
+	await productionFor(syncWorld).restart()
+})
+
+When('I visit {string}', async ({ page, syncWorld }, path: string) => {
+	await goto(page, `${productionFor(syncWorld).url}${path}`)
+})
+
+Then('the Words page is visible', async ({ page }) => {
+	await expect(page.getByRole('heading', { name: 'Words', exact: true })).toBeVisible()
+})
+
+When(
+	'I open a new tab at {string} while the server is stopped',
+	async ({ context, syncWorld }, path: string) => {
+		const tab = await context.newPage()
+		syncWorld.productionTab = tab
+		await goto(tab, `${productionFor(syncWorld).url}${path}`)
+	},
+)
+
+Then('the new tab shows {string}', async ({ syncWorld }, title: string) => {
+	if (!syncWorld.productionTab) throw new Error('Production new tab has not been opened')
+	await expect(
+		syncWorld.productionTab.getByRole('listitem').filter({ hasText: title }),
+	).toBeVisible()
 })
