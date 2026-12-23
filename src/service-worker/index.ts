@@ -3,87 +3,138 @@ import { version } from '$app/env'
 import { immutable, assets } from '$app/manifest'
 import { resolve } from '$app/paths'
 
-// Create a unique cache name for this deployment
-const CACHE = `cache-${version}`
+const CACHE_PREFIX = 'langonoww'
+const SHELL_CACHE = `${CACHE_PREFIX}-shell-${version}`
+const ASSET_CACHE = `${CACHE_PREFIX}-assets-${version}`
+const SEED_CACHE = `${CACHE_PREFIX}-seeds-v1`
+const APP_SHELL = resolve('/offline')
+const NAVIGATION_TIMEOUT_MS = 3000
 
-const APP_SHELL = resolve('/')
+function isDictionarySeedPath(pathname: string) {
+	return pathname.startsWith('/dictionaries/') && pathname.endsWith('.seed')
+}
 
-const ASSETS = [
-	...immutable.map((asset) => resolve(asset.path)), // the app itself
-	...assets.map((asset) => resolve(asset.path)), // everything in `static`
+function toPath(path: string) {
+	return new URL(resolve(path), self.location.origin).pathname
+}
+
+const immutablePaths = [...new Set(immutable.map((asset) => toPath(asset.path)))]
+const staticAssetPaths = [
+	...new Set(
+		assets.map((asset) => toPath(asset.path)).filter((path) => !isDictionarySeedPath(path)),
+	),
 ]
+const precacheAssetPaths = [...new Set([...immutablePaths, ...staticAssetPaths])]
+const APP_ASSET_PATHS = new Set(precacheAssetPaths)
+
+async function fetchAndCache(cache: Cache, request: Request) {
+	const response = await fetch(request)
+	if (response.status === 200) await cache.put(request, response.clone())
+	return response
+}
+
+async function precacheShell() {
+	const cache = await caches.open(SHELL_CACHE)
+	const request = new Request(APP_SHELL, { cache: 'reload' })
+	const response = await fetch(request)
+	if (response.status !== 200) {
+		throw new Error(`Failed to precache app shell ${APP_SHELL}: ${response.status}`)
+	}
+	await cache.put(APP_SHELL, response)
+}
+
+async function precacheAssets() {
+	const cache = await caches.open(ASSET_CACHE)
+	await Promise.allSettled(
+		precacheAssetPaths.map((path) => fetchAndCache(cache, new Request(path))),
+	)
+}
 
 self.addEventListener('install', (event) => {
-	// Create a new cache and add all files to it
-	async function addFilesToCache() {
-		const cache = await caches.open(CACHE)
-		await cache.addAll([...new Set([...ASSETS, APP_SHELL])])
-	}
-
-	event.waitUntil(addFilesToCache())
+	event.waitUntil(Promise.all([precacheShell(), precacheAssets()]).then(() => self.skipWaiting()))
 })
+
+async function activate() {
+	const currentCaches = new Set([SHELL_CACHE, ASSET_CACHE, SEED_CACHE])
+	for (const key of await caches.keys()) {
+		if (currentCaches.has(key)) continue
+		if (key.startsWith(`${CACHE_PREFIX}-`) || key.startsWith('cache-')) {
+			await caches.delete(key)
+		}
+	}
+	await self.clients.claim()
+}
 
 self.addEventListener('activate', (event) => {
-	// Remove previous cached data from disk
-	async function deleteOldCaches() {
-		for (const key of await caches.keys()) {
-			if (key !== CACHE) await caches.delete(key)
-		}
-	}
-
-	event.waitUntil(deleteOldCaches())
+	event.waitUntil(activate())
 })
 
+async function fetchWithTimeout(request: Request, timeoutMs: number) {
+	const controller = new AbortController()
+	const timer = setTimeout(() => controller.abort(), timeoutMs)
+	try {
+		return await fetch(request, { signal: controller.signal })
+	} finally {
+		clearTimeout(timer)
+	}
+}
+
+async function handleNavigation(request: Request) {
+	const cache = await caches.open(SHELL_CACHE)
+	try {
+		const response = await fetchWithTimeout(request, NAVIGATION_TIMEOUT_MS)
+		if (response.status === 200) await cache.put(request, response.clone())
+		return response
+	} catch {
+		const exact = await cache.match(request)
+		if (exact) return exact
+
+		const shell = await cache.match(APP_SHELL)
+		if (shell) return shell
+
+		throw new Error('No cached app shell is available')
+	}
+}
+
+async function cacheFirst(request: Request) {
+	const cache = await caches.open(ASSET_CACHE)
+	const cached = await cache.match(request)
+	if (cached) return cached
+	return fetchAndCache(cache, request)
+}
+
+async function networkFirst(request: Request, cacheName: string) {
+	const cache = await caches.open(cacheName)
+	try {
+		return await fetchAndCache(cache, request)
+	} catch (error) {
+		const cached = await cache.match(request)
+		if (cached) return cached
+		throw error
+	}
+}
+
 self.addEventListener('fetch', (event) => {
-	// ignore POST requests etc
-	if (event.request.method !== 'GET') return
+	const request = event.request
+	if (request.method !== 'GET') return
 
-	async function respond() {
-		const url = new URL(event.request.url)
-		const cache = await caches.open(CACHE)
+	const url = new URL(request.url)
+	if (url.origin !== self.location.origin) return
 
-		// `immutable`/`assets` can always be served from the cache
-		if (ASSETS.includes(url.pathname)) {
-			const response = await cache.match(url.pathname)
-
-			if (response) {
-				return response
-			}
-		}
-
-		// for everything else, try the network first, but
-		// fall back to the cache if we're offline
-		try {
-			const response = await fetch(event.request)
-
-			// if we're offline, fetch can return a value that is not a Response
-			// instead of throwing - and we can't pass this non-Response to respondWith
-			if (!(response instanceof Response)) {
-				throw new Error('invalid response from fetch')
-			}
-
-			if (response.status === 200) {
-				await cache.put(event.request, response.clone())
-			}
-
-			return response
-		} catch (err) {
-			const cached = await cache.match(event.request)
-			if (cached) {
-				return cached
-			}
-
-			// SPA navigation fallback: serve the cached app shell for any route.
-			if (event.request.mode === 'navigate') {
-				const shell = await cache.match(APP_SHELL)
-				if (shell) return shell
-			}
-
-			// if there's no cache, then just error out
-			// as there is nothing we can do to respond to this request
-			throw err
-		}
+	if (request.mode === 'navigate') {
+		event.respondWith(handleNavigation(request))
+		return
 	}
 
-	event.respondWith(respond())
+	if (isDictionarySeedPath(url.pathname)) {
+		event.respondWith(networkFirst(request, SEED_CACHE))
+		return
+	}
+
+	if (APP_ASSET_PATHS.has(url.pathname)) {
+		event.respondWith(cacheFirst(request))
+		return
+	}
+
+	event.respondWith(networkFirst(request, ASSET_CACHE))
 })
