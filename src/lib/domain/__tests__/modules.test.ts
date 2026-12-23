@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { Dictionary, DictionaryEntry } from './dictionary'
-import { Language, Translation } from './dictionary'
-import { Reader, Text, TextWord, User, Word, tokenize } from './reader'
+import { Dictionary, DictionaryEntry } from '../dictionary'
+import { Language, Translation } from '../dictionary'
+import { Reader, Text, TextWord, User, Word, tokenize } from '../reader'
 
 function translation(text: string, partOfSpeech = 'n') {
 	return new Translation({ text, partOfSpeech })

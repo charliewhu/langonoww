@@ -4,7 +4,7 @@ import {
 	convertWiktionaryDictionary,
 	serializeDictionarySeed,
 	type DictionarySource,
-} from './conversion'
+} from '../conversion'
 
 const source: DictionarySource = {
 	repository: 'https://github.com/Vuizur/Wiktionary-Dictionaries',

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { lintRuleLines } from './test-utils/eslint'
+import { lintRuleLines } from '../test-utils/eslint'
 
 const RULE_ID = 'langonoww/no-relative-library-imports'
 
@@ -41,10 +41,12 @@ describe('library relative import ban', () => {
 			"import * as parent from '..'",
 		].join('\n')
 
-		expect(await lintRuleLines('src/lib/domain/reader.test.ts', source, RULE_ID)).toEqual([])
+		expect(await lintRuleLines('src/lib/domain/__tests__/reader.test.ts', source, RULE_ID)).toEqual(
+			[],
+		)
 		expect(
 			await lintRuleLines(
-				'src/lib/adapters/reading/reactiveTables.svelte.test.ts',
+				'src/lib/adapters/reading/__tests__/reactiveTables.svelte.test.ts',
 				source,
 				RULE_ID,
 			),

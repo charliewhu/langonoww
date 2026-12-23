@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { lintRuleLines } from './test-utils/eslint'
+import { lintRuleLines } from '../test-utils/eslint'
 
 const RULE_ID = 'langonoww/no-explicit-function-return-type'
 
@@ -209,7 +209,7 @@ describe('no explicit function return type lint rule', () => {
 	it('applies to tests, scripts and Svelte component scripts', async () => {
 		const source = 'function explicitlyTyped(): number {\n\treturn 1\n}\n'
 
-		expect(await lintRuleLines('src/lib/example.test.ts', source, RULE_ID)).toEqual([1])
+		expect(await lintRuleLines('src/lib/__tests__/example.test.ts', source, RULE_ID)).toEqual([1])
 		expect(await lintRuleLines('scripts/example.ts', source, RULE_ID)).toEqual([1])
 
 		const svelteSource = `<script lang="ts">

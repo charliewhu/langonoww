@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import * as domain from '#lib/domain'
 import { createDictionaryStoreWithSchema, seedDictionary } from '#lib/adapters/dictionary/schema'
-import { createLazyDictionaryRepository } from './lazyDictionaryRepository'
+import { createLazyDictionaryRepository } from '../lazyDictionaryRepository'
 import { createSpanishDictionarySeed } from '#lib/test-utils/dictionary'
 
 const seed = createSpanishDictionarySeed()
