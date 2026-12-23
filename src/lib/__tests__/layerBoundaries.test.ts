@@ -20,6 +20,8 @@ describe('layer import boundaries', () => {
 		const imports = [
 			'#lib/domain/reader',
 			'#lib/domain',
+			'#lib/catalogue/languages',
+			'#lib/dictionary/seed',
 			'#lib/services',
 			'#lib/adapters/reading/readerRepository',
 			'#lib/app/bootstrap',
@@ -30,15 +32,17 @@ describe('layer import boundaries', () => {
 		]
 
 		expect(await restrictedImportLines('src/lib/domain/example.ts', imports)).toEqual([
-			3, 4, 5, 6, 7, 8, 9,
+			3, 4, 5, 6, 7, 8, 9, 10, 11,
 		])
 	})
 
-	it('keeps services free of adapters, app composition, Svelte and TinyBase', async () => {
+	it('keeps services free of adapters, app composition, catalogue, Svelte and TinyBase', async () => {
 		const imports = [
 			'#lib/domain',
 			'#lib/services/ports',
 			'#lib/services/reader',
+			'#lib/catalogue/languages',
+			'#lib/dictionary/seed',
 			'#lib/adapters/unitOfWork',
 			'#lib/app/bootstrap',
 			'#lib/adapters/dictionary/seed',
@@ -48,17 +52,19 @@ describe('layer import boundaries', () => {
 		]
 
 		expect(await restrictedImportLines('src/lib/services/example.ts', imports)).toEqual([
-			4, 5, 6, 7, 8, 9,
+			4, 5, 6, 7, 8, 9, 10, 11,
 		])
 	})
 
-	it('keeps adapters free of app, the services index and service internals beyond contracts', async () => {
+	it('keeps adapters free of app, the services index, catalogue and service internals beyond contracts', async () => {
 		const imports = [
 			'#lib/domain',
 			'#lib/services/ports',
 			'#lib/services/container',
 			'#lib/adapters/reading/schema',
 			'#lib/adapters/unitOfWork',
+			'#lib/catalogue/languages',
+			'#lib/dictionary/seed',
 			'#lib/app/bootstrap',
 			'#lib/adapters/dictionary/conversion',
 			'#lib/services',
@@ -66,22 +72,45 @@ describe('layer import boundaries', () => {
 		]
 
 		expect(await restrictedImportLines('src/lib/adapters/reading/example.ts', imports)).toEqual([
-			3, 6, 8, 9,
+			3, 6, 7, 8, 10, 11,
 		])
 	})
 
-	it('keeps routes free of adapters, test helpers and app wiring other than services context', async () => {
+	it('keeps catalogue free of other layers, Svelte and TinyBase', async () => {
+		const imports = [
+			'#lib/domain',
+			'#lib/catalogue/languages',
+			'#lib/dictionary/seed',
+			'#lib/services',
+			'#lib/adapters/reading/schema',
+			'#lib/app/bootstrap',
+			'#lib/test-utils/dictionary',
+			'svelte',
+			'tinybase',
+		]
+
+		expect(await restrictedImportLines('src/lib/catalogue/example.ts', imports)).toEqual([
+			3, 4, 5, 6, 7, 8, 9,
+		])
+	})
+
+	it('keeps routes free of adapters, test helpers, removed layers and app wiring other than services context', async () => {
 		const imports = [
 			'#lib/services',
 			'#lib/app/context',
+			'#lib/catalogue/languages',
 			'#lib/adapters/reading/readerRepository',
 			'#lib/app/bootstrap',
+			'#lib/app/session',
+			'#lib/catalogue/manifest.json',
+			'#lib/dictionary/seed',
 			'#lib/test-utils/TestRuntime.svelte',
 			'tinybase',
-			'#lib/catalogue/languages',
 		]
 
-		expect(await restrictedImportLines('src/routes/example.ts', imports)).toEqual([3, 4, 5, 6])
+		expect(await restrictedImportLines('src/routes/example.ts', imports)).toEqual([
+			4, 5, 6, 7, 8, 9, 10,
+		])
 	})
 
 	it('allows app composition to wire adapters and services but not test utilities', async () => {

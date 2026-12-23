@@ -13,7 +13,7 @@ The generated Language manifest `src/lib/catalogue/manifest.json` declares the d
 | Spanish  | `es` | `static/dictionaries/es.seed` | `3`          |
 | Italian  | `it` | `static/dictionaries/it.seed` | `1`          |
 
-Spanish starts at version `3` so TinyBase stores that already hold the legacy version `2` Spanish Dictionary reseed it on next boot; Italian starts at version `1`. Versions live in the manifest entries, and artifact tests iterate every manifest entry to assert that each checked-in seed's `language` and `version` match its entry. When a fetched seed's Language or version differs from the manifest entry, the dictionary store rejects it before seeding.
+Spanish starts at version `3` so TinyBase stores that already hold the legacy version `2` Spanish Dictionary reseed it lazily when that Language is next opened; Italian starts at version `1`. Dictionary loading never happens at boot, only when a Language's store is first requested or its stored version is stale. Versions live in the manifest entries, and artifact tests iterate every manifest entry to assert that each checked-in seed's `language` and `version` match its entry. When a fetched seed's Language or version differs from the manifest entry, the dictionary store rejects it before seeding.
 
 Current artifacts contain roughly 28 MB (Spanish: 105,623 entries, 97,956 headwords, 1,019,596 forms) and 30 MB (Italian: 119,984 entries, 113,616 headwords, 1,004,544 forms) of compact JSON.
 

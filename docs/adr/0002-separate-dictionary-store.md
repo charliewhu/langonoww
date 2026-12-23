@@ -20,5 +20,5 @@ Implementation constraints and gotchas: [docs/tinybase.md](../tinybase.md).
 ## Trade-offs
 
 - Per-Language databases add an open/version check per visited Language, but a refresh only loads and hydrates the Language currently displayed instead of every supported Dictionary. The reading shell renders first and Dictionary loading continues in the background.
-- Manual Dictionary persistence means dictionary changes must go through an explicit save after reseeding; this is intentional because the Dictionary is seed-owned and otherwise immutable at runtime, and it avoids rewriting the whole Dictionary on boot.
+- Manual Dictionary persistence means dictionary changes must go through an explicit save after reseeding; this is intentional because the Dictionary is seed-owned and otherwise immutable at runtime, and it avoids rewriting the whole Dictionary whenever a Language is reopened or loaded.
 - A returning Reader on an unvisited Language or after a seed-version change still waits for that Language's Dictionary store to load before tooltips resolve; the UI shows a loading translation state meanwhile rather than blocking the whole page.

@@ -2,6 +2,8 @@
 
 _Status: proposed from #90 design session. Do not implement the refactor in #90; migration tickets below carry the work._
 
+_Historical snapshot: the inventory and file paths below record the pre-refactor state at #90. Later issues (#98–#103 and #141–#148) moved library tests into sibling `__tests__/` directories, removed the separate dictionary layer, introduced the manifest catalogue, session boot and adapter-owned Unit of Work, and removed boot-time defaults and legacy migration. Use [docs/architecture.md](../architecture.md), [docs/tinybase.md](../tinybase.md) and `.cursor/rules/testing.mdc` for the current layout; do not treat the paths below as current files._
+
 ## Why
 
 Each new feature currently touches many test files across domain, services, adapters, browser specs and e2e. The hexagonal refactor review also found service tests passing against mocks while the real TinyBase repository threw on a missing Reader — a contract divergence. The target is fewer, clearer seams: all business behaviour is verified once through Services over real in-memory adapters, adapters verify plumbing only, UI behaviour lives in route page specs, and e2e keeps a small set of critical cross-layer journeys.
