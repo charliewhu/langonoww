@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import * as domain from '#lib/domain'
 import * as readingSchema from '#lib/adapters/reading/schema'
+import * as dictionarySchema from '#lib/adapters/dictionary/schema'
 import type * as syncController from '#lib/adapters/sync/controller'
 import { bootstrap } from '#lib/app/bootstrap'
 import type { SyncStatus } from '#lib/services/ports'
@@ -199,6 +200,96 @@ describe('composition bootstrap', () => {
 		)
 		expect(services.dictionary.getStatus(spanish)).toEqual('error')
 		expect(services.dictionary.getDictionary(spanish)).toBeUndefined()
+	})
+
+	it('retries a failed Dictionary load on a later ensureLoaded and notifies recovery', async () => {
+		const readingDb = trackDatabase('bootstrap-reading')
+		const dictionaryDb = trackDatabase('bootstrap-dictionary-es')
+		const spanishSeed = createSpanishDictionarySeed({ version: 3 })
+		const loadSpanishSeed = vi
+			.fn()
+			.mockRejectedValueOnce(new Error('Failed to fetch'))
+			.mockResolvedValueOnce(spanishSeed)
+		const { services } = await bootstrap({
+			...routeConfig,
+			readingDatabaseName: readingDb,
+			dictionaryDatabaseNameFor: () => dictionaryDb,
+			dictionarySeeds: [{ language: 'es', version: 3, loadSeed: loadSpanishSeed }],
+			sync: false,
+		})
+		const spanish = new domain.Language({ code: 'es', name: 'Spanish' })
+		const statuses: string[] = []
+		services.dictionary.subscribe(() => statuses.push(services.dictionary.getStatus(spanish)))
+
+		await expect(services.dictionary.ensureLoaded(spanish)).rejects.toThrow('Failed to fetch')
+		expect(services.dictionary.getStatus(spanish)).toEqual('error')
+		expect(services.dictionary.getDictionary(spanish)).toBeUndefined()
+
+		await services.dictionary.ensureLoaded(spanish)
+		expect(loadSpanishSeed).toHaveBeenCalledTimes(2)
+		expect(services.dictionary.getStatus(spanish)).toEqual('ready')
+		expect(
+			services.dictionary
+				.lookupTranslations(spanish, 'hola')
+				.map((translation) => translation.format()),
+		).toEqual(['hello (interj)', 'hi (interj)'])
+		expect(statuses).toEqual(['loading', 'error', 'loading', 'ready'])
+	})
+
+	it('keeps a previously seeded Dictionary usable offline when its refresh fails and retries later', async () => {
+		const readingDb = trackDatabase('bootstrap-reading')
+		const dictionaryDb = trackDatabase('bootstrap-dictionary-es')
+		await dictionarySchema.openDictionaryStore({
+			databaseName: dictionaryDb,
+			seed: {
+				language: 'es',
+				version: 1,
+				loadSeed: async () => createSpanishDictionarySeed({ version: 1 }),
+			},
+		})
+		const refreshedSeed = createSpanishDictionarySeed({
+			version: 2,
+			entries: [
+				{
+					headword: 'hola',
+					partOfSpeech: 'interj',
+					frequency: 600,
+					translations: ['greetings'],
+					forms: ['hola'],
+				},
+			],
+		})
+		const loadSpanishSeed = vi
+			.fn()
+			.mockRejectedValueOnce(new Error('Failed to fetch'))
+			.mockResolvedValueOnce(refreshedSeed)
+		const consoleError = vi.spyOn(console, 'error')
+		const { services } = await bootstrap({
+			...routeConfig,
+			readingDatabaseName: readingDb,
+			dictionaryDatabaseNameFor: () => dictionaryDb,
+			dictionarySeeds: [{ language: 'es', version: 2, loadSeed: loadSpanishSeed }],
+			sync: false,
+		})
+		const spanish = new domain.Language({ code: 'es', name: 'Spanish' })
+
+		await services.dictionary.ensureLoaded(spanish)
+		expect(loadSpanishSeed).toHaveBeenCalledTimes(1)
+		expect(services.dictionary.getStatus(spanish)).toEqual('ready')
+		expect(
+			services.dictionary
+				.lookupTranslations(spanish, 'hola')
+				.map((translation) => translation.format()),
+		).toEqual(['hello (interj)', 'hi (interj)'])
+		expect(consoleError).not.toHaveBeenCalled()
+
+		await services.dictionary.ensureLoaded(spanish)
+		expect(loadSpanishSeed).toHaveBeenCalledTimes(2)
+		expect(
+			services.dictionary
+				.lookupTranslations(spanish, 'hola')
+				.map((translation) => translation.format()),
+		).toEqual(['greetings (interj)'])
 	})
 
 	it('keeps sync disabled with an offline status and no sockets when sync is false', async () => {

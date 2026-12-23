@@ -159,6 +159,59 @@ describe('AppShell', () => {
 			await expect.poll(() => services.dictionary.getStatus(italian)).toEqual('ready')
 			expect(services.dictionary.getStatus(spanish)).toEqual('idle')
 		})
+		it('retries the current Language Dictionary when the browser comes back online', async () => {
+			const dictionaryStore = createDictionaryStoreWithSchema()
+			seedDictionary(dictionaryStore, createSpanishDictionarySeed())
+			let shouldFail = true
+			const loadStore = vi.fn(async () => {
+				if (shouldFail) throw new Error('Failed to fetch')
+				return dictionaryStore
+			})
+			const dictionaryRepository = createLazyDictionaryRepository(loadStore)
+
+			const services = await renderShell(dictionaryRepository)
+			await expect.poll(() => services.dictionary.getStatus(spanishLanguage)).toEqual('error')
+
+			shouldFail = false
+			window.dispatchEvent(new Event('offline'))
+			flushSync()
+			window.dispatchEvent(new Event('online'))
+			flushSync()
+
+			await expect.poll(() => services.dictionary.getStatus(spanishLanguage)).toEqual('ready')
+			expect(loadStore.mock.calls.length).toBeGreaterThanOrEqual(2)
+			expect(
+				services.dictionary
+					.lookupTranslations(spanishLanguage, 'hola')
+					.map((translation) => translation.format()),
+			).toEqual(['hello (interj)', 'hi (interj)'])
+		})
+
+		it('retries the current Language Dictionary when sync connectivity returns', async () => {
+			const dictionaryStore = createDictionaryStoreWithSchema()
+			seedDictionary(dictionaryStore, createSpanishDictionarySeed())
+			let shouldFail = true
+			const loadStore = vi.fn(async () => {
+				if (shouldFail) throw new Error('Failed to fetch')
+				return dictionaryStore
+			})
+			const dictionaryRepository = createLazyDictionaryRepository(loadStore)
+			const sync = createMutableSyncStatus('offline')
+
+			const services = await renderShell(dictionaryRepository, { sync })
+			await expect.poll(() => services.dictionary.getStatus(spanishLanguage)).toEqual('error')
+
+			shouldFail = false
+			sync.setStatus('syncing')
+			flushSync()
+
+			await expect.poll(() => services.dictionary.getStatus(spanishLanguage)).toEqual('ready')
+			expect(
+				services.dictionary
+					.lookupTranslations(spanishLanguage, 'hola')
+					.map((translation) => translation.format()),
+			).toEqual(['hello (interj)', 'hi (interj)'])
+		})
 	})
 
 	describe('word counts', () => {

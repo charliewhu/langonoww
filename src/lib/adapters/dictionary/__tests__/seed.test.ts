@@ -3,8 +3,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import * as catalogue from '#lib/catalogue/languages'
 import * as seed from '#lib/adapters/dictionary/seed'
 
-function stubSeedFetch(languageCode: string) {
-	const url = `/dictionaries/${languageCode}.seed`
+function stubSeedFetch(languageCode: string, version?: number) {
+	const url =
+		version === undefined
+			? `/dictionaries/${languageCode}.seed`
+			: `/dictionaries/${languageCode}.seed?v=${version}`
 	const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
 		expect(input).toEqual(url)
 		return new Response(
@@ -29,6 +32,7 @@ describe('dictionary seed convention', () => {
 	it('addresses each seed under static dictionaries by Language code', () => {
 		expect(seed.dictionarySeedPath('es')).toEqual('/dictionaries/es.seed')
 		expect(seed.dictionarySeedPath('it')).toEqual('/dictionaries/it.seed')
+		expect(seed.dictionarySeedPath('es', 3)).toEqual('/dictionaries/es.seed?v=3')
 	})
 
 	it(
@@ -36,9 +40,9 @@ describe('dictionary seed convention', () => {
 		{ timeout: 30000 },
 		async () => {
 			for (const entry of catalogue.supportedLanguageEntries()) {
-				const fetchMock = stubSeedFetch(entry.code)
+				const fetchMock = stubSeedFetch(entry.code, entry.seedVersion)
 
-				const loaded = await seed.loadDictionarySeed(entry.code)
+				const loaded = await seed.loadDictionarySeed(entry.code, entry.seedVersion)
 
 				expect(fetchMock).toHaveBeenCalledTimes(1)
 				expect(loaded.language).toEqual(entry.code)

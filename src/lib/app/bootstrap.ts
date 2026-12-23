@@ -74,7 +74,7 @@ export async function bootstrap({
 		catalogue.supportedLanguageEntries().map((entry) => ({
 			language: entry.code,
 			version: entry.seedVersion,
-			loadSeed: () => dictionarySeed.loadDictionarySeed(entry.code),
+			loadSeed: () => dictionarySeed.loadDictionarySeed(entry.code, entry.seedVersion),
 		}))
 
 	const connection =
@@ -92,11 +92,10 @@ export async function bootstrap({
 			throw new Error(`Missing dictionary seed configuration for language: ${language.code}`)
 		}
 		const databaseName = dictionaryDatabaseNameFor?.(language.code)
-		const { store: dictionaryStore } = await dictionarySchema.openDictionaryStore({
+		return dictionarySchema.openDictionaryStore({
 			databaseName,
 			seed: spec,
 		})
-		return dictionaryStore
 	})
 	const currentUow = adapterUnitOfWork.createUnitOfWork({ connection, readers })
 	const syncStatus = createSyncStatusBridge()

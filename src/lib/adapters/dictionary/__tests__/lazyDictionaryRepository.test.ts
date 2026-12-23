@@ -59,24 +59,93 @@ describe('LazyDictionaryRepository', () => {
 		unsubscribe()
 	})
 
-	it('records load errors and exposes them on subsequent ensureLoaded calls', async () => {
+	it('retries failed loads, deduplicates concurrent retries and notifies recovery', async () => {
 		const failure = new Error('dictionary unavailable')
-		const loadStore = vi.fn(async () => {
-			throw failure
-		})
+		const retryGate = deferred<ReturnType<typeof createDictionaryStoreWithSchema>>()
+		const loadStore = vi
+			.fn()
+			.mockRejectedValueOnce(failure)
+			.mockImplementationOnce(() => retryGate.promise)
 		const repo = createLazyDictionaryRepository(loadStore)
 		const notifications: string[] = []
 		repo.subscribe(() => notifications.push(repo.getStatus(spanish)))
 
-		const attempt = repo.ensureLoaded(spanish)
-		expect(repo.getStatus(spanish)).toEqual('loading')
-		await expect(attempt).rejects.toThrow('dictionary unavailable')
-
+		await expect(repo.ensureLoaded(spanish)).rejects.toThrow('dictionary unavailable')
 		expect(repo.getStatus(spanish)).toEqual('error')
 		expect(repo.get(spanish)).toBeUndefined()
-		await expect(repo.ensureLoaded(spanish)).rejects.toThrow('dictionary unavailable')
-		expect(loadStore).toHaveBeenCalledTimes(1)
-		expect(notifications).toEqual(['loading', 'error'])
+
+		const firstRetry = repo.ensureLoaded(spanish)
+		const secondRetry = repo.ensureLoaded(spanish)
+		expect(secondRetry).toBe(firstRetry)
+		expect(loadStore).toHaveBeenCalledTimes(2)
+		expect(repo.getStatus(spanish)).toEqual('loading')
+
+		retryGate.resolve(createSeededDictionaryStore())
+		await firstRetry
+
+		expect(repo.getStatus(spanish)).toEqual('ready')
+		expect(repo.get(spanish)?.entries).toHaveLength(4)
+		expect(notifications).toEqual(['loading', 'error', 'loading', 'ready'])
+	})
+
+	it('keeps a usable dictionary while a stale seed refresh is pending and retries later', async () => {
+		const staleStore = createSeededDictionaryStore()
+		const freshStore = createDictionaryStoreWithSchema()
+		seedDictionary(freshStore, createSpanishDictionarySeed({ version: 2 }))
+		const retryGate = deferred<{
+			store: ReturnType<typeof createDictionaryStoreWithSchema>
+			refreshPending?: boolean
+		}>()
+		const loadStore = vi
+			.fn()
+			.mockResolvedValueOnce({ store: staleStore, refreshPending: true })
+			.mockImplementationOnce(() => retryGate.promise)
+		const repo = createLazyDictionaryRepository(loadStore)
+		const notifications: string[] = []
+		repo.subscribe(() => notifications.push(repo.getStatus(spanish)))
+
+		await repo.ensureLoaded(spanish)
+		expect(repo.getStatus(spanish)).toEqual('ready')
+		expect(repo.get(spanish)?.entries).toHaveLength(4)
+
+		const firstRefresh = repo.ensureLoaded(spanish)
+		const secondRefresh = repo.ensureLoaded(spanish)
+		expect(secondRefresh).toBe(firstRefresh)
+		expect(loadStore).toHaveBeenCalledTimes(2)
+		expect(repo.getStatus(spanish)).toEqual('ready')
+		expect(repo.get(spanish)?.entries).toHaveLength(4)
+
+		retryGate.resolve({ store: freshStore, refreshPending: false })
+		await firstRefresh
+
+		expect(repo.getStatus(spanish)).toEqual('ready')
+		expect(repo.get(spanish)?.entries).toHaveLength(4)
+		await expect(repo.ensureLoaded(spanish)).resolves.toBeUndefined()
+		expect(loadStore).toHaveBeenCalledTimes(2)
+		expect(notifications.filter((status) => status === 'ready')).toHaveLength(3)
+	})
+
+	it('keeps the usable dictionary when a pending refresh throws and retries again later', async () => {
+		const staleStore = createSeededDictionaryStore()
+		const loadStore = vi
+			.fn()
+			.mockResolvedValueOnce({ store: staleStore, refreshPending: true })
+			.mockRejectedValueOnce(new Error('still offline'))
+			.mockResolvedValueOnce({
+				store: createSeededDictionaryStore(),
+				refreshPending: false,
+			})
+		const repo = createLazyDictionaryRepository(loadStore)
+
+		await repo.ensureLoaded(spanish)
+		await expect(repo.ensureLoaded(spanish)).resolves.toBeUndefined()
+		expect(repo.getStatus(spanish)).toEqual('ready')
+		expect(repo.get(spanish)?.entries).toHaveLength(4)
+
+		await expect(repo.ensureLoaded(spanish)).resolves.toBeUndefined()
+		expect(loadStore).toHaveBeenCalledTimes(3)
+		expect(repo.getStatus(spanish)).toEqual('ready')
+		expect(repo.get(spanish)?.entries).toHaveLength(4)
 	})
 
 	it('fails when the loaded store has no Dictionary for the requested Language', async () => {
