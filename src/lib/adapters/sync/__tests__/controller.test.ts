@@ -163,7 +163,7 @@ describe('sync controller', () => {
 		expect(statuses.at(-1)).toBe('synced')
 	})
 
-	it('reports error and retries until the server becomes reachable', async () => {
+	it('reports offline and retries until the server becomes reachable', async () => {
 		const port = await reservePort()
 		const databasePath = createDatabasePath()
 		const store = createMergeableStore('local-store')
@@ -181,13 +181,14 @@ describe('sync controller', () => {
 
 		controller.start()
 		expect(controller.getStatus()).toBe('syncing')
-		await waitForStatus(controller, 'error')
+		await waitForStatus(controller, 'offline')
 
 		store.setRow('texts', 'local-text', { title: 'Local' })
 
 		await startSyncServer(databasePath, port)
 		await waitForStatus(controller, 'synced')
-		expect(statuses).toContain('error')
+		expect(statuses).toContain('offline')
+		expect(statuses).not.toContain('error')
 
 		const freshStore = createMergeableStore('fresh-store')
 		await connect(freshStore, port, '/sync/user/1')
@@ -214,7 +215,7 @@ describe('sync controller', () => {
 		await waitForStatus(controller, 'synced')
 
 		await stopSyncServer(first)
-		await waitForStatus(controller, 'error')
+		await waitForStatus(controller, 'offline')
 
 		store.setRow('texts', 'outage-text', { title: 'Outage' })
 
@@ -247,7 +248,7 @@ describe('sync controller', () => {
 		controller.start()
 		await waitForStatus(controller, 'synced')
 		await stopSyncServer(first)
-		await waitForStatus(controller, 'error')
+		await waitForStatus(controller, 'offline')
 
 		await startSyncServer(databasePath, first.port)
 		onlineTarget.dispatch('online')
@@ -389,17 +390,49 @@ describe('sync controller', () => {
 		controller.start()
 		await waitForStatus(controller, 'synced')
 		await stopSyncServer(first)
-		await waitForStatus(controller, 'error')
+		await waitForStatus(controller, 'offline')
 
 		await startSyncServer(databasePath, first.port)
 		visible = false
 		visibilityTarget.dispatch('visibilitychange')
 		await new Promise((resolve) => setTimeout(resolve, 30))
-		expect(controller.getStatus()).toBe('error')
+		expect(controller.getStatus()).toBe('offline')
 
 		visible = true
 		visibilityTarget.dispatch('visibilitychange')
 		await waitForStatus(controller, 'synced')
+	})
+
+	it('reports offline when the WebSocket constructor fails and keeps retrying quietly', async () => {
+		const created: string[] = []
+		class FailingWebSocket {
+			constructor(url: string) {
+				created.push(url)
+				throw new Error('server unavailable')
+			}
+		}
+		const store = createMergeableStore('local-store')
+		const controller = trackController(
+			createSyncController({
+				store,
+				userId: '1',
+				url: 'ws://127.0.0.1:1/sync/user/1',
+				WebSocket: FailingWebSocket as unknown as typeof WebSocket,
+				retry: { initialDelayMs: 10, maxDelayMs: 10, maxAttempts: 2 },
+			}),
+		)
+		const statuses: SyncStatus[] = []
+		controller.subscribe(() => statuses.push(controller.getStatus()))
+
+		controller.start()
+		await waitForStatus(controller, 'offline')
+		expect(created).toHaveLength(1)
+		await waitFor(() => expect(created).toHaveLength(3))
+		expect(controller.getStatus()).toBe('offline')
+		expect(statuses).not.toContain('error')
+
+		store.setRow('texts', 'local-text', { title: 'Local' })
+		expect(store.getRow('texts', 'local-text')).toEqual({ title: 'Local' })
 	})
 
 	it('reports a synchronizer error while keeping local data usable', async () => {
@@ -490,10 +523,10 @@ describe('sync controller', () => {
 		)
 
 		controller.start()
-		await waitForStatus(controller, 'error')
+		await waitForStatus(controller, 'offline')
 		await new Promise((resolve) => setTimeout(resolve, 100))
 		expect(createdSockets.length).toBe(3)
-		expect(controller.getStatus()).toBe('error')
+		expect(controller.getStatus()).toBe('offline')
 	})
 
 	it('cleans up retry timers and sockets on stop and destroy', async () => {
@@ -520,7 +553,7 @@ describe('sync controller', () => {
 		controller.subscribe(() => statuses.push(controller.getStatus()))
 
 		controller.start()
-		await waitForStatus(controller, 'error')
+		await waitForStatus(controller, 'offline')
 		await controller.stop()
 		expect(controller.getStatus()).toBe('offline')
 		const socketCountAfterStop = createdSockets.length
