@@ -4,8 +4,12 @@ import { render } from 'vitest-browser-svelte'
 import { flushSync } from 'svelte'
 
 import Page from './+page.svelte'
+import { Language } from '#lib/domain'
 import TestRuntime from '#lib/test-utils/TestRuntime.svelte'
 import type { Services } from '#lib/services'
+
+const spanish = new Language({ code: 'es', name: 'Spanish' })
+const italian = new Language({ code: 'it', name: 'Italian' })
 
 const mockGoto = vi.hoisted(() => vi.fn(async () => {}))
 const mockPageParams = vi.hoisted(() => {
@@ -63,7 +67,7 @@ describe('add text', () => {
 		await expect
 			.element(pageTest.getByRole('link', { name: 'Back to texts' }))
 			.toHaveAttribute('href', '/es/texts')
-		expect(services.reader.getReader('1:es')!.texts.map((text) => text.title)).toEqual(['hola'])
+		expect(services.reader.getReader(spanish)!.texts.map((text) => text.title)).toEqual(['hola'])
 		expect(mockGoto).toHaveBeenCalledWith('/es/texts')
 	})
 
@@ -95,8 +99,8 @@ describe('add text', () => {
 		await expect
 			.element(pageTest.getByRole('link', { name: 'Back to texts' }))
 			.toHaveAttribute('href', '/it/texts')
-		expect(services.reader.getReader('1:it')!.texts.map((text) => text.title)).toEqual(['ciao'])
-		expect(services.reader.getReader('1:es')!.texts).toEqual([])
+		expect(services.reader.getReader(italian)!.texts.map((text) => text.title)).toEqual(['ciao'])
+		expect(services.reader.getReader(spanish)!.texts).toEqual([])
 		expect(mockGoto).toHaveBeenCalledWith('/it/texts')
 	})
 })

@@ -8,12 +8,12 @@
 	let scope = $derived(languageScope.languageScope(page.params.lang))
 	let languageCode = $derived(scope.languageCode)
 	let id = $derived(page.params.id!)
-	let readerId = $derived(scope.readerId)
+	let language = $derived(scope.language)
 
-	let reader = $derived(services.reader.getReader(readerId))
-	let text = $derived(await services.text.getText(readerId, id))
+	let reader = $derived(services.reader.getReader(language))
+	let text = $derived(await services.text.getText(language, id))
 	let summary = $derived(
-		text?.completed ? await services.text.getTextCompletionSummary(readerId, id) : undefined,
+		text?.completed ? await services.text.getTextCompletionSummary(language, id) : undefined,
 	)
 </script>
 

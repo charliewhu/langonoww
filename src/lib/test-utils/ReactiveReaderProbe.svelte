@@ -1,8 +1,10 @@
 <script lang="ts">
+	import * as domain from '#lib/domain'
 	import { getServices } from '#lib/app/context'
 
 	const services = getServices()
-	let reader = $derived(services.reader.getReader('1:es'))
+	const spanish = new domain.Language({ code: 'es', name: 'Spanish' })
+	let reader = $derived(services.reader.getReader(spanish))
 </script>
 
 <ul>

@@ -10,7 +10,7 @@ src/
     +layout.svelte                # composition entry point: passes User to bootstrap
     AppShell.svelte               # shell UI, Language dropdown, menu
     defaultUser.ts                # placeholder default User id
-    languageScope.ts              # route Language code -> Language + Reader id
+    languageScope.ts              # route Language code -> Language + Language code
     languageNavigation.ts         # preserve section when switching Languages
     languagePreference.ts         # localStorage Language preference
     redirect.ts                   # remembered-Language redirects
@@ -28,9 +28,9 @@ src/
     services/                     # application use cases; framework-free
       ports.ts                    # IUnitOfWork, IReaderRepository, IDictionaryRepository, status type
       unitOfWork.ts               # transaction capability contract + concrete createUnitOfWork
-      container.ts                # createServices + Services type
-      reader.ts                   # Reader queries
-      text.ts                     # Text queries/commands + unfamiliar stats & completion summary
+      container.ts                # createServices({ user, uow, dictionaries }) + Services type
+      reader.ts                   # Reader queries and idempotent ensureReader
+      text.ts                     # Text queries/commands, defensive Reader ensure + unfamiliar stats & completion summary
       word.ts                     # Word queries/status commands
       dictionary.ts               # Dictionary lookups, lazy load status + subscription
       errors.ts                   # NotFoundError
@@ -62,15 +62,15 @@ Deleted concepts: no `src/lib/composition/`, no `src/lib/routing/`, no `src/lib/
 ## Query trace: render the Texts list for Spanish
 
 1. **Composition entry** — `src/routes/+layout.svelte` awaits `bootstrap({ user: defaultUser.DEFAULT_USER })` from `src/lib/app/bootstrap.ts`. Bootstrap reads supported Languages and their manifest seed versions from `src/lib/catalogue/languages.ts`, opens only the reading store via `adapters/reading/schema.ts`, creates `createReaderRepository` with `createReactiveReadingTables`, creates the lazy dictionary repository (loading each Language's `/dictionaries/<code>.seed` through `adapters/dictionary/seed.ts` when stale or missing) and Unit of Work, and exposes `Services` through `app/ServicesProvider.svelte` + `app/context.ts`.
-2. **Route asks injected services** — `src/routes/[lang]/texts/+page.svelte` calls `context.getServices()`, derives scope from `src/routes/languageScope.ts`, and reads `services.reader.getReader(readerId)` and `services.getTextUnfamiliarStats(text)`.
-3. **Service** — `src/lib/services/reader.ts` calls `uow.readers.get(id)`; `getTextUnfamiliarStats` lives in `src/lib/services/text.ts`.
+2. **Route asks injected services** — `src/routes/[lang]/texts/+page.svelte` calls `context.getServices()`, derives `{ language, languageCode }` from `src/routes/languageScope.ts`, and reads `services.reader.getReader(scope.language)` and `services.getTextUnfamiliarStats(text)`.
+3. **Service** — services are constructed for the current User and derive the Reader id internally with `domain.readerIdFor`; `src/lib/services/reader.ts` calls `uow.readers.get(readerId)` for the Language, and `getTextUnfamiliarStats` lives in `src/lib/services/text.ts`.
 4. **Port to adapter** — `IReaderRepository` (`services/ports.ts`) is implemented by the private class behind `createReaderRepository` (`adapters/reading/readerRepository.ts`). It reads the tables callback supplied by `createReactiveReadingTables` (`adapters/reading/reactiveTables.ts`), reconstituting `domain.Reader`, `Text`, `TextWord` and `Word` through `src/lib/domain/reader.ts`.
 5. **Storage** — `reactiveTables.ts` subscribes to TinyBase table listeners over the reading store (`reading/schema.ts`). Svelte consumers re-render when committed rows change.
-6. **Dictionary read (separate path)** — `AppShell.svelte` calls `services.dictionary.ensureLoaded(scope.language)`. `src/lib/services/dictionary.ts` delegates through `IDictionaryRepository` to `createLazyDictionaryRepository`; it opens only `langonoww-dictionary-<code>` through `adapters/dictionary/schema.ts` (fetching/seeding only when stale or missing), then wraps it with `createDictionaryRepository` (`adapters/dictionary/dictionaryRepository.ts`) to read and cache a `domain.Dictionary`. Reader queries never persist Dictionary stores.
+6. **Dictionary read and Reader ensure (separate paths)** — `AppShell.svelte` calls `services.dictionary.ensureLoaded(scope.language)` and `services.reader.ensureReader(scope.language)`. `src/lib/services/dictionary.ts` delegates through `IDictionaryRepository` to `createLazyDictionaryRepository`; it opens only `langonoww-dictionary-<code>` through `adapters/dictionary/schema.ts` (fetching/seeding only when stale or missing), then wraps it with `createDictionaryRepository` (`adapters/dictionary/dictionaryRepository.ts`) to read and cache a `domain.Dictionary`. Reader queries never persist Dictionary stores. `ensureReader` is idempotent: it creates and saves the current User's Reader for that Language only when missing, leaving existing Texts, Words, statuses, Seen counts and completions untouched.
 
 ## Command trace: mark a Word Known
 
-1. **UI action** — a Word button in `src/routes/[lang]/texts/[id]/+page.svelte` calls `services.word.markWordKnown(readerId, wordId)`.
+1. **UI action** — a Word button in `src/routes/[lang]/texts/[id]/+page.svelte` calls `services.word.markWordKnown(language, wordId)`; the service derives the Reader id from the current User and Language.
 2. **Service** — `src/lib/services/word.ts` runs the command inside `uow.execute(async (uow) => { ... })` obtained from `createUnitOfWork` (`src/lib/services/unitOfWork.ts`).
 3. **Begin transaction** — `createUnitOfWork` calls `transaction.start()` on the `TransactionCapability` supplied by bootstrap from `createTinybaseTransaction(store)` (`src/lib/adapters/store/tinybaseTransaction.ts`), which starts a reading-store TinyBase transaction. Services never import TinyBase.
 4. **Load aggregate** — the work callback uses `getRequiredReader` (`services/reader.ts`) and `uow.readers.get`, hitting `createReaderRepository` again; missing Reader/Word throws typed `NotFoundError` from `services/errors.ts`.

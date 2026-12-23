@@ -57,7 +57,7 @@ export async function bootstrap({
 		readers,
 		persist,
 	})
-	const service = services.createServices({ uow: currentUow, dictionaries })
+	const service = services.createServices({ user, uow: currentUow, dictionaries })
 
 	return { services: service }
 }

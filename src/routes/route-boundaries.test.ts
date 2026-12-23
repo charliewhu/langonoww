@@ -13,6 +13,13 @@ function svelteFiles(directory: string): string[] {
 	})
 }
 
+function productionRouteFiles(directory: string) {
+	return readdirSync(directory, { recursive: true, withFileTypes: true })
+		.filter((entry) => entry.isFile() && /\.(?:[cm]?[jt]s|svelte)$/.test(entry.name))
+		.map((entry) => join(entry.parentPath, entry.name))
+		.filter((file) => !/(?:\.(?:test|spec)|\.svelte\.(?:test|spec))\.(?:[cm]?[jt]s)$/.test(file))
+}
+
 describe('route and component boundaries', () => {
 	it('do not wire composition or pass a Unit of Work into services', () => {
 		const violations = ROOTS.flatMap((root) => svelteFiles(root)).flatMap((file) => {
@@ -20,6 +27,16 @@ describe('route and component boundaries', () => {
 			const matches = source.match(
 				/\bgetUow\b|\bsetUow\b|#lib\/services\/unitOfWork|\bcreateServices\b|\bservices\.\w+\([^)]*\buow\b/g,
 			)
+			return matches ? [`${file}: ${[...new Set(matches)].join(', ')}`] : []
+		})
+
+		expect(violations).toEqual([])
+	})
+
+	it('do not compute or pass Reader ids', () => {
+		const violations = productionRouteFiles('src/routes').flatMap((file) => {
+			const source = readFileSync(file, 'utf8')
+			const matches = source.match(/\breaderId\b|\breaderIdFor\b/g)
 			return matches ? [`${file}: ${[...new Set(matches)].join(', ')}`] : []
 		})
 

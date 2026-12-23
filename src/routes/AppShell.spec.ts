@@ -4,6 +4,7 @@ import { render } from 'vitest-browser-svelte'
 import { flushSync } from 'svelte'
 import { LANGUAGE_PREFERENCE_KEY } from './languagePreference'
 import { createDictionaryStoreWithSchema, seedDictionary } from '#lib/adapters/dictionary/schema'
+import { createReadingStoreWithSchema, type ReadingStore } from '#lib/adapters/reading/schema'
 import { createLazyDictionaryRepository } from '#lib/adapters/dictionary/lazyDictionaryRepository'
 import { Language } from '#lib/domain'
 import AppShellHarness from './AppShellHarness.svelte'
@@ -13,6 +14,8 @@ import {
 	createItalianDictionarySeed,
 	createSpanishDictionarySeed,
 } from '#lib/test-utils/dictionary'
+
+const spanishLanguage = new Language({ code: 'es', name: 'Spanish' })
 
 const mockPage = vi.hoisted(() => ({
 	params: { lang: 'es' },
@@ -38,7 +41,16 @@ function setPage(lang: string, pathname: string) {
 	mockPage.url.pathname = pathname
 }
 
-async function renderShell(dictionaryRepository?: IDictionaryRepository) {
+async function renderShell(
+	dictionaryRepository?: IDictionaryRepository,
+	{
+		store,
+		beforeMount,
+	}: {
+		store?: ReadingStore
+		beforeMount?: (provided: Services) => Promise<void> | void
+	} = {},
+) {
 	let services: Services | undefined
 	let resolveReady!: () => void
 	const ready = new Promise<void>((resolve) => {
@@ -49,9 +61,17 @@ async function renderShell(dictionaryRepository?: IDictionaryRepository) {
 		props: {
 			component: AppShellHarness,
 			dictionaryRepository,
+			store,
 			setup: async (provided: Services) => {
 				services = provided
-				await provided.text.createText('1:es', { title: 'title', content: 'hola amigo' })
+				if (beforeMount) {
+					await beforeMount(provided)
+				} else {
+					await provided.text.createText(spanishLanguage, {
+						title: 'title',
+						content: 'hola amigo',
+					})
+				}
 				resolveReady()
 			},
 		},
@@ -77,6 +97,20 @@ describe('AppShell', () => {
 		mockGoto.mockClear()
 		localStorage.clear()
 		setPage('es', '/es/texts')
+	})
+
+	describe('Reader ensuring', () => {
+		it('ensures the current Language Reader on mount when missing', async () => {
+			const store = createReadingStoreWithSchema()
+			const services = await renderShell(undefined, {
+				store,
+				beforeMount: () => {
+					store.delRow('readers', '1:es')
+				},
+			})
+
+			await expect.poll(() => services.reader.getReader(spanishLanguage)?.id).toEqual('1:es')
+		})
 	})
 
 	describe('dictionary loading', () => {
@@ -115,13 +149,13 @@ describe('AppShell', () => {
 				.element(pageTest.getByTestId('difficult-words'))
 				.toHaveTextContent('Difficult Words: 0')
 
-			const words = await services.word.getWords('1:es')
-			await services.word.markWordKnown('1:es', words[0].id)
+			const words = await services.word.getWords(spanishLanguage)
+			await services.word.markWordKnown(spanishLanguage, words[0].id)
 			flushSync()
 
 			await expect.element(pageTest.getByTestId('known-words')).toHaveTextContent('Known Words: 1')
 
-			await services.word.markWordDifficult('1:es', words[0].id)
+			await services.word.markWordDifficult(spanishLanguage, words[0].id)
 			flushSync()
 
 			await expect.element(pageTest.getByTestId('known-words')).toHaveTextContent('Known Words: 0')

@@ -4,8 +4,12 @@ import { render } from 'vitest-browser-svelte'
 import { flushSync } from 'svelte'
 
 import Page from './+page.svelte'
+import { Language } from '#lib/domain'
 import TestRuntime from '#lib/test-utils/TestRuntime.svelte'
 import type { Services } from '#lib/services'
+
+const spanish = new Language({ code: 'es', name: 'Spanish' })
+const italian = new Language({ code: 'it', name: 'Italian' })
 
 const mockPageParams = vi.hoisted(() => {
 	return {
@@ -47,7 +51,8 @@ describe('completion summary', () => {
 		const setup = async (provided: Services) => {
 			servicesRef = provided
 			try {
-				const text = await provided.text.createText(`1:${language}`, {
+				const languageObject = language === 'it' ? italian : spanish
+				const text = await provided.text.createText(languageObject, {
 					title: 'title',
 					content,
 				})
@@ -103,11 +108,11 @@ describe('completion summary', () => {
 
 	it('shows the completion summary returned by the service', async () => {
 		await renderSummaryPage('uno dos dos tres, tres tres!', async (services, textId) => {
-			const text = await services.text.getText('1:es', textId)
+			const text = await services.text.getText(spanish, textId)
 			const word = (name: string) => text!.words.find((tw) => tw.name === name)!.word!
-			await services.word.markWordKnown('1:es', word('uno').id)
-			await services.word.markWordDifficult('1:es', word('dos').id)
-			await services.text.completeText('1:es', textId)
+			await services.word.markWordKnown(spanish, word('uno').id)
+			await services.word.markWordDifficult(spanish, word('dos').id)
+			await services.text.completeText(spanish, textId)
 		})
 
 		await expect.element(pageTest.getByText('1 newly known')).toBeVisible()
@@ -118,11 +123,11 @@ describe('completion summary', () => {
 
 	it('shows zero newly known and no newly known words when re-completing finds no new Words', async () => {
 		await renderSummaryPage('hola hola', async (services, textId) => {
-			await services.text.completeText('1:es', textId)
-			const text = await services.text.getText('1:es', textId)
+			await services.text.completeText(spanish, textId)
+			const text = await services.text.getText(spanish, textId)
 			const hola = text!.words.find((tw) => tw.name === 'hola')!.word!
-			await services.word.markWordDifficult('1:es', hola.id)
-			await services.text.completeText('1:es', textId)
+			await services.word.markWordDifficult(spanish, hola.id)
+			await services.text.completeText(spanish, textId)
 		})
 
 		await expect.element(pageTest.getByText('0 newly known')).toBeVisible()
@@ -136,17 +141,17 @@ describe('completion summary', () => {
 		const { services } = await renderSummaryPage(
 			'uno dos dos tres, tres tres!',
 			async (services, textId) => {
-				const text = await services.text.getText('1:es', textId)
+				const text = await services.text.getText(spanish, textId)
 				const word = (name: string) => text!.words.find((tw) => tw.name === name)!.word!
-				await services.word.markWordKnown('1:es', word('uno').id)
-				await services.word.markWordDifficult('1:es', word('dos').id)
-				await services.text.completeText('1:es', textId)
+				await services.word.markWordKnown(spanish, word('uno').id)
+				await services.word.markWordDifficult(spanish, word('dos').id)
+				await services.text.completeText(spanish, textId)
 			},
 		)
-		const text = (await services.text.getText('1:es', mockPageParams.id))!
+		const text = (await services.text.getText(spanish, mockPageParams.id))!
 		const word = (name: string) => text.words.find((tw) => tw.name === name)!.word!
 
-		await services.word.markWordUnknown('1:es', word('tres').id)
+		await services.word.markWordUnknown(spanish, word('tres').id)
 		flushSync()
 
 		await expect.element(pageTest.getByText('1 newly known')).toBeVisible()
@@ -154,7 +159,7 @@ describe('completion summary', () => {
 		await expect.element(pageTest.getByText('83% unfamiliar')).toBeVisible()
 		await expect.element(pageTest.getByTestId('newly-known-word')).toHaveTextContent('tres')
 
-		await services.word.markWordKnown('1:es', word('dos').id)
+		await services.word.markWordKnown(spanish, word('dos').id)
 		flushSync()
 
 		await expect.element(pageTest.getByText('0 difficult remaining')).toBeVisible()
@@ -167,11 +172,11 @@ describe('completion summary', () => {
 		const { services } = await renderSummaryPage(
 			'uno due due tre, tre tre!',
 			async (provided, textId) => {
-				const text = await provided.text.getText('1:it', textId)
+				const text = await provided.text.getText(italian, textId)
 				const word = (name: string) => text!.words.find((tw) => tw.name === name)!.word!
-				await provided.word.markWordKnown('1:it', word('uno').id)
-				await provided.word.markWordDifficult('1:it', word('due').id)
-				await provided.text.completeText('1:it', textId)
+				await provided.word.markWordKnown(italian, word('uno').id)
+				await provided.word.markWordDifficult(italian, word('due').id)
+				await provided.text.completeText(italian, textId)
 			},
 			'it',
 		)
@@ -186,6 +191,6 @@ describe('completion summary', () => {
 		await expect
 			.element(pageTest.getByRole('link', { name: 'Back to texts' }))
 			.toHaveAttribute('href', '/it/texts')
-		expect(await services.text.getText('1:es', mockPageParams.id)).toBeUndefined()
+		expect(await services.text.getText(spanish, mockPageParams.id)).toBeUndefined()
 	})
 })

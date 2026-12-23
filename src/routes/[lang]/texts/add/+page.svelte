@@ -9,14 +9,13 @@
 	const services = context.getServices()
 	let scope = $derived(languageScope.languageScope(page.params.lang))
 	let languageCode = $derived(scope.languageCode)
-	let readerId = $derived(scope.readerId)
 
 	let title = $state('')
 	let content = $state('')
 
 	async function addText(event: Event) {
 		event.preventDefault()
-		await services.text.createText(readerId, { title, content })
+		await services.text.createText(scope.language, { title, content })
 		await goto(resolve('/[lang]/texts', { lang: languageCode }))
 	}
 </script>

@@ -8,8 +8,7 @@
 	const service = context.getServices()
 	let scope = $derived(languageScope.languageScope(page.params.lang))
 	let languageCode = $derived(scope.languageCode)
-	let readerId = $derived(scope.readerId)
-	let reader = $derived(service.reader.getReader(readerId))
+	let reader = $derived(service.reader.getReader(scope.language))
 
 	function formatDate(timestamp: number) {
 		return new Date(timestamp).toLocaleDateString()
