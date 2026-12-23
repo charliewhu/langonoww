@@ -11,6 +11,10 @@ permissions:
   contents: read
   packages: write
 
+concurrency:
+  group: deploy-main
+  cancel-in-progress: true
+
 env:
   IMAGE: ghcr.io/${{ github.repository }}:latest
 
@@ -62,9 +66,9 @@ jobs:
             echo 'Deployment starting'
 
             cd ${{ github.event.repository.name }}
-            git pull
+            git fetch origin +refs/heads/main:refs/remotes/origin/main
+            git reset --hard origin/main
             docker compose pull
-            docker compose down
-            docker compose up -d
+            docker compose up -d --force-recreate --remove-orphans
 
             echo 'Deployment successful'
