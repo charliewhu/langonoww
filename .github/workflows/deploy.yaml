@@ -66,6 +66,9 @@ jobs:
             echo 'Deployment starting'
 
             cd ${{ github.event.repository.name }}
+            docker container prune -f
+            docker image prune -af
+            docker builder prune -af
             git fetch origin +refs/heads/main:refs/remotes/origin/main
             git reset --hard origin/main
             docker compose pull
