@@ -10,6 +10,7 @@ export { createServices, type Services } from '#lib/services/container'
 export { createDictionaryService } from '#lib/services/dictionary'
 export { NotFoundError, type NotFoundEntity } from '#lib/services/errors'
 export { createReaderService } from '#lib/services/reader'
+export { createStaticSyncStatus, createSyncService } from '#lib/services/sync'
 export {
 	buildTextCompletionSummary,
 	createTextService,

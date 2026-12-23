@@ -9,7 +9,25 @@ import { createLazyDictionaryRepository } from '#lib/adapters/dictionary/lazyDic
 import { Language } from '#lib/domain'
 import AppShellHarness from './AppShellHarness.svelte'
 import TestRuntime from '#lib/test-utils/TestRuntime.svelte'
-import type { IDictionaryRepository, Services } from '#lib/services'
+import type { IDictionaryRepository, ISyncStatus, Services, SyncStatus } from '#lib/services'
+
+function createMutableSyncStatus(initialStatus: SyncStatus = 'offline') {
+	let status = initialStatus
+	const listeners = new Set<() => void>()
+	return {
+		getStatus: () => status,
+		subscribe(listener: () => void) {
+			listeners.add(listener)
+			return () => {
+				listeners.delete(listener)
+			}
+		},
+		setStatus(nextStatus: SyncStatus) {
+			status = nextStatus
+			for (const listener of [...listeners]) listener()
+		},
+	}
+}
 import {
 	createItalianDictionarySeed,
 	createSpanishDictionarySeed,
@@ -46,9 +64,11 @@ async function renderShell(
 	{
 		store,
 		beforeMount,
+		sync,
 	}: {
 		store?: ReadingStore
 		beforeMount?: (provided: Services) => Promise<void> | void
+		sync?: ISyncStatus
 	} = {},
 ) {
 	let services: Services | undefined
@@ -62,6 +82,7 @@ async function renderShell(
 			component: AppShellHarness,
 			dictionaryRepository,
 			store,
+			sync,
 			setup: async (provided: Services) => {
 				services = provided
 				if (beforeMount) {
@@ -197,6 +218,44 @@ describe('AppShell', () => {
 			await expect
 				.element(pageTest.getByLabelText('Menu'))
 				.toHaveAttribute('aria-expanded', 'false')
+		})
+	})
+
+	describe('sync status indicator', () => {
+		it.each([
+			['synced', 'Synced'],
+			['syncing', 'Syncing'],
+			['offline', 'Offline (saved locally)'],
+			['error', 'Sync failed (saved locally)'],
+		] as const)('renders %s status as %s', async (status, label) => {
+			const sync = createMutableSyncStatus(status)
+
+			await renderShell(undefined, { sync })
+
+			await expect.element(pageTest.getByRole('status')).toHaveTextContent(label)
+		})
+
+		it('updates reactively as injected sync status changes', async () => {
+			const sync = createMutableSyncStatus('syncing')
+
+			await renderShell(undefined, { sync })
+			await expect.element(pageTest.getByRole('status')).toHaveTextContent('Syncing')
+
+			sync.setStatus('synced')
+			flushSync()
+			await expect.element(pageTest.getByRole('status')).toHaveTextContent('Synced')
+
+			sync.setStatus('offline')
+			flushSync()
+			await expect
+				.element(pageTest.getByRole('status'))
+				.toHaveTextContent('Offline (saved locally)')
+
+			sync.setStatus('error')
+			flushSync()
+			await expect
+				.element(pageTest.getByRole('status'))
+				.toHaveTextContent('Sync failed (saved locally)')
 		})
 	})
 

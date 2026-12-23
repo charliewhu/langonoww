@@ -96,6 +96,7 @@
 		"#lib/services/errors": "./src/lib/services/errors.ts",
 		"#lib/services/ports": "./src/lib/services/ports.ts",
 		"#lib/services/reader": "./src/lib/services/reader.ts",
+		"#lib/services/sync": "./src/lib/services/sync.ts",
 		"#lib/services/text": "./src/lib/services/text.ts",
 		"#lib/services/word": "./src/lib/services/word.ts",
 		"#lib/test-utils/ReactiveReaderProbe.svelte": "./src/lib/test-utils/ReactiveReaderProbe.svelte",

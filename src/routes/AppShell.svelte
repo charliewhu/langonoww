@@ -4,6 +4,7 @@
 	import { page } from '$app/state'
 	import { Menu as MenuIcon } from '@lucide/svelte'
 	import type { Snippet } from 'svelte'
+	import { createSubscriber } from 'svelte/reactivity'
 	import * as languageNavigation from './languageNavigation'
 	import * as languagePreference from './languagePreference'
 	import * as languageScope from './languageScope'
@@ -13,8 +14,28 @@
 	let { children }: { children: Snippet } = $props()
 
 	const services = context.getServices()
+	const subscribeSync = createSubscriber((update) => services.sync.subscribe(update))
+
+	const syncStatusLabels = {
+		synced: 'Synced',
+		syncing: 'Syncing',
+		offline: 'Offline (saved locally)',
+		error: 'Sync failed (saved locally)',
+	} as const
+	const syncStatusDotClasses = {
+		synced: 'bg-success',
+		syncing: 'bg-info animate-pulse',
+		offline: 'bg-base-content/40',
+		error: 'bg-error',
+	} as const
+
+	function currentSyncStatus() {
+		subscribeSync()
+		return services.sync.getStatus()
+	}
 
 	let scope = $derived(languageScope.languageScope(page.params.lang))
+	let syncStatus = $derived(currentSyncStatus())
 	let languageCode = $derived(scope.languageCode)
 	let pathname = $derived(page.url.pathname)
 	let menuOpen = $state(false)
@@ -52,6 +73,17 @@
 		>
 			<span data-testid="known-words">Known Words: {await knownWordsCount}</span>
 			<span data-testid="difficult-words">Difficult Words: {await difficultWordsCount}</span>
+			<span
+				role="status"
+				data-testid="sync-status"
+				class="inline-flex items-center gap-1.5 text-[0.7rem] text-base-content/50"
+			>
+				<span
+					class="inline-block size-1.5 rounded-full {syncStatusDotClasses[syncStatus]}"
+					aria-hidden="true"
+				></span>
+				{syncStatusLabels[syncStatus]}
+			</span>
 		</div>
 		<div class="order-2 ml-auto flex items-center gap-1 sm:order-3 sm:ml-0">
 			<div class="dropdown dropdown-end">

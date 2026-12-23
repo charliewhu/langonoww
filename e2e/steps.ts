@@ -1,7 +1,30 @@
-import { expect, type Page } from '@playwright/test'
-import { createBdd } from 'playwright-bdd'
+import { expect, type Browser, type BrowserContext, type Page } from '@playwright/test'
+import { createBdd, test as base } from 'playwright-bdd'
 
-const { Given, When, Then } = createBdd()
+type SyncWorld = {
+	browser: Browser
+	freshContext?: BrowserContext
+	freshPage?: Page
+}
+
+export const test = base.extend<{ syncWorld: SyncWorld }>({
+	syncWorld: async ({ browser }, use) => {
+		const world: SyncWorld = { browser }
+		await use(world)
+		await world.freshContext?.close().catch(() => {})
+	},
+})
+
+const { Given, When, Then } = createBdd(test)
+
+function freshPageFor(world: SyncWorld) {
+	if (!world.freshPage) throw new Error('Fresh browser has not been opened')
+	return world.freshPage
+}
+
+async function waitForSyncStatus(page: Page, label: string) {
+	await expect(page.getByTestId('sync-status')).toHaveText(label)
+}
 
 async function waitForApp(page: Page) {
 	await expect(page.getByRole('link', { name: 'Langonow' })).toBeVisible()
@@ -40,6 +63,55 @@ Given('the application is loaded', async ({ page }) => {
 
 Given('I am offline', async ({ page }) => {
 	await page.context().setOffline(true)
+})
+
+When('I am online', async ({ page }) => {
+	await page.context().setOffline(false)
+})
+
+Then('the sync status is {string}', async ({ page }, label: string) => {
+	await waitForSyncStatus(page, label)
+})
+
+When('I open a fresh browser as the same Reader', async ({ page, syncWorld }) => {
+	const origin = new URL(page.url()).origin
+	const userId = await page.evaluate(() => localStorage.getItem('langonoww.user'))
+	if (!userId) throw new Error('Expected the current User id in local storage')
+	const freshContext = await syncWorld.browser.newContext({
+		baseURL: origin,
+		serviceWorkers: 'allow',
+	})
+	syncWorld.freshContext = freshContext
+	await freshContext.addInitScript(
+		({ key, id }) => {
+			localStorage.setItem(key, id)
+		},
+		{ key: 'langonoww.user', id: userId },
+	)
+	const freshPage = await freshContext.newPage()
+	syncWorld.freshPage = freshPage
+	await freshPage.goto('/es/texts', { waitUntil: 'domcontentloaded' })
+	await waitForApp(freshPage)
+})
+
+Then('the fresh browser shows {string}', async ({ syncWorld }, title: string) => {
+	const freshPage = freshPageFor(syncWorld)
+	await expect(freshPage.getByRole('listitem').filter({ hasText: title })).toBeVisible()
+})
+
+Then('the fresh browser shows {int} known Words', async ({ syncWorld }, count: number) => {
+	const freshPage = freshPageFor(syncWorld)
+	await expect(freshPage.getByTestId('known-words')).toHaveText(`Known Words: ${count}`)
+})
+
+When('I reload the fresh browser', async ({ syncWorld }) => {
+	const freshPage = freshPageFor(syncWorld)
+	await freshPage.reload({ waitUntil: 'domcontentloaded' })
+	await waitForApp(freshPage)
+})
+
+Then('the sync status in the fresh browser is {string}', async ({ syncWorld }, label: string) => {
+	await waitForSyncStatus(freshPageFor(syncWorld), label)
 })
 
 Given('I add content {string} {string}', async ({ page }, title: string, content: string) => {

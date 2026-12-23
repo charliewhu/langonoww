@@ -19,12 +19,14 @@
 		dictionaryRepository: providedDictionaryRepository,
 		setup,
 		component: Component,
+		sync,
 	}: {
 		store?: MergeableStore<reactiveTables.ReadingTinybaseSchema>
 		dictionaryStore?: Store<reactiveTables.DictionaryTinybaseSchema>
 		dictionaryRepository?: services.IDictionaryRepository
 		setup?: (services: services.Services) => unknown
 		component?: SvelteComponent
+		sync?: services.ISyncStatus
 	} = $props()
 
 	const ready = untrack(() => {
@@ -43,6 +45,7 @@
 			user: testUser,
 			uow,
 			dictionaries,
+			sync,
 		})
 		context.setServices(appServices)
 		return setup ? Promise.resolve(setup(appServices)) : undefined

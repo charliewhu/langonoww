@@ -1,7 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import * as domain from '#lib/domain'
 import * as readingSchema from '#lib/adapters/reading/schema'
+import type * as syncController from '#lib/adapters/sync/controller'
 import { bootstrap } from '#lib/app/bootstrap'
+import type { SyncStatus } from '#lib/services/ports'
 import {
 	createItalianDictionarySeed,
 	createSpanishDictionarySeed,
@@ -14,6 +16,37 @@ const routeConfig = {
 	user: domain.User.reconstitute({ id: '1' }),
 }
 
+function createFakeSyncController(initialStatus: SyncStatus, onStart: () => unknown = () => {}) {
+	let status = initialStatus
+	let startImpl = onStart
+	const listeners = new Set<() => void>()
+	const start = vi.fn(() => startImpl())
+	const destroy = vi.fn(async () => {})
+	return {
+		controller: {
+			getStatus: () => status,
+			subscribe(listener: () => void) {
+				listeners.add(listener)
+				return () => {
+					listeners.delete(listener)
+				}
+			},
+			start,
+			stop: vi.fn(async () => {}),
+			destroy,
+		} satisfies syncController.SyncController,
+		start,
+		destroy,
+		setStart(nextStart: () => unknown) {
+			startImpl = nextStart
+		},
+		setStatus(nextStatus: SyncStatus) {
+			status = nextStatus
+			for (const listener of [...listeners]) listener()
+		},
+	}
+}
+
 function trackDatabase(prefix: string) {
 	const name = `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2)}`
 	databases.add(name)
@@ -22,6 +55,7 @@ function trackDatabase(prefix: string) {
 
 afterEach(async () => {
 	vi.restoreAllMocks()
+	vi.unstubAllGlobals()
 	for (const name of databases) {
 		await deleteDatabase(name)
 	}
@@ -49,6 +83,7 @@ describe('composition bootstrap', () => {
 				{ language: 'es', version: 3, loadSeed: loadSpanishSeed },
 				{ language: 'it', version: 1, loadSeed: loadItalianSeed },
 			],
+			sync: false,
 		})
 		expect(Object.keys(result)).toEqual(['services'])
 		const { services } = result
@@ -131,6 +166,7 @@ describe('composition bootstrap', () => {
 					},
 				},
 			],
+			sync: false,
 		})
 		const spanish = new domain.Language({ code: 'es', name: 'Spanish' })
 
@@ -154,6 +190,7 @@ describe('composition bootstrap', () => {
 					loadSeed: async () => createSpanishDictionarySeed({ version: 2 }),
 				},
 			],
+			sync: false,
 		})
 		const spanish = new domain.Language({ code: 'es', name: 'Spanish' })
 
@@ -162,5 +199,134 @@ describe('composition bootstrap', () => {
 		)
 		expect(services.dictionary.getStatus(spanish)).toEqual('error')
 		expect(services.dictionary.getDictionary(spanish)).toBeUndefined()
+	})
+
+	it('keeps sync disabled with an offline status and no sockets when sync is false', async () => {
+		const readingDb = trackDatabase('bootstrap-reading')
+		const fakeWebSocket = vi.fn()
+		vi.stubGlobal('WebSocket', fakeWebSocket)
+
+		const { services } = await bootstrap({
+			...routeConfig,
+			readingDatabaseName: readingDb,
+			sync: false,
+		})
+
+		expect(services.sync.getStatus()).toEqual('offline')
+		expect(fakeWebSocket).not.toHaveBeenCalled()
+
+		const spanish = new domain.Language({ code: 'es', name: 'Spanish' })
+		await services.reader.ensureReader(spanish)
+		await services.text.createText(spanish, { title: 'local', content: 'hola' })
+		const reopened = await readingSchema.openReadingStoreAtDatabase(readingDb)
+		expect(Object.values(reopened.store.getTable('texts')).map((text) => text.title)).toEqual([
+			'local',
+		])
+	})
+
+	it('starts injected sync after the local reading store opens and exposes status reactively', async () => {
+		const readingDb = trackDatabase('bootstrap-reading')
+		const existing = await readingSchema.openReadingStoreAtDatabase(readingDb)
+		existing.store.setRow('users', '1', { id: '1' })
+		existing.store.setRow('languages', 'es', { code: 'es', name: 'Spanish' })
+		existing.store.setRow('readers', '1:es', { id: '1:es', user: '1', language: 'es' })
+		await existing.save()
+
+		const fake = createFakeSyncController('syncing')
+		let observedStoreDuringCreation: syncController.SyncControllerOptions['store'] | undefined
+		const createController = vi.fn((options: syncController.SyncControllerOptions) => {
+			observedStoreDuringCreation = options.store
+			return fake.controller
+		})
+
+		const { services } = await bootstrap({
+			...routeConfig,
+			readingDatabaseName: readingDb,
+			sync: {
+				url: 'ws://example.test/sync/user/1',
+				retry: { initialDelayMs: 25 },
+				createController,
+			},
+		})
+
+		expect(createController).toHaveBeenCalledTimes(1)
+		expect(createController.mock.calls[0][0]).toMatchObject({
+			userId: '1',
+			url: 'ws://example.test/sync/user/1',
+			retry: { initialDelayMs: 25 },
+		})
+		expect(observedStoreDuringCreation?.getRow('users', '1')).toEqual({ id: '1' })
+		expect(fake.start).toHaveBeenCalledTimes(1)
+		expect(fake.destroy).not.toHaveBeenCalled()
+		expect(services.sync.getStatus()).toEqual('syncing')
+
+		const updates: SyncStatus[] = []
+		services.sync.subscribe(() => updates.push(services.sync.getStatus()))
+		fake.setStatus('synced')
+		fake.setStatus('offline')
+
+		expect(updates).toEqual(['synced', 'offline'])
+	})
+
+	it('keeps bootstrap and local reading usable when controller creation fails', async () => {
+		const readingDb = trackDatabase('bootstrap-reading')
+		const createController = vi.fn(() => {
+			throw new Error('sync unavailable')
+		})
+
+		const { services } = await bootstrap({
+			...routeConfig,
+			readingDatabaseName: readingDb,
+			sync: { createController },
+		})
+
+		expect(services.sync.getStatus()).toEqual('error')
+		const spanish = new domain.Language({ code: 'es', name: 'Spanish' })
+		await services.reader.ensureReader(spanish)
+		await services.text.createText(spanish, { title: 'local', content: 'hola' })
+		expect(services.reader.getReader(spanish)?.texts.map((text) => text.title)).toEqual(['local'])
+		const reopened = await readingSchema.openReadingStoreAtDatabase(readingDb)
+		expect(Object.values(reopened.store.getTable('texts')).map((text) => text.title)).toEqual([
+			'local',
+		])
+	})
+
+	it('reports error and keeps local reading usable when starting injected sync throws', async () => {
+		const readingDb = trackDatabase('bootstrap-reading')
+		const fake = createFakeSyncController('syncing', () => {
+			throw new Error('start failed')
+		})
+
+		const { services } = await bootstrap({
+			...routeConfig,
+			readingDatabaseName: readingDb,
+			sync: { createController: () => fake.controller },
+		})
+
+		expect(services.sync.getStatus()).toEqual('error')
+		expect(fake.destroy).toHaveBeenCalledTimes(1)
+		const spanish = new domain.Language({ code: 'es', name: 'Spanish' })
+		await services.reader.ensureReader(spanish)
+		await services.text.createText(spanish, { title: 'still works', content: 'hola' })
+		expect(services.reader.getReader(spanish)?.texts.map((text) => text.title)).toEqual([
+			'still works',
+		])
+	})
+
+	it('reports error when starting injected sync rejects asynchronously', async () => {
+		const readingDb = trackDatabase('bootstrap-reading')
+		const fake = createFakeSyncController('syncing')
+		fake.setStart(async () => {
+			throw new Error('async start failed')
+		})
+
+		const { services } = await bootstrap({
+			...routeConfig,
+			readingDatabaseName: readingDb,
+			sync: { createController: () => fake.controller },
+		})
+
+		await vi.waitFor(() => expect(services.sync.getStatus()).toEqual('error'))
+		expect(fake.destroy).toHaveBeenCalledTimes(1)
 	})
 })

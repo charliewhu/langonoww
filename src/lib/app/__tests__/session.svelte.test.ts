@@ -101,7 +101,7 @@ describe('session User resolution', () => {
 		expect(user.id).toEqual('1')
 		expect(localStorage.getItem(USER_KEY)).toEqual('1')
 
-		const { services } = await bootstrap.bootstrap({ user })
+		const { services } = await bootstrap.bootstrap({ user, sync: false })
 		const ensured = await services.reader.ensureReader(spanish)
 		const reader = services.reader.getReader(spanish)
 
@@ -193,7 +193,11 @@ describe('session User resolution', () => {
 		trackedDatabases.add(readingDb)
 		const user = await session.resolveCurrentUser()
 
-		const { services } = await bootstrap.bootstrap({ user, readingDatabaseName: readingDb })
+		const { services } = await bootstrap.bootstrap({
+			user,
+			readingDatabaseName: readingDb,
+			sync: false,
+		})
 		const reader = await services.reader.ensureReader(spanish)
 
 		expect(reader.id).toEqual(`${user.id}:es`)
