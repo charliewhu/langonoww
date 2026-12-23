@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { createDictionaryStoreWithSchema, seedDictionary } from '#lib/adapters/dictionary/schema'
-import { createDictionaryRepository } from './dictionaryRepository'
+import { createDictionaryRepository } from '../dictionaryRepository'
 import * as domain from '#lib/domain'
 import { createSpanishDictionarySeed } from '#lib/test-utils/dictionary'
 

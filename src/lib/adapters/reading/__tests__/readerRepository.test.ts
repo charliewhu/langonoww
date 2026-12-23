@@ -6,7 +6,7 @@ import {
 } from '#lib/adapters/reading/schema'
 import { createReactiveReadingTables } from '#lib/adapters/reading/reactiveTables'
 import { testReadingDefaults } from '#lib/test-utils/uow'
-import { createReaderRepository } from './readerRepository'
+import { createReaderRepository } from '../readerRepository'
 import * as domain from '#lib/domain'
 
 const readerId = '1:es'

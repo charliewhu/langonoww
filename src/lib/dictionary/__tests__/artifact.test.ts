@@ -1,10 +1,10 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import type { DictionarySeed } from './conversion'
+import type { DictionarySeed } from '../conversion'
 
 function readSeed(name: string) {
 	return JSON.parse(
-		readFileSync(new URL(`../../../static/dictionaries/${name}`, import.meta.url), 'utf8'),
+		readFileSync(new URL(`../../../../static/dictionaries/${name}`, import.meta.url), 'utf8'),
 	) as DictionarySeed
 }
 

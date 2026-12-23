@@ -145,7 +145,11 @@ describe('layer import boundaries', () => {
 		]
 
 		expect(await restrictedImportLines('src/routes/example.spec.ts', imports)).toEqual([])
-		expect(await restrictedImportLines('src/lib/services/example.test.ts', imports)).toEqual([])
-		expect(await restrictedImportLines('src/lib/adapters/example.test.ts', imports)).toEqual([])
+		expect(
+			await restrictedImportLines('src/lib/services/__tests__/example.test.ts', imports),
+		).toEqual([])
+		expect(
+			await restrictedImportLines('src/lib/adapters/__tests__/example.test.ts', imports),
+		).toEqual([])
 	})
 })

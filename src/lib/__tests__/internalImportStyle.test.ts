@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { lintRuleLines } from './test-utils/eslint'
+import { lintRuleLines } from '../test-utils/eslint'
 
 const RULE_ID = 'langonoww/no-named-internal-imports'
 
@@ -72,7 +72,9 @@ describe('internal namespace import convention', () => {
 			"import { createSpanishDictionarySeed } from './dictionary'",
 		].join('\n')
 
-		expect(await lintRuleLines('src/lib/domain/reader.test.ts', source, RULE_ID)).toEqual([])
+		expect(await lintRuleLines('src/lib/domain/__tests__/reader.test.ts', source, RULE_ID)).toEqual(
+			[],
+		)
 		expect(await lintRuleLines('src/routes/texts/page.svelte.spec.ts', source, RULE_ID)).toEqual([])
 		expect(await lintRuleLines('src/lib/test-utils/services.ts', source, RULE_ID)).toEqual([])
 		expect(await lintRuleLines('src/lib/test-utils/TestRuntime.svelte', source, RULE_ID)).toEqual(
