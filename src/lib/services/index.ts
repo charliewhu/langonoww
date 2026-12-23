@@ -9,9 +9,4 @@ export {
 	getTextUnfamiliarStats,
 	type TextCompletionSummary,
 } from '#lib/services/text'
-export {
-	createUnitOfWork,
-	type TransactionCapability,
-	type UnitOfWorkDependencies,
-} from '#lib/services/unitOfWork'
 export { createWordService } from '#lib/services/word'

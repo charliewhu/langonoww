@@ -41,7 +41,7 @@ const servicesForbiddenImports =
 	'^(?:#lib/(?:adapters|app|runtime|test-utils)(?:/|$)|(?:.*/)?(?:adapters|app|runtime|test-utils)/|svelte(?:/|$)|tinybase(?:/|$)|\\$app(?:/|$)|@sveltejs/)'
 
 const adaptersForbiddenImports =
-	'^(?:#lib/(?:app|runtime|test-utils)(?:/|$)|#lib/services(?:$|/(?!ports$|unitOfWork$).*)|(?:.*/)?(?:app|runtime|test-utils)/|.*\\.svelte$|svelte$|\\$app(?:/|$)|@sveltejs/)'
+	'^(?:#lib/(?:app|runtime|test-utils)(?:/|$)|#lib/services(?:$|/(?!ports$).*)|(?:.*/)?(?:app|runtime|test-utils)/|.*\\.svelte$|svelte$|\\$app(?:/|$)|@sveltejs/)'
 
 const routesForbiddenImports =
 	'^(?:#lib/(?:adapters|runtime|test-utils)(?:/|$)|#lib/app(?:$|/(?!context$).*)|(?:.*/)?(?:adapters|runtime|test-utils)/|tinybase(?:/|$))'

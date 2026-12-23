@@ -39,7 +39,7 @@ describe('layer import boundaries', () => {
 			'#lib/domain',
 			'#lib/services/ports',
 			'#lib/services/reader',
-			'#lib/adapters/store/tinybaseTransaction',
+			'#lib/adapters/unitOfWork',
 			'#lib/app/bootstrap',
 			'#lib/adapters/dictionary/seed',
 			'#lib/test-utils/services',
@@ -56,8 +56,9 @@ describe('layer import boundaries', () => {
 		const imports = [
 			'#lib/domain',
 			'#lib/services/ports',
-			'#lib/services/unitOfWork',
+			'#lib/services/container',
 			'#lib/adapters/reading/schema',
+			'#lib/adapters/unitOfWork',
 			'#lib/app/bootstrap',
 			'#lib/adapters/dictionary/conversion',
 			'#lib/services',
@@ -65,7 +66,7 @@ describe('layer import boundaries', () => {
 		]
 
 		expect(await restrictedImportLines('src/lib/adapters/reading/example.ts', imports)).toEqual([
-			5, 7, 8,
+			3, 6, 8, 9,
 		])
 	})
 
@@ -87,14 +88,13 @@ describe('layer import boundaries', () => {
 		const imports = [
 			'#lib/domain',
 			'#lib/services',
-			'#lib/services/unitOfWork',
 			'#lib/adapters/reading/readerRepository',
-			'#lib/adapters/store/tinybaseTransaction',
+			'#lib/adapters/unitOfWork',
 			'#lib/adapters/dictionary/seed',
 			'#lib/test-utils/services',
 		]
 
-		expect(await restrictedImportLines('src/lib/app/example.ts', imports)).toEqual([7])
+		expect(await restrictedImportLines('src/lib/app/example.ts', imports)).toEqual([6])
 	})
 
 	it('keeps production composition free of test utilities', async () => {
@@ -124,7 +124,7 @@ describe('layer import boundaries', () => {
 			'#lib/test-utils/TestRuntime.svelte',
 			'#lib/test-utils/services',
 			'#lib/adapters/reading/readerRepository',
-			'#lib/services/unitOfWork',
+			'#lib/adapters/unitOfWork',
 		]
 
 		expect(await restrictedImportLines('src/routes/example.spec.ts', imports)).toEqual([])

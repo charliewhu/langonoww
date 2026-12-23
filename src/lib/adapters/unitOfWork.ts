@@ -1,18 +1,13 @@
+import type * as readingSchema from '#lib/adapters/reading/schema'
 import type { IReaderRepository, IUnitOfWork } from '#lib/services/ports'
 
-export interface TransactionCapability {
-	start(): void
-	commit(): void
-	rollback(): void
-}
-
 export interface UnitOfWorkDependencies {
-	transaction: TransactionCapability
+	connection: readingSchema.ReadingConnection
 	readers: IReaderRepository
-	persist?: () => Promise<unknown>
 }
 
-export function createUnitOfWork({ transaction, readers, persist }: UnitOfWorkDependencies) {
+export function createUnitOfWork({ connection, readers }: UnitOfWorkDependencies) {
+	const { store, save } = connection
 	const unitOfWork: IUnitOfWork = {
 		get readers() {
 			return readers
@@ -21,17 +16,17 @@ export function createUnitOfWork({ transaction, readers, persist }: UnitOfWorkDe
 	}
 
 	async function execute<T>(work: (uow: IUnitOfWork) => Promise<T>) {
-		transaction.start()
+		store.startTransaction()
 		let result: T
 		try {
 			result = await work(unitOfWork)
-			transaction.commit()
+			store.finishTransaction()
 		} catch (error) {
-			transaction.rollback()
+			store.finishTransaction(() => true)
 			throw error
 		}
 
-		await persist?.()
+		await save()
 		return result
 	}
 

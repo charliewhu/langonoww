@@ -5,7 +5,7 @@ import {
 	openDictionaryStore,
 	type DictionarySeedSpec,
 } from '#lib/adapters/dictionary/schema'
-import { openReadingStore, READING_DATABASE_NAME } from '#lib/adapters/reading/schema'
+import { openReadingStoreAtDatabase, READING_DATABASE_NAME } from '#lib/adapters/reading/schema'
 import type { DictionarySeed } from '#lib/adapters/dictionary/conversion'
 import { testUser } from '#lib/test-utils/uow'
 import { createTestUow } from '#lib/test-utils/uow'
@@ -114,9 +114,7 @@ describe('persisted reading store', () => {
 
 		const readingDb = trackDatabase('reading')
 		await writeRawTables(readingDb, readingTables)
-		const { store } = await openReadingStore({
-			databaseName: readingDb,
-		})
+		const { store } = await openReadingStoreAtDatabase(readingDb)
 
 		expect(store.getTable('users')).toEqual(readingTables.users)
 		expect(store.getTable('languages')).toEqual(readingTables.languages)
@@ -132,9 +130,7 @@ describe('persisted reading store', () => {
 		const readingDb = trackDatabase('reading')
 		const put = vi.spyOn(IDBObjectStore.prototype, 'put')
 
-		const { store } = await openReadingStore({
-			databaseName: readingDb,
-		})
+		const { store } = await openReadingStoreAtDatabase(readingDb)
 
 		expect(store.getTable('users')).toEqual({})
 		expect(store.getTable('languages')).toEqual({})
@@ -142,14 +138,25 @@ describe('persisted reading store', () => {
 		expect(put).not.toHaveBeenCalled()
 	})
 
+	it('persists reading changes only when save is awaited explicitly', async () => {
+		const readingDb = trackDatabase('reading')
+		const { store, save } = await openReadingStoreAtDatabase(readingDb)
+
+		store.setRow('words', 'word-1', { reader: '1:es', name: 'hola' })
+
+		expect((await readRawTables(readingDb)).words).toBeUndefined()
+		await save()
+		expect((await readRawTables(readingDb)).words).toEqual({
+			'word-1': { reader: '1:es', name: 'hola', status: 'unknown', seen: 0 },
+		})
+	})
+
 	it('does not rewrite the reading database on boot when reading data already exists', async () => {
 		const readingDb = trackDatabase('reading')
 		await writeRawTables(readingDb, readingTables)
 		const put = vi.spyOn(IDBObjectStore.prototype, 'put')
 
-		const { store } = await openReadingStore({
-			databaseName: readingDb,
-		})
+		const { store } = await openReadingStoreAtDatabase(readingDb)
 
 		expect(store.getTable('users')).toEqual(readingTables.users)
 		expect(store.getTable('texts')).toEqual(readingTables.texts)
@@ -159,12 +166,10 @@ describe('persisted reading store', () => {
 
 	it('persists Reader commits only to the reading database, never the Dictionary store', async () => {
 		const readingDb = trackDatabase('reading')
-		const { store, persist } = await openReadingStore({
-			databaseName: readingDb,
-		})
+		const { store, save } = await openReadingStoreAtDatabase(readingDb)
 		const dictionaryStore = createDictionaryStoreWithSchema()
 		const dictionaryBefore = cloneTables(dictionaryStore.getTables())
-		const { uow } = createTestUow(store, dictionaryStore, persist)
+		const { uow } = createTestUow(store, dictionaryStore, save)
 		const writtenDatabases: string[] = []
 		const originalPut = IDBObjectStore.prototype.put
 		const put = vi.spyOn(IDBObjectStore.prototype, 'put').mockImplementation(function (

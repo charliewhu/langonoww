@@ -7,8 +7,8 @@ const french = new domain.Language({ code: 'fr', name: 'French' })
 
 describe('ensure Reader', () => {
 	it('returns no Reader until ensured, then creates and saves it only once', async () => {
-		const persist = vi.fn(async () => {})
-		const { services, store } = createTestServices({ persist })
+		const save = vi.fn(async () => {})
+		const { services, store } = createTestServices({ save })
 		store.delRow('readers', '1:es')
 
 		expect(services.reader.getReader(spanish)).toBeUndefined()
@@ -17,11 +17,11 @@ describe('ensure Reader', () => {
 
 		expect(created.id).toEqual('1:es')
 		expect(services.reader.getReader(spanish)?.id).toEqual('1:es')
-		expect(persist).toHaveBeenCalledTimes(1)
+		expect(save).toHaveBeenCalledTimes(1)
 
 		await services.reader.ensureReader(spanish)
 
-		expect(persist).toHaveBeenCalledTimes(1)
+		expect(save).toHaveBeenCalledTimes(1)
 		expect(services.reader.getReader(spanish)?.id).toEqual('1:es')
 	})
 

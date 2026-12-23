@@ -1,5 +1,5 @@
 import { createStore } from 'tinybase/with-schemas'
-import * as storeConnection from '#lib/adapters/store/connection'
+import { createIndexedDbPersister } from 'tinybase/persisters/persister-indexed-db/with-schemas'
 
 export const READING_DATABASE_NAME = 'langonoww'
 
@@ -45,31 +45,43 @@ export function createReadingStoreWithSchema() {
 
 export type ReadingStore = ReturnType<typeof createReadingStoreWithSchema>
 
-export interface OpenReadingStoreOptions {
-	databaseName?: string
+export interface ReadingConnection {
+	readonly store: ReadingStore
+	save(): Promise<unknown>
 }
 
-export async function openReadingStore({
-	databaseName = READING_DATABASE_NAME,
-}: OpenReadingStoreOptions = {}) {
-	return storeConnection.connectPersistedStore({
-		createStore: createReadingStoreWithSchema,
-		databaseName,
-		errorMessage: 'Failed to initialize database:',
-	})
+async function connectReadingStore(databaseName: string) {
+	const store = createReadingStoreWithSchema()
+	const persister = createIndexedDbPersister(store, databaseName)
+
+	try {
+		await persister.load()
+	} catch (error) {
+		console.error('Failed to initialize database:', error)
+		throw error
+	}
+
+	return { store, save: () => persister.save() }
+}
+
+export function openReadingStore() {
+	return connectReadingStore(READING_DATABASE_NAME)
+}
+
+// Test-only database-name override for isolated browser integration tests.
+export function openReadingStoreAtDatabase(databaseName: string) {
+	return connectReadingStore(databaseName)
 }
 
 const LOCAL_READING_DATA_TABLES = ['readers', 'texts', 'text_words', 'words']
 
-export async function hasExistingLocalReadingData({
-	databaseName = READING_DATABASE_NAME,
-}: OpenReadingStoreOptions = {}) {
+export async function hasExistingLocalReadingData() {
 	if (typeof indexedDB === 'undefined') return false
 	const databases = await indexedDB.databases()
-	if (!databases.some((database) => database.name === databaseName)) return false
+	if (!databases.some((database) => database.name === READING_DATABASE_NAME)) return false
 
 	return new Promise<boolean>((resolve, reject) => {
-		const request = indexedDB.open(databaseName)
+		const request = indexedDB.open(READING_DATABASE_NAME)
 		request.onerror = () => reject(request.error)
 		request.onsuccess = () => {
 			const db = request.result
