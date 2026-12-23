@@ -3,13 +3,19 @@ services:
     image: ghcr.io/charliewhu/langonoww:latest
     environment:
       PORT: 4000
-    command: ['node', 'build']
+      SYNC_DATABASE_PATH: /data/sync.sqlite
+    command: ['node', 'build/productionEntry.js']
+    volumes:
+      - sync-data:/data
     labels:
       caddy: langonoww.charlieavery.site
       caddy.reverse_proxy: '{{upstreams 4000}}'
     networks:
       - web
     restart: unless-stopped
+
+volumes:
+  sync-data:
 
 networks:
   web:

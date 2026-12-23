@@ -4,10 +4,12 @@ import tailwindcss from '@tailwindcss/vite'
 import { defineConfig } from 'vitest/config'
 import { playwright } from '@vitest/browser-playwright'
 import { sveltekit } from '@sveltejs/kit/vite'
+import { syncServerPlugin } from '#lib/app/server/devSyncPlugin'
 
 export default defineConfig({
 	plugins: [
 		tailwindcss(),
+		syncServerPlugin(),
 		sveltekit({
 			adapter: adapter(),
 			paths: {

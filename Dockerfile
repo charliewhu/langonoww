@@ -16,3 +16,5 @@ COPY . /app/
 
 # build app
 RUN pnpm build
+
+CMD ["node", "build/productionEntry.js"]
