@@ -23,7 +23,6 @@ export async function bootstrap({
 	dictionaryDatabaseNameFor,
 	dictionarySeeds,
 }: BootstrapOptions) {
-	const languages = catalogue.supportedLanguages()
 	const seedSpecs =
 		dictionarySeeds ??
 		catalogue.supportedLanguageEntries().map((entry) => ({
@@ -34,7 +33,6 @@ export async function bootstrap({
 
 	const { store, persist } = await readingSchema.openReadingStore({
 		databaseName: readingDatabaseName,
-		defaults: { user, languages },
 	})
 	const readers = readerRepository.createReaderRepository(
 		store,

@@ -1,5 +1,4 @@
 import { createStore } from 'tinybase/with-schemas'
-import * as domain from '#lib/domain'
 import * as storeConnection from '#lib/adapters/store/connection'
 
 export const READING_DATABASE_NAME = 'langonoww'
@@ -46,48 +45,61 @@ export function createReadingStoreWithSchema() {
 
 export type ReadingStore = ReturnType<typeof createReadingStoreWithSchema>
 
-export interface ReadingDefaults {
-	readonly user: domain.User
-	readonly languages: readonly domain.Language[]
-}
-
-export function seedDefaults(store: ReadingStore, defaults: ReadingDefaults) {
-	if (!store.hasRow('users', defaults.user.id)) {
-		store.setRow('users', defaults.user.id, { id: defaults.user.id })
-	}
-
-	for (const language of defaults.languages) {
-		if (!store.hasRow('languages', language.code)) {
-			store.setRow('languages', language.code, { code: language.code, name: language.name })
-		}
-		const readerId = domain.readerIdFor(defaults.user.id, language.code)
-		if (!store.hasRow('readers', readerId)) {
-			store.setRow('readers', readerId, {
-				id: readerId,
-				user: defaults.user.id,
-				language: language.code,
-			})
-		}
-	}
-}
-
 export interface OpenReadingStoreOptions {
 	databaseName?: string
-	defaults: ReadingDefaults
 }
 
 export async function openReadingStore({
 	databaseName = READING_DATABASE_NAME,
-	defaults,
-}: OpenReadingStoreOptions) {
+}: OpenReadingStoreOptions = {}) {
 	return storeConnection.connectPersistedStore({
 		createStore: createReadingStoreWithSchema,
 		databaseName,
 		errorMessage: 'Failed to initialize database:',
-		initialize: async ({ store, persist }) => {
-			const before = JSON.stringify(store.getTables())
-			seedDefaults(store, defaults)
-			if (JSON.stringify(store.getTables()) !== before) await persist()
-		},
+	})
+}
+
+const LOCAL_READING_DATA_TABLES = ['readers', 'texts', 'text_words', 'words']
+
+export async function hasExistingLocalReadingData({
+	databaseName = READING_DATABASE_NAME,
+}: OpenReadingStoreOptions = {}) {
+	if (typeof indexedDB === 'undefined') return false
+	const databases = await indexedDB.databases()
+	if (!databases.some((database) => database.name === databaseName)) return false
+
+	return new Promise<boolean>((resolve, reject) => {
+		const request = indexedDB.open(databaseName)
+		request.onerror = () => reject(request.error)
+		request.onsuccess = () => {
+			const db = request.result
+			if (!db.objectStoreNames.contains('t')) {
+				db.close()
+				resolve(false)
+				return
+			}
+			const transaction = db.transaction(['t'], 'readonly')
+			const getAll = transaction.objectStore('t').getAll()
+			let entries: Array<{ k: string; v: Record<string, unknown> }> = []
+			getAll.onsuccess = () => {
+				entries = getAll.result as Array<{ k: string; v: Record<string, unknown> }>
+			}
+			transaction.oncomplete = () => {
+				db.close()
+				resolve(
+					entries.some(
+						({ k, v }) =>
+							LOCAL_READING_DATA_TABLES.includes(k) &&
+							v !== null &&
+							typeof v === 'object' &&
+							Object.keys(v).length > 0,
+					),
+				)
+			}
+			transaction.onerror = transaction.onabort = () => {
+				db.close()
+				reject(getAll.error ?? transaction.error)
+			}
+		}
 	})
 }

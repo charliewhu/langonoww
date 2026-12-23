@@ -1,17 +1,7 @@
 import { describe, it, expect } from 'vitest'
-import {
-	createReadingStoreWithSchema,
-	seedDefaults,
-	type ReadingStore,
-} from '#lib/adapters/reading/schema'
+import { createReadingStoreWithSchema, type ReadingStore } from '#lib/adapters/reading/schema'
 import { createDictionaryStoreWithSchema, seedDictionary } from '#lib/adapters/dictionary/schema'
-import { Language, User } from '#lib/domain'
 import { createSpanishDictionarySeed } from '#lib/test-utils/dictionary'
-import { testReadingDefaults } from '#lib/test-utils/uow'
-
-const title = 'title'
-const content = 'This: example'
-const defaults = testReadingDefaults
 
 describe('reading store schema', () => {
 	it('excludes dictionary tables from the reading store', () => {
@@ -21,124 +11,13 @@ describe('reading store schema', () => {
 
 		expect(tableNames).toEqual(['languages', 'readers', 'text_words', 'texts', 'users', 'words'])
 	})
-})
 
-describe('seedDefaults', () => {
-	it('seeds the single User, supported Languages, and a Reader for each Language', () => {
+	it('starts without Users, Languages or Readers until a Reader is ensured or saved', () => {
 		const store = createReadingStoreWithSchema()
 
-		seedDefaults(store, defaults)
-
-		expect(store.getTable('users')).toEqual({ '1': { id: '1' } })
-		expect(store.getTable('languages')).toEqual({
-			es: { code: 'es', name: 'Spanish' },
-			it: { code: 'it', name: 'Italian' },
-		})
-		expect(store.getTable('readers')).toEqual({
-			'1:es': { id: '1:es', user: '1', language: 'es' },
-			'1:it': { id: '1:it', user: '1', language: 'it' },
-		})
-	})
-
-	it('is idempotent and does not overwrite existing data', () => {
-		const store = createReadingStoreWithSchema()
-		seedDefaults(store, defaults)
-		store.setRow('texts', 'existing', {
-			reader: '1:es',
-			title,
-			content,
-			completionCount: 0,
-		})
-
-		seedDefaults(store, defaults)
-
-		expect(store.getRow('texts', 'existing')).toEqual({
-			reader: '1:es',
-			title,
-			content,
-			completionCount: 0,
-			lastNewlyKnownWordIds: '[]',
-		})
-		expect(store.getTable('users')).toEqual({ '1': { id: '1' } })
-		expect(store.getTable('languages')).toEqual({
-			es: { code: 'es', name: 'Spanish' },
-			it: { code: 'it', name: 'Italian' },
-		})
-		expect(store.getTable('readers')).toEqual({
-			'1:es': { id: '1:es', user: '1', language: 'es' },
-			'1:it': { id: '1:it', user: '1', language: 'it' },
-		})
-	})
-
-	it('adds a missing Language and Reader idempotently without touching existing reading data', () => {
-		const store = createReadingStoreWithSchema()
-		const spanishOnlyDefaults = { ...defaults, languages: [defaults.languages[0]] }
-		seedDefaults(store, spanishOnlyDefaults)
-		store.setRow('texts', 'existing', {
-			reader: '1:es',
-			title,
-			content,
-			completionCount: 0,
-		})
-		store.setRow('text_words', 'tw-existing', {
-			text: 'existing',
-			name: 'hola',
-			order: 0,
-		})
-		store.setRow('words', 'word-existing', {
-			reader: '1:es',
-			name: 'hola',
-			status: 'known',
-			seen: 2,
-		})
-
-		seedDefaults(store, defaults)
-		seedDefaults(store, defaults)
-
-		expect(store.getTable('users')).toEqual({ '1': { id: '1' } })
-		expect(store.getTable('languages')).toEqual({
-			es: { code: 'es', name: 'Spanish' },
-			it: { code: 'it', name: 'Italian' },
-		})
-		expect(store.getTable('readers')).toEqual({
-			'1:es': { id: '1:es', user: '1', language: 'es' },
-			'1:it': { id: '1:it', user: '1', language: 'it' },
-		})
-		expect(store.getRow('texts', 'existing')).toEqual({
-			reader: '1:es',
-			title,
-			content,
-			completionCount: 0,
-			lastNewlyKnownWordIds: '[]',
-		})
-		expect(store.getRow('text_words', 'tw-existing')).toEqual({
-			text: 'existing',
-			name: 'hola',
-			order: 0,
-		})
-		expect(store.getRow('words', 'word-existing')).toEqual({
-			reader: '1:es',
-			name: 'hola',
-			status: 'known',
-			seen: 2,
-		})
-	})
-
-	it('seeds only the defaults supplied by composition', () => {
-		const store = createReadingStoreWithSchema()
-		const french = new Language({ code: 'fr', name: 'French' })
-		const user = User.reconstitute({ id: '9' })
-
-		seedDefaults(store, {
-			user,
-			languages: [french],
-		})
-
-		expect(store.getTable('users')).toEqual({ '9': { id: '9' } })
-		expect(store.getTable('languages')).toEqual({ fr: { code: 'fr', name: 'French' } })
-		expect(store.getTable('readers')).toEqual({
-			'9:fr': { id: '9:fr', user: '9', language: 'fr' },
-		})
+		expect(store.getTable('users')).toEqual({})
+		expect(store.getTable('languages')).toEqual({})
+		expect(store.getTable('readers')).toEqual({})
 	})
 })
 
@@ -173,7 +52,9 @@ describe('seedDictionary', () => {
 
 	it('leaves User, Reader, Language, Text and Word data untouched', () => {
 		const readingStore = createReadingStoreWithSchema()
-		seedDefaults(readingStore, defaults)
+		readingStore.setRow('users', '1', { id: '1' })
+		readingStore.setRow('languages', 'es', { code: 'es', name: 'Spanish' })
+		readingStore.setRow('readers', '1:es', { id: '1:es', user: '1', language: 'es' })
 		readingStore.setRow('texts', 'text-1', {
 			reader: '1:es',
 			title: 'Hola',

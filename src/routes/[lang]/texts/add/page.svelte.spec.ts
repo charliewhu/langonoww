@@ -84,6 +84,7 @@ describe('add text', () => {
 				component: Page,
 				setup: async (provided: Services) => {
 					services = provided
+					await provided.reader.ensureReader(spanish)
 					resolveReady()
 				},
 			},
