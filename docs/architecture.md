@@ -45,13 +45,12 @@ src/
         schema.ts                 # per-Language dictionary tables, seeding, open
         dictionaryRepository.ts   # IDictionaryRepository over one dictionary store
         lazyDictionaryRepository.ts # per-Language lazy loading/status/subscription
+        conversion.ts             # Wiktionary TSV -> Dictionary seed conversion
+        config.ts                 # per-Language dictionary build config and seed loaders
     app/                          # composition root only
       bootstrap.ts                # wires adapters, repositories, UoW, services
       context.ts                  # Svelte context getServices/setServices
       ServicesProvider.svelte     # provides injected Services to the route tree
-    dictionary/                   # seed generation/conversion and per-Language seed registry
-      config.ts
-      conversion.ts
     test-utils/                   # shared test runtime, fixtures and indexedDb helpers
 ```
 
@@ -59,12 +58,12 @@ Deleted concepts: no `src/lib/composition/`, no `src/lib/routing/`, no `src/lib/
 
 ## Query trace: render the Texts list for Spanish
 
-1. **Composition entry** — `src/routes/+layout.svelte` awaits `bootstrap({ user: languages.DEFAULT_USER, languages: languages.supportedLanguages() })` from `src/lib/app/bootstrap.ts`. Bootstrap resolves each offered Language's seed config from `src/lib/dictionary/config.ts` (throws if one is missing), opens only the reading store via `adapters/reading/schema.ts`, creates `createReaderRepository` with `createReactiveReadingTables`, creates the lazy dictionary repository and Unit of Work, and exposes `Services` through `app/ServicesProvider.svelte` + `app/context.ts`.
+1. **Composition entry** — `src/routes/+layout.svelte` awaits `bootstrap({ user: languages.DEFAULT_USER, languages: languages.supportedLanguages() })` from `src/lib/app/bootstrap.ts`. Bootstrap resolves each offered Language's seed config from `src/lib/adapters/dictionary/config.ts` (throws if one is missing), opens only the reading store via `adapters/reading/schema.ts`, creates `createReaderRepository` with `createReactiveReadingTables`, creates the lazy dictionary repository and Unit of Work, and exposes `Services` through `app/ServicesProvider.svelte` + `app/context.ts`.
 2. **Route asks injected services** — `src/routes/[lang]/texts/+page.svelte` calls `context.getServices()`, derives scope from `src/routes/languageScope.ts`, and reads `services.reader.getReader(readerId)` and `services.getTextUnfamiliarStats(text)`.
 3. **Service** — `src/lib/services/reader.ts` calls `uow.readers.get(id)`; `getTextUnfamiliarStats` lives in `src/lib/services/text.ts`.
 4. **Port to adapter** — `IReaderRepository` (`services/ports.ts`) is implemented by the private class behind `createReaderRepository` (`adapters/reading/readerRepository.ts`). It reads the tables callback supplied by `createReactiveReadingTables` (`adapters/reading/reactiveTables.ts`), reconstituting `domain.Reader`, `Text`, `TextWord` and `Word` through `src/lib/domain/reader.ts`.
 5. **Storage** — `reactiveTables.ts` subscribes to TinyBase table listeners over the reading store (`reading/schema.ts`). Svelte consumers re-render when committed rows change.
-6. **Dictionary read (separate path)** — `AppShell.svelte` calls `services.dictionary.ensureLoaded(scope.language)`. `src/lib/services/dictionary.ts` delegates through `IDictionaryRepository` to `createLazyDictionaryRepository`; it opens only `langonoww-dictionary-<code>` through `dictionary/schema.ts` (fetching/seeding only when stale or missing), then wraps it with `createDictionaryRepository` (`dictionary/dictionaryRepository.ts`) to read and cache a `domain.Dictionary`. Reader queries never persist Dictionary stores.
+6. **Dictionary read (separate path)** — `AppShell.svelte` calls `services.dictionary.ensureLoaded(scope.language)`. `src/lib/services/dictionary.ts` delegates through `IDictionaryRepository` to `createLazyDictionaryRepository`; it opens only `langonoww-dictionary-<code>` through `adapters/dictionary/schema.ts` (fetching/seeding only when stale or missing), then wraps it with `createDictionaryRepository` (`adapters/dictionary/dictionaryRepository.ts`) to read and cache a `domain.Dictionary`. Reader queries never persist Dictionary stores.
 
 ## Command trace: mark a Word Known
 

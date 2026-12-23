@@ -1,5 +1,5 @@
-import type { DictionarySource } from '#lib/dictionary/conversion'
-import * as conversion from '#lib/dictionary/conversion'
+import type { DictionarySource } from '#lib/adapters/dictionary/conversion'
+import * as conversion from '#lib/adapters/dictionary/conversion'
 
 export const WIKTIONARY_DICTIONARIES_REPOSITORY =
 	'https://github.com/Vuizur/Wiktionary-Dictionaries'

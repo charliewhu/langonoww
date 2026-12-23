@@ -11,13 +11,13 @@ Seeds are served as raw JSON assets and loaded with `fetch` + `response.json()` 
 | Spanish  | `es` | `static/dictionaries/spanish-en.seed` | `3`          |
 | Italian  | `it` | `static/dictionaries/italian-en.seed` | `1`          |
 
-Spanish starts at version `3` so TinyBase stores that already hold the legacy version `2` Spanish Dictionary reseed it on next boot; Italian starts at version `1`. Each Language has its own version constant in `src/lib/dictionary/conversion.ts` (`SPANISH_DICTIONARY_SEED_VERSION`, `ITALIAN_DICTIONARY_SEED_VERSION`) and its own build configuration in `src/lib/dictionary/config.ts`.
+Spanish starts at version `3` so TinyBase stores that already hold the legacy version `2` Spanish Dictionary reseed it on next boot; Italian starts at version `1`. Each Language has its own version constant in `src/lib/adapters/dictionary/conversion.ts` (`SPANISH_DICTIONARY_SEED_VERSION`, `ITALIAN_DICTIONARY_SEED_VERSION`) and its own build configuration in `src/lib/adapters/dictionary/config.ts`.
 
 Current artifacts contain roughly 28 MB (Spanish: 105,623 entries, 97,956 headwords, 1,019,596 forms) and 30 MB (Italian: 119,984 entries, 113,616 headwords, 1,004,544 forms) of compact JSON.
 
 ## Contents and conversion rules
 
-`src/lib/dictionary/conversion.ts` (`convertWiktionaryDictionary`) is the single converter for every Language:
+`src/lib/adapters/dictionary/conversion.ts` (`convertWiktionaryDictionary`) is the single converter for every Language:
 
 - Input is a Wiktionary TSV where each line is `headword|form1|form2…<tab><i>part of speech</i><br><ol><li>gloss</li>…</ol>` with one or more repeated part-of-speech/gloss blocks in the second column.
 - Every headword/part-of-speech row from the full dataset is converted; there is no lemma cap and no frequency filtering.
@@ -52,9 +52,9 @@ pnpm dictionary:build -- --language es --source .wiktionary-data/Spanish.tsv
 pnpm dictionary:build -- --language it --source .wiktionary-data/Italian.tsv
 ```
 
-`pnpm dictionary:build` (which runs `scripts/build-dictionary.ts`) requires `--language <code>` (`es` or `it`) and either `--source <file>` or `--source-dir <dir>`; there is no output override. `--source-dir` expects the per-Language input file named in the configuration (`Spanish.tsv`, `Italian.tsv`). It reads the single per-Language configuration registry in `src/lib/dictionary/config.ts` (input file, output artifact, source metadata, seed version and seed loader), prints the headword/entry/form counts and writes compact, sorted JSON to the configured artifact. Adding a future Language is a new entry in that configuration and the supported Language catalog, not new converter code.
+`pnpm dictionary:build` (which runs `scripts/build-dictionary.ts`) requires `--language <code>` (`es` or `it`) and either `--source <file>` or `--source-dir <dir>`; there is no output override. `--source-dir` expects the per-Language input file named in the configuration (`Spanish.tsv`, `Italian.tsv`). It reads the single per-Language configuration registry in `src/lib/adapters/dictionary/config.ts` (input file, output artifact, source metadata, seed version and seed loader), prints the headword/entry/form counts and writes compact, sorted JSON to the configured artifact. Adding a future Language is a new entry in that configuration and the supported Language catalog, not new converter code.
 
-Bump the Language's seed version constant in `src/lib/dictionary/conversion.ts` whenever the generated seed contents change so existing TinyBase stores reconcile only that Language's seed-owned dictionary rows on next open without touching User, Reader, Language, Text, or Word data. See [docs/tinybase.md](./tinybase.md) and [ADR-0004](./adr/0004-wiktionary-pipeline-and-multi-language-seeding.md).
+Bump the Language's seed version constant in `src/lib/adapters/dictionary/conversion.ts` whenever the generated seed contents change so existing TinyBase stores reconcile only that Language's seed-owned dictionary rows on next open without touching User, Reader, Language, Text, or Word data. See [docs/tinybase.md](./tinybase.md) and [ADR-0004](./adr/0004-wiktionary-pipeline-and-multi-language-seeding.md).
 
 ## Lookup behaviour
 

@@ -1,4 +1,4 @@
-import type { DictionaryEntry } from '#lib/dictionary/conversion'
+import type { DictionaryEntry } from '#lib/adapters/dictionary/conversion'
 
 export const dictionaryFixtureEntries = {
 	hola: {

@@ -35,13 +35,10 @@ const noRestrictedImports = (message, regex) => [
 ]
 
 const domainForbiddenImports =
-	'^(?:#lib/(?:services|adapters|app|runtime|dictionary|test-utils)(?:/|$)|(?:.*/)?(?:services|adapters|app|runtime|dictionary|test-utils)/|svelte(?:/|$)|tinybase(?:/|$)|\\$app(?:/|$)|@sveltejs/)'
+	'^(?:#lib/(?:services|adapters|app|runtime|test-utils)(?:/|$)|(?:.*/)?(?:services|adapters|app|runtime|test-utils)/|svelte(?:/|$)|tinybase(?:/|$)|\\$app(?:/|$)|@sveltejs/)'
 
 const servicesForbiddenImports =
-	'^(?:#lib/(?:adapters|app|runtime|dictionary|test-utils)(?:/|$)|(?:.*/)?(?:adapters|app|runtime|dictionary|test-utils)/|svelte(?:/|$)|tinybase(?:/|$)|\\$app(?:/|$)|@sveltejs/)'
-
-const dictionaryForbiddenImports =
-	'^(?:#lib/(?:services|adapters|app|runtime|test-utils)(?:/|$)|(?:.*/)?(?:services|adapters|app|runtime|test-utils)/|svelte(?:/|$)|tinybase(?:/|$)|\\$app(?:/|$)|@sveltejs/)'
+	'^(?:#lib/(?:adapters|app|runtime|test-utils)(?:/|$)|(?:.*/)?(?:adapters|app|runtime|test-utils)/|svelte(?:/|$)|tinybase(?:/|$)|\\$app(?:/|$)|@sveltejs/)'
 
 const adaptersForbiddenImports =
 	'^(?:#lib/(?:app|runtime|test-utils)(?:/|$)|#lib/services(?:$|/(?!ports$|unitOfWork$).*)|(?:.*/)?(?:app|runtime|test-utils)/|.*\\.svelte$|svelte$|\\$app(?:/|$)|@sveltejs/)'
@@ -88,21 +85,11 @@ export default defineConfig(
 		},
 	},
 	{
-		files: ['src/lib/dictionary/**/*.{ts,js,svelte}'],
-		ignores: testFiles,
-		rules: {
-			'no-restricted-imports': noRestrictedImports(
-				'Dictionary support may import only domain code, Node builtins and dictionary internals.',
-				dictionaryForbiddenImports,
-			),
-		},
-	},
-	{
 		files: ['src/lib/adapters/**/*.{ts,js,svelte}'],
 		ignores: testFiles,
 		rules: {
 			'no-restricted-imports': noRestrictedImports(
-				'Adapters may import only domain, service ports, adapter internals and dictionary support.',
+				'Adapters may import only domain, service ports and adapter internals.',
 				adaptersForbiddenImports,
 			),
 		},
@@ -122,7 +109,7 @@ export default defineConfig(
 		files: ['src/lib/app/**/*.{ts,js,svelte}'],
 		ignores: testFiles,
 		rules: {
-			// App composition is the sole layer allowed to import adapters, services and dictionary support.
+			// App composition is the sole layer allowed to import adapters and services.
 			'no-restricted-imports': noRestrictedImports(
 				'Production code must not import test utilities.',
 				productionTestUtilsForbiddenImports,
