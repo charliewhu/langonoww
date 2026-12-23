@@ -76,42 +76,64 @@ export function openReadingStoreAtDatabase(databaseName: string) {
 const LOCAL_READING_DATA_TABLES = ['readers', 'texts', 'text_words', 'words']
 
 export async function hasExistingLocalReadingData() {
-	if (typeof indexedDB === 'undefined') return false
-	const databases = await indexedDB.databases()
-	if (!databases.some((database) => database.name === READING_DATABASE_NAME)) return false
+	if (typeof indexedDB === 'undefined' || typeof indexedDB.databases !== 'function') return false
 
-	return new Promise<boolean>((resolve, reject) => {
-		const request = indexedDB.open(READING_DATABASE_NAME)
-		request.onerror = () => reject(request.error)
-		request.onsuccess = () => {
-			const db = request.result
-			if (!db.objectStoreNames.contains('t')) {
-				db.close()
-				resolve(false)
-				return
+	try {
+		const databases = await indexedDB.databases()
+		if (!databases?.some((database) => database.name === READING_DATABASE_NAME)) return false
+	} catch {
+		return false
+	}
+
+	return new Promise<boolean>((resolve) => {
+		let settled = false
+		const finish = (value: boolean) => {
+			if (settled) return
+			settled = true
+			resolve(value)
+		}
+
+		try {
+			const request = indexedDB.open(READING_DATABASE_NAME)
+			request.onblocked = () => finish(false)
+			request.onerror = () => finish(false)
+			request.onsuccess = () => {
+				const db = request.result
+				try {
+					if (!db.objectStoreNames.contains('t')) {
+						db.close()
+						finish(false)
+						return
+					}
+					const transaction = db.transaction(['t'], 'readonly')
+					const getAll = transaction.objectStore('t').getAll()
+					let entries: Array<{ k: string; v: Record<string, unknown> }> = []
+					getAll.onsuccess = () => {
+						entries = getAll.result as Array<{ k: string; v: Record<string, unknown> }>
+					}
+					transaction.oncomplete = () => {
+						db.close()
+						finish(
+							entries.some(
+								({ k, v }) =>
+									LOCAL_READING_DATA_TABLES.includes(k) &&
+									v !== null &&
+									typeof v === 'object' &&
+									Object.keys(v).length > 0,
+							),
+						)
+					}
+					transaction.onerror = transaction.onabort = () => {
+						db.close()
+						finish(false)
+					}
+				} catch {
+					db.close()
+					finish(false)
+				}
 			}
-			const transaction = db.transaction(['t'], 'readonly')
-			const getAll = transaction.objectStore('t').getAll()
-			let entries: Array<{ k: string; v: Record<string, unknown> }> = []
-			getAll.onsuccess = () => {
-				entries = getAll.result as Array<{ k: string; v: Record<string, unknown> }>
-			}
-			transaction.oncomplete = () => {
-				db.close()
-				resolve(
-					entries.some(
-						({ k, v }) =>
-							LOCAL_READING_DATA_TABLES.includes(k) &&
-							v !== null &&
-							typeof v === 'object' &&
-							Object.keys(v).length > 0,
-					),
-				)
-			}
-			transaction.onerror = transaction.onabort = () => {
-				db.close()
-				reject(getAll.error ?? transaction.error)
-			}
+		} catch {
+			finish(false)
 		}
 	})
 }

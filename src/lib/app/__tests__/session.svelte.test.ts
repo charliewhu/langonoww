@@ -54,6 +54,7 @@ beforeEach(async () => {
 
 afterEach(async () => {
 	vi.restoreAllMocks()
+	vi.unstubAllGlobals()
 	localStorage.clear()
 	await deleteDatabase(readingSchema.READING_DATABASE_NAME)
 	for (const databaseName of trackedDatabases) {
@@ -61,6 +62,15 @@ afterEach(async () => {
 	}
 	trackedDatabases.clear()
 })
+
+function createFakeOpenRequest(event: 'blocked' | 'error') {
+	const request = {} as IDBOpenDBRequest
+	queueMicrotask(() => {
+		if (event === 'blocked') request.onblocked?.(new Event('blocked') as IDBVersionChangeEvent)
+		else request.onerror?.(new Event('error'))
+	})
+	return request
+}
 
 describe('session User resolution', () => {
 	it('generates and persists a UUID for a fresh install, then reuses it', async () => {
@@ -109,6 +119,52 @@ describe('session User resolution', () => {
 			['amigo', 'difficult', 2],
 		])
 		expect(await readRawTables(readingSchema.READING_DATABASE_NAME)).toEqual(legacyReadingTables)
+	})
+
+	it('resolves a fresh persisted UUID when IndexedDB is unavailable', async () => {
+		vi.stubGlobal('indexedDB', {})
+
+		const user = await session.resolveCurrentUser()
+
+		expect(user.id).toMatch(UUID_PATTERN)
+		expect(user.id).not.toEqual('1')
+		expect(localStorage.getItem(USER_KEY)).toEqual(user.id)
+	})
+
+	it('resolves a fresh persisted UUID when listing databases fails', async () => {
+		vi.spyOn(indexedDB, 'databases').mockRejectedValue(new DOMException('denied'))
+
+		const user = await session.resolveCurrentUser()
+
+		expect(user.id).toMatch(UUID_PATTERN)
+		expect(user.id).not.toEqual('1')
+		expect(localStorage.getItem(USER_KEY)).toEqual(user.id)
+	})
+
+	it('resolves a fresh persisted UUID when opening the reading database is blocked', async () => {
+		vi.spyOn(indexedDB, 'databases').mockResolvedValue([
+			{ name: readingSchema.READING_DATABASE_NAME },
+		])
+		vi.spyOn(indexedDB, 'open').mockImplementation(() => createFakeOpenRequest('blocked'))
+
+		const user = await session.resolveCurrentUser()
+
+		expect(user.id).toMatch(UUID_PATTERN)
+		expect(user.id).not.toEqual('1')
+		expect(localStorage.getItem(USER_KEY)).toEqual(user.id)
+	})
+
+	it('resolves a fresh persisted UUID when opening the reading database errors', async () => {
+		vi.spyOn(indexedDB, 'databases').mockResolvedValue([
+			{ name: readingSchema.READING_DATABASE_NAME },
+		])
+		vi.spyOn(indexedDB, 'open').mockImplementation(() => createFakeOpenRequest('error'))
+
+		const user = await session.resolveCurrentUser()
+
+		expect(user.id).toMatch(UUID_PATTERN)
+		expect(user.id).not.toEqual('1')
+		expect(localStorage.getItem(USER_KEY)).toEqual(user.id)
 	})
 
 	it('bootstraps with the session-resolved User and ensures user, language and Reader rows lazily', async () => {

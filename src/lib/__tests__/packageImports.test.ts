@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { parse as parseSvelte } from 'svelte/compiler'
 import ts from 'typescript'
@@ -85,11 +85,30 @@ describe('library package imports', () => {
 		const missing = [...usedSpecifiers].filter((specifier) => !importKeys.has(specifier))
 
 		expect(usedSpecifiers.has('#lib/app/bootstrap')).toBe(true)
+		expect(usedSpecifiers.has('#lib/app/session')).toBe(true)
 		expect(usedSpecifiers.has('#lib/adapters/unitOfWork')).toBe(true)
+		expect(usedSpecifiers.has('#lib/catalogue/languages')).toBe(true)
+		expect(usedSpecifiers.has('#lib/catalogue/manifest.json')).toBe(true)
 		expect(usedSpecifiers.has('#lib/services/unitOfWork')).toBe(false)
+		expect([...usedSpecifiers].some((specifier) => specifier.startsWith('#lib/dictionary'))).toBe(
+			false,
+		)
 		expect(missing).toEqual([])
-		expect(importKeys.has('#lib/adapters/store/connection')).toBe(false)
-		expect(importKeys.has('#lib/adapters/store/tinybaseTransaction')).toBe(false)
-		expect(importKeys.has('#lib/services/unitOfWork')).toBe(false)
+		expect(
+			[...importKeys].filter(
+				(key) =>
+					key.startsWith('#lib/dictionary') ||
+					key.startsWith('#lib/services/unitOfWork') ||
+					key === '#lib/adapters/store/connection' ||
+					key === '#lib/adapters/store/tinybaseTransaction',
+			),
+		).toEqual([])
+	})
+
+	it('keeps removed dictionary, service UoW and generic store modules deleted', () => {
+		expect(existsSync('src/lib/dictionary')).toBe(false)
+		expect(existsSync('src/lib/services/unitOfWork.ts')).toBe(false)
+		expect(existsSync('src/lib/adapters/store/connection.ts')).toBe(false)
+		expect(existsSync('src/lib/adapters/store/tinybaseTransaction.ts')).toBe(false)
 	})
 })

@@ -35,16 +35,19 @@ const noRestrictedImports = (message, regex) => [
 ]
 
 const domainForbiddenImports =
-	'^(?:#lib/(?:services|adapters|app|runtime|test-utils)(?:/|$)|(?:.*/)?(?:services|adapters|app|runtime|test-utils)/|svelte(?:/|$)|tinybase(?:/|$)|\\$app(?:/|$)|@sveltejs/)'
+	'^(?:#lib/(?:catalogue|services|adapters|app|runtime|test-utils)(?:/|$)|#lib/dictionary(?:/|$)|(?:.*/)?(?:catalogue|services|adapters|app|runtime|test-utils)/|svelte(?:/|$)|tinybase(?:/|$)|\\$app(?:/|$)|@sveltejs/)'
 
 const servicesForbiddenImports =
-	'^(?:#lib/(?:adapters|app|runtime|test-utils)(?:/|$)|(?:.*/)?(?:adapters|app|runtime|test-utils)/|svelte(?:/|$)|tinybase(?:/|$)|\\$app(?:/|$)|@sveltejs/)'
+	'^(?:#lib/(?:catalogue|adapters|app|runtime|test-utils)(?:/|$)|#lib/dictionary(?:/|$)|(?:.*/)?(?:catalogue|adapters|app|runtime|test-utils)/|svelte(?:/|$)|tinybase(?:/|$)|\\$app(?:/|$)|@sveltejs/)'
 
 const adaptersForbiddenImports =
-	'^(?:#lib/(?:app|runtime|test-utils)(?:/|$)|#lib/services(?:$|/(?!ports$).*)|(?:.*/)?(?:app|runtime|test-utils)/|.*\\.svelte$|svelte$|\\$app(?:/|$)|@sveltejs/)'
+	'^(?:#lib/(?:catalogue|app|runtime|test-utils)(?:/|$)|#lib/dictionary(?:/|$)|#lib/services(?:$|/(?!ports$).*)|(?:.*/)?(?:catalogue|app|runtime|test-utils)/|.*\\.svelte$|svelte$|\\$app(?:/|$)|@sveltejs/)'
+
+const catalogueForbiddenImports =
+	'^(?:#lib/(?:services|adapters|app|runtime|test-utils)(?:/|$)|#lib/dictionary(?:/|$)|(?:.*/)?(?:services|adapters|app|runtime|test-utils)/|svelte(?:/|$)|tinybase(?:/|$)|\\$app(?:/|$)|@sveltejs/)'
 
 const routesForbiddenImports =
-	'^(?:#lib/(?:adapters|runtime|test-utils)(?:/|$)|#lib/app(?:$|/(?!context$).*)|(?:.*/)?(?:adapters|runtime|test-utils)/|tinybase(?:/|$))'
+	'^(?:#lib/(?:adapters|runtime|test-utils)(?:/|$)|#lib/app(?:$|/(?!context$).*)|#lib/catalogue(?:$|/(?!languages$).*)|#lib/dictionary(?:/|$)|(?:.*/)?(?:adapters|runtime|test-utils)/|tinybase(?:/|$))'
 
 const productionTestUtilsForbiddenImports = '^(?:#lib/test-utils(?:/|$)|(?:.*/)?test-utils/)'
 
@@ -91,6 +94,16 @@ export default defineConfig(
 			'no-restricted-imports': noRestrictedImports(
 				'Adapters may import only domain, service ports and adapter internals.',
 				adaptersForbiddenImports,
+			),
+		},
+	},
+	{
+		files: ['src/lib/catalogue/**/*.{ts,js,svelte}'],
+		ignores: testFiles,
+		rules: {
+			'no-restricted-imports': noRestrictedImports(
+				'Catalogue may import only domain code and catalogue internals.',
+				catalogueForbiddenImports,
 			),
 		},
 	},

@@ -14,7 +14,7 @@ Single-context: `GLOSSARY.md` at repo root and ADRs in `docs/adr/`. See `docs/ag
 
 ### Architecture
 
-Before changing layers, services, adapters, or composition, read `docs/adr/0003-hexagonal-architecture.md`; for the folder map and query/command traces, see `docs/architecture.md`. Layer boundary rules are enforced in `eslint.config.js` and verified by `src/lib/layerBoundaries.test.ts`.
+Before changing layers, services, adapters, or composition, read `docs/adr/0003-hexagonal-architecture.md`; for the folder map and query/command traces, see `docs/architecture.md`. Layer boundary rules are enforced in `eslint.config.js` and verified by `src/lib/__tests__/layerBoundaries.test.ts`.
 
 ### TinyBase
 

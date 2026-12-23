@@ -5,7 +5,7 @@ import {
 	createItalianDictionarySeed,
 	createSpanishDictionarySeed,
 } from '#lib/test-utils/dictionary'
-import { readRawTables } from '#lib/test-utils/indexedDb'
+import { deleteDatabase, readRawTables } from '#lib/test-utils/indexedDb'
 
 const databases = new Set<string>()
 
@@ -17,15 +17,6 @@ function trackDatabase(prefix: string) {
 	const name = `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2)}`
 	databases.add(name)
 	return name
-}
-
-function deleteDatabase(name: string) {
-	return new Promise<void>((resolve, reject) => {
-		const request = indexedDB.deleteDatabase(name)
-		request.onsuccess = () => resolve()
-		request.onerror = () => reject(request.error)
-		request.onblocked = () => reject(new Error(`Blocked deleting database ${name}`))
-	})
 }
 
 afterEach(async () => {
