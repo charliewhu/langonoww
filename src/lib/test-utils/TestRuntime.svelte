@@ -12,13 +12,7 @@
 	import * as services from '#lib/services'
 	import * as unitOfWork from '#lib/services/unitOfWork'
 
-	const testReadingDefaults = {
-		user: domain.User.reconstitute({ id: '1' }),
-		languages: [
-			new domain.Language({ code: 'es', name: 'Spanish' }),
-			new domain.Language({ code: 'it', name: 'Italian' }),
-		],
-	}
+	const testUser = domain.User.reconstitute({ id: '1' })
 
 	let {
 		store = readingSchema.createReadingStoreWithSchema(),
@@ -35,7 +29,6 @@
 	} = $props()
 
 	const ready = untrack(() => {
-		readingSchema.seedDefaults(store, testReadingDefaults)
 		const readers = readerRepository.createReaderRepository(
 			store,
 			reactiveTables.createReactiveReadingTables(store),
@@ -48,7 +41,7 @@
 			readers,
 		})
 		const appServices = services.createServices({
-			user: testReadingDefaults.user,
+			user: testUser,
 			uow,
 			dictionaries,
 		})

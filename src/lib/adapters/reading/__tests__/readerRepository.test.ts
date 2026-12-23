@@ -1,11 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest'
-import {
-	createReadingStoreWithSchema,
-	seedDefaults,
-	type ReadingStore,
-} from '#lib/adapters/reading/schema'
+import { createReadingStoreWithSchema, type ReadingStore } from '#lib/adapters/reading/schema'
 import { createReactiveReadingTables } from '#lib/adapters/reading/reactiveTables'
-import { testReadingDefaults } from '#lib/test-utils/uow'
 import { createReaderRepository } from '../readerRepository'
 import * as domain from '#lib/domain'
 
@@ -86,7 +81,6 @@ describe('TinybaseRepository', () => {
 
 	beforeEach(() => {
 		store = createReadingStoreWithSchema()
-		seedDefaults(store, testReadingDefaults)
 		repo = createReaderRepository(store)
 	})
 
@@ -99,11 +93,9 @@ describe('TinybaseRepository', () => {
 		expect(store.getTable('users')).toEqual({ '1': { id: '1' } })
 		expect(store.getTable('languages')).toEqual({
 			es: { code: 'es', name: 'Spanish' },
-			it: { code: 'it', name: 'Italian' },
 		})
 		expect(store.getTable('readers')).toEqual({
 			'1:es': { id: '1:es', user: '1', language: 'es' },
-			'1:it': { id: '1:it', user: '1', language: 'it' },
 		})
 		expect(store.getRow('texts', r.texts[0].id)).toEqual({
 			reader: readerId,
@@ -283,6 +275,8 @@ describe('TinybaseRepository', () => {
 
 	it('reads updates made directly to the store through the reactive reading tables', () => {
 		const readers = createReaderRepository(store, createReactiveReadingTables(store))
+		store.setRow('languages', 'es', { code: 'es', name: 'Spanish' })
+		store.setRow('readers', '1:es', { id: '1:es', user: '1', language: 'es' })
 
 		store.setRow('words', 'w1', { reader: '1:es', name: 'hello', status: 'known' })
 		store.setRow('texts', 't1', { reader: '1:es', title: 'Direct', content: 'hello' })

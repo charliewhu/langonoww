@@ -4,10 +4,10 @@ import * as readingSchema from '#lib/adapters/reading/schema'
 import type * as domain from '#lib/domain'
 import { createServices } from '#lib/services'
 import { createSpanishDictionarySeed } from '#lib/test-utils/dictionary'
-import { createTestUow, testReadingDefaults } from '#lib/test-utils/uow'
+import { createTestUow, testUser } from '#lib/test-utils/uow'
 
 export function createTestServices({
-	user = testReadingDefaults.user,
+	user = testUser,
 	store = readingSchema.createReadingStoreWithSchema(),
 	dictionaryStore = dictionarySchema.createDictionaryStoreWithSchema(),
 	persist,

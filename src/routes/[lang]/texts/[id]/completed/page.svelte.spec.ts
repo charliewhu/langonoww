@@ -81,7 +81,8 @@ describe('completion summary', () => {
 		render(TestRuntime, {
 			props: {
 				component: Page,
-				setup: async () => {
+				setup: async (provided: Services) => {
+					await provided.reader.ensureReader(spanish)
 					resolveReady()
 				},
 			},

@@ -7,7 +7,7 @@ import {
 } from '#lib/adapters/dictionary/schema'
 import { openReadingStore, READING_DATABASE_NAME } from '#lib/adapters/reading/schema'
 import type { DictionarySeed } from '#lib/adapters/dictionary/conversion'
-import { testReadingDefaults } from '#lib/test-utils/uow'
+import { testUser } from '#lib/test-utils/uow'
 import { createTestUow } from '#lib/test-utils/uow'
 import { createTextService, createWordService } from '#lib/services'
 import { Language } from '#lib/domain'
@@ -16,7 +16,12 @@ import {
 	createSpanishDictionarySeed,
 	italianDictionaryFixtureEntries,
 } from '#lib/test-utils/dictionary'
-import { readRawTables, type RawTables } from '#lib/test-utils/indexedDb'
+import {
+	deleteDatabase,
+	readRawTables,
+	writeRawTables,
+	type RawTables,
+} from '#lib/test-utils/indexedDb'
 
 const databases = new Set<string>()
 
@@ -24,45 +29,6 @@ function trackDatabase(prefix: string) {
 	const name = `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2)}`
 	databases.add(name)
 	return name
-}
-
-function deleteDatabase(name: string) {
-	return new Promise<void>((resolve, reject) => {
-		const request = indexedDB.deleteDatabase(name)
-		request.onsuccess = () => resolve()
-		request.onerror = () => reject(request.error)
-		request.onblocked = () => reject(new Error(`Blocked deleting database ${name}`))
-	})
-}
-
-function seedRawTables(databaseName: string, tables: RawTables) {
-	return new Promise<void>((resolve, reject) => {
-		const request = indexedDB.open(databaseName, 3)
-		request.onupgradeneeded = () => {
-			for (const storeName of ['t', 'v', 'm']) {
-				if (!request.result.objectStoreNames.contains(storeName)) {
-					request.result.createObjectStore(storeName, { keyPath: 'k' })
-				}
-			}
-		}
-		request.onerror = () => reject(request.error)
-		request.onsuccess = () => {
-			const db = request.result
-			const transaction = db.transaction(['t', 'v'], 'readwrite')
-			const store = transaction.objectStore('t')
-			for (const [tableName, rows] of Object.entries(tables)) {
-				store.put({ k: tableName, v: rows })
-			}
-			transaction.oncomplete = () => {
-				db.close()
-				resolve()
-			}
-			transaction.onerror = () => {
-				db.close()
-				reject(transaction.error)
-			}
-		}
-	})
 }
 
 function cloneTables(tables: unknown) {
@@ -147,10 +113,9 @@ describe('persisted reading store', () => {
 		expect(dictionaryDatabaseNameFor('es')).not.toEqual(dictionaryDatabaseNameFor('it'))
 
 		const readingDb = trackDatabase('reading')
-		await seedRawTables(readingDb, readingTables)
+		await writeRawTables(readingDb, readingTables)
 		const { store } = await openReadingStore({
 			databaseName: readingDb,
-			defaults: testReadingDefaults,
 		})
 
 		expect(store.getTable('users')).toEqual(readingTables.users)
@@ -163,14 +128,27 @@ describe('persisted reading store', () => {
 		expect(Object.keys(await readRawTables(readingDb)).sort()).toEqual(readingTableNames)
 	})
 
-	it('does not rewrite the reading database on boot when defaults are already seeded', async () => {
+	it('opens a fresh reading database without seeding Users, Languages or Readers and without saving', async () => {
 		const readingDb = trackDatabase('reading')
-		await seedRawTables(readingDb, readingTables)
 		const put = vi.spyOn(IDBObjectStore.prototype, 'put')
 
 		const { store } = await openReadingStore({
 			databaseName: readingDb,
-			defaults: testReadingDefaults,
+		})
+
+		expect(store.getTable('users')).toEqual({})
+		expect(store.getTable('languages')).toEqual({})
+		expect(store.getTable('readers')).toEqual({})
+		expect(put).not.toHaveBeenCalled()
+	})
+
+	it('does not rewrite the reading database on boot when reading data already exists', async () => {
+		const readingDb = trackDatabase('reading')
+		await writeRawTables(readingDb, readingTables)
+		const put = vi.spyOn(IDBObjectStore.prototype, 'put')
+
+		const { store } = await openReadingStore({
+			databaseName: readingDb,
 		})
 
 		expect(store.getTable('users')).toEqual(readingTables.users)
@@ -183,7 +161,6 @@ describe('persisted reading store', () => {
 		const readingDb = trackDatabase('reading')
 		const { store, persist } = await openReadingStore({
 			databaseName: readingDb,
-			defaults: testReadingDefaults,
 		})
 		const dictionaryStore = createDictionaryStoreWithSchema()
 		const dictionaryBefore = cloneTables(dictionaryStore.getTables())
@@ -198,14 +175,11 @@ describe('persisted reading store', () => {
 			return originalPut.apply(this, args as never)
 		})
 
-		const text = await createTextService(uow, testReadingDefaults.user).createText(spanish, {
+		const text = await createTextService(uow, testUser).createText(spanish, {
 			title: 'Hola',
 			content: 'hola amigo',
 		})
-		await createWordService(uow, testReadingDefaults.user).markWordKnown(
-			spanish,
-			text.words[0].word!.id,
-		)
+		await createWordService(uow, testUser).markWordKnown(spanish, text.words[0].word!.id)
 
 		expect(put).toHaveBeenCalled()
 		expect(new Set(writtenDatabases)).toEqual(new Set([readingDb]))

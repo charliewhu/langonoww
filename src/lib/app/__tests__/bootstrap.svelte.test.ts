@@ -37,7 +37,7 @@ afterEach(async () => {
 })
 
 describe('composition bootstrap', () => {
-	it('renders reading defaults without opening Dictionary stores, then loads only the requested Language', async () => {
+	it('opens the reading store without seeding defaults or opening Dictionary stores, then loads only the requested Language', async () => {
 		const readingDb = trackDatabase('bootstrap-reading')
 		const dictionaryDbs = {
 			es: trackDatabase('bootstrap-dictionary-es'),
@@ -62,15 +62,9 @@ describe('composition bootstrap', () => {
 		const { services } = result
 
 		const reading = await readRawTables(readingDb)
-		expect(reading.users).toEqual({ '1': { id: '1' } })
-		expect(reading.languages).toEqual({
-			es: { code: 'es', name: 'Spanish' },
-			it: { code: 'it', name: 'Italian' },
-		})
-		expect(reading.readers).toEqual({
-			'1:es': { id: '1:es', user: '1', language: 'es' },
-			'1:it': { id: '1:it', user: '1', language: 'it' },
-		})
+		expect(reading.users ?? {}).toEqual({})
+		expect(reading.languages ?? {}).toEqual({})
+		expect(reading.readers ?? {}).toEqual({})
 
 		const spanish = new domain.Language({ code: 'es', name: 'Spanish' })
 		const italian = new domain.Language({ code: 'it', name: 'Italian' })
@@ -116,6 +110,14 @@ describe('composition bootstrap', () => {
 
 		expect(await services.word.getWords(spanish)).toEqual([])
 		expect(await services.word.getWords(italian)).toEqual([])
+
+		await services.reader.ensureReader(spanish)
+		const afterEnsure = await readRawTables(readingDb)
+		expect(afterEnsure.users).toEqual({ '1': { id: '1' } })
+		expect(afterEnsure.languages).toEqual({ es: { code: 'es', name: 'Spanish' } })
+		expect(afterEnsure.readers).toEqual({
+			'1:es': { id: '1:es', user: '1', language: 'es' },
+		})
 	})
 
 	it('records a Dictionary load failure on the Language status without failing boot', async () => {
@@ -141,10 +143,8 @@ describe('composition bootstrap', () => {
 		await expect(services.dictionary.ensureLoaded(spanish)).rejects.toThrow('seed fetch failed')
 		expect(services.dictionary.getStatus(spanish)).toEqual('error')
 		expect(services.dictionary.getDictionary(spanish)).toBeUndefined()
-		expect((await readRawTables(readingDb)).readers).toEqual({
-			'1:es': { id: '1:es', user: '1', language: 'es' },
-			'1:it': { id: '1:it', user: '1', language: 'it' },
-		})
+		const reading = await readRawTables(readingDb)
+		expect(reading.readers ?? {}).toEqual({})
 	})
 	it('rejects a fetched seed whose version does not match the manifest version', async () => {
 		const readingDb = trackDatabase('bootstrap-reading')

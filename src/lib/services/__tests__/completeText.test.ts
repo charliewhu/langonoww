@@ -101,6 +101,7 @@ describe('complete text', () => {
 	})
 
 	it('throws a typed NotFoundError when completing a missing Text', async () => {
+		await appServices.reader.ensureReader(spanish)
 		const error = await appServices.text.completeText(spanish, 'missing').catch((caught) => caught)
 
 		expect(error).toBeInstanceOf(services.NotFoundError)

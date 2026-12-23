@@ -92,14 +92,17 @@ describe('word status', () => {
 	})
 
 	it('markWordDifficult throws NotFoundError when the Word is missing', async () => {
+		await appServices.reader.ensureReader(spanish)
 		await expectNotFound(appServices.word.markWordDifficult(spanish, 'missing'), 'Word not found')
 	})
 
 	it('markWordKnown throws NotFoundError when the Word is missing', async () => {
+		await appServices.reader.ensureReader(spanish)
 		await expectNotFound(appServices.word.markWordKnown(spanish, 'missing'), 'Word not found')
 	})
 
 	it('markWordUnknown throws NotFoundError when the Word is missing', async () => {
+		await appServices.reader.ensureReader(spanish)
 		await expectNotFound(appServices.word.markWordUnknown(spanish, 'missing'), 'Word not found')
 	})
 

@@ -2,15 +2,15 @@
 	import './layout.css'
 	import favicon from '#lib/assets/favicon.svg'
 	import * as bootstrap from '#lib/app/bootstrap'
+	import * as session from '#lib/app/session'
 	import ServicesProvider from '#lib/app/ServicesProvider.svelte'
 	import AppShell from './AppShell.svelte'
-	import * as defaultUser from './defaultUser'
 
 	let { children } = $props()
 
-	const bootstrapPromise = bootstrap.bootstrap({
-		user: defaultUser.DEFAULT_USER,
-	})
+	const bootstrapPromise = session
+		.resolveCurrentUser()
+		.then((user) => bootstrap.bootstrap({ user }))
 </script>
 
 <svelte:head><link rel="icon" href={favicon} /></svelte:head>

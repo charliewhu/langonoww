@@ -12,11 +12,9 @@ import {
 	seedDictionary,
 	type DictionarySeed,
 } from '#lib/adapters/dictionary/schema'
-import { createReadingStoreWithSchema, seedDefaults } from '#lib/adapters/reading/schema'
+import { createReadingStoreWithSchema } from '#lib/adapters/reading/schema'
 import { createLazyDictionaryRepository } from '#lib/adapters/dictionary/lazyDictionaryRepository'
 import { Language } from '#lib/domain'
-import * as defaultUser from '../../../defaultUser'
-import * as catalogue from '#lib/catalogue/languages'
 import type { IDictionaryRepository } from '#lib/services'
 import {
 	createItalianDictionarySeed,
@@ -49,10 +47,6 @@ const dictionarySeed = createSpanishDictionarySeed({
 
 function createSeededStores(seed: DictionarySeed = dictionarySeed) {
 	const store = createReadingStoreWithSchema()
-	seedDefaults(store, {
-		user: defaultUser.DEFAULT_USER,
-		languages: catalogue.supportedLanguages(),
-	})
 	const dictionaryStore = createDictionaryStoreWithSchema()
 	seedDictionary(dictionaryStore, seed)
 	return { store, dictionaryStore }
@@ -147,7 +141,8 @@ describe('text reader', () => {
 		render(TestRuntime, {
 			props: {
 				component: Page,
-				setup: async () => {
+				setup: async (provided: Services) => {
+					await provided.reader.ensureReader(spanish)
 					resolveReady()
 				},
 			},

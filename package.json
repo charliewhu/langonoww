@@ -76,6 +76,7 @@
 		"#lib/app/ServicesProvider.svelte": "./src/lib/app/ServicesProvider.svelte",
 		"#lib/app/bootstrap": "./src/lib/app/bootstrap.ts",
 		"#lib/app/context": "./src/lib/app/context.ts",
+		"#lib/app/session": "./src/lib/app/session.ts",
 		"#lib/assets/favicon.svg": "./src/lib/assets/favicon.svg",
 		"#lib/catalogue/languages": "./src/lib/catalogue/languages.ts",
 		"#lib/catalogue/manifest.json": "./src/lib/catalogue/manifest.json",

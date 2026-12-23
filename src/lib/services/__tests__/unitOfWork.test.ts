@@ -1,12 +1,8 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { createDictionaryStoreWithSchema, seedDictionary } from '#lib/adapters/dictionary/schema'
-import {
-	createReadingStoreWithSchema,
-	seedDefaults,
-	type ReadingStore,
-} from '#lib/adapters/reading/schema'
+import { createReadingStoreWithSchema, type ReadingStore } from '#lib/adapters/reading/schema'
 import { createSpanishDictionarySeed } from '#lib/test-utils/dictionary'
-import { createTestUow, testReadingDefaults } from '#lib/test-utils/uow'
+import { createTestUow } from '#lib/test-utils/uow'
 
 describe('tinybase uow', () => {
 	let store: ReadingStore
@@ -64,7 +60,6 @@ describe('tinybase uow', () => {
 	it('persists reading commits without changing the separate dictionary store', async () => {
 		const readingStore = createReadingStoreWithSchema()
 		const dictionaryStore = createDictionaryStoreWithSchema()
-		seedDefaults(readingStore, testReadingDefaults)
 		seedDictionary(dictionaryStore, createSpanishDictionarySeed())
 		const dictionaryBefore = dictionaryStore.getTables()
 		const persist = vi.fn(async () => {})
