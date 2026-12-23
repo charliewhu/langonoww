@@ -308,6 +308,32 @@ describe('text reader', () => {
 		expect(pageTest.getByText('No translation').query()).toBeNull()
 	})
 
+	it('updates from Translations unavailable to Translations after the Dictionary recovers', async () => {
+		const spanish = new Language({ code: 'es', name: 'Spanish' })
+		const { dictionaryStore } = createSeededStores()
+		let shouldFail = true
+		const dictionaryRepository = createLazyDictionaryRepository(async () => {
+			if (shouldFail) throw new Error('Failed to fetch')
+			return dictionaryStore
+		})
+		await renderTextPage(
+			'hola',
+			async () => {
+				void dictionaryRepository.ensureLoaded(spanish).catch(() => {})
+			},
+			{ dictionaryRepository },
+		)
+
+		await expect.element(pageTest.getByText('Translations unavailable')).toBeVisible()
+
+		shouldFail = false
+		await dictionaryRepository.ensureLoaded(spanish)
+
+		await expect.element(pageTest.getByText('hello (interj)')).toBeVisible()
+		await expect.element(pageTest.getByText('hi (interj)')).toBeVisible()
+		expect(pageTest.getByText('Translations unavailable').query()).toBeNull()
+	})
+
 	it('keeps showing Translations when a Word is Known or Difficult', async () => {
 		await renderTextPage('hola')
 

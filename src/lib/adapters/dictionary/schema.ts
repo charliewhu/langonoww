@@ -109,6 +109,10 @@ function hasSeedVersion(store: DictionaryStore, language: string, version: numbe
 	return store.getRow('dictionaries', language)?.version === version
 }
 
+function hasStoredDictionary(store: DictionaryStore, language: string) {
+	return typeof store.getRow('dictionaries', language)?.version === 'number'
+}
+
 export async function openDictionaryStore({
 	databaseName,
 	seed: seedConfig,
@@ -119,17 +123,20 @@ export async function openDictionaryStore({
 		databaseName ?? dictionaryDatabaseNameFor(seedConfig.language),
 	)
 
-	try {
-		await persister.load()
-		if (!hasSeedVersion(store, seedConfig.language, seedConfig.version)) {
-			const seed = await seedConfig.loadSeed()
-			assertDictionarySeedMatches(seed, seedConfig)
-			if (seedDictionary(store, seed)) await persister.save()
+	await persister.load()
+	if (!hasSeedVersion(store, seedConfig.language, seedConfig.version)) {
+		let seed: DictionarySeed
+		try {
+			seed = await seedConfig.loadSeed()
+		} catch (error) {
+			if (hasStoredDictionary(store, seedConfig.language)) {
+				return { store, refreshPending: true }
+			}
+			throw error
 		}
-	} catch (error) {
-		console.error('Failed to initialize dictionary database:', error)
-		throw error
+		assertDictionarySeedMatches(seed, seedConfig)
+		if (seedDictionary(store, seed)) await persister.save()
 	}
 
-	return { store }
+	return { store, refreshPending: false }
 }

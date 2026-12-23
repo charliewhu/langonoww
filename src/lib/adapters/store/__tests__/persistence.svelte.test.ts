@@ -338,6 +338,37 @@ describe('per-Language Dictionary stores', () => {
 		})
 	})
 
+	it('keeps a previously seeded store usable when its stale seed refresh cannot be fetched', async () => {
+		const dictionaryDb = trackDatabase('dictionary-es')
+		await openDictionaryStore(
+			dictionaryStoreOptions({
+				databaseName: dictionaryDb,
+				seed: spanishConfig(1),
+			}),
+		)
+		const consoleError = vi.spyOn(console, 'error')
+		const put = vi.spyOn(IDBObjectStore.prototype, 'put')
+		const failingRefresh = spanishConfig(2)
+		failingRefresh.loadSeed.mockRejectedValueOnce(new Error('Failed to fetch'))
+
+		const fallback = await openDictionaryStore(
+			dictionaryStoreOptions({ databaseName: dictionaryDb, seed: failingRefresh }),
+		)
+
+		expect(failingRefresh.loadSeed).toHaveBeenCalledTimes(1)
+		expect(fallback.refreshPending).toBe(true)
+		expect(fallback.store.getRow('dictionaries', 'es')).toEqual({ language: 'es', version: 1 })
+		expect(fallback.store.getRowCount('dictionary_entries')).toEqual(4)
+		expect(put).not.toHaveBeenCalled()
+		expect(consoleError).not.toHaveBeenCalled()
+
+		const refreshed = await openDictionaryStore(
+			dictionaryStoreOptions({ databaseName: dictionaryDb, seed: spanishConfig(2) }),
+		)
+		expect(refreshed.refreshPending).toBe(false)
+		expect(refreshed.store.getRow('dictionaries', 'es')).toEqual({ language: 'es', version: 2 })
+	})
+
 	it('keeps Spanish and Italian stores independent', async () => {
 		const spanishDb = trackDatabase('dictionary-es')
 		const italianDb = trackDatabase('dictionary-it')

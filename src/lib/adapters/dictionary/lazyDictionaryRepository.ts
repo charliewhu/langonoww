@@ -3,13 +3,28 @@ import type { DictionaryLoadStatus, IDictionaryRepository } from '#lib/services/
 import type { DictionaryStore } from '#lib/adapters/dictionary/schema'
 import * as dictionaryRepository from '#lib/adapters/dictionary/dictionaryRepository'
 
-export type DictionaryStoreLoader = (language: domain.Language) => Promise<DictionaryStore>
+export interface DictionaryStoreLoadResult {
+	store: DictionaryStore
+	refreshPending?: boolean
+}
+
+export type DictionaryStoreLoader = (
+	language: domain.Language,
+) => Promise<DictionaryStore | DictionaryStoreLoadResult>
 
 interface LazyLanguageState {
 	status: DictionaryLoadStatus
 	repository?: IDictionaryRepository
+	refreshPending?: boolean
 	error?: unknown
 	promise?: Promise<void>
+}
+
+function normalizeLoadResult(result: DictionaryStore | DictionaryStoreLoadResult) {
+	if ('store' in result) {
+		return { store: result.store, refreshPending: result.refreshPending ?? false }
+	}
+	return { store: result, refreshPending: false }
 }
 
 class LazyDictionaryRepository implements IDictionaryRepository {
@@ -38,39 +53,56 @@ class LazyDictionaryRepository implements IDictionaryRepository {
 
 	ensureLoaded(language: domain.Language) {
 		const existing = this.states.get(language.code)
-		if (existing?.status === 'ready') return Promise.resolve()
-		if (existing?.status === 'loading') return existing.promise!
-		if (existing?.status === 'error') return Promise.reject(existing.error)
+		if (existing?.promise) return existing.promise
+		if (existing?.status === 'ready' && !existing.refreshPending) return Promise.resolve()
 
-		const state: LazyLanguageState = { status: 'loading' }
-		this.states.set(language.code, state)
-		let loadResult: Promise<DictionaryStore>
+		const hasUsableRepository = existing?.status === 'ready' && existing.repository !== undefined
+		const state = existing ?? { status: 'loading' }
+		if (!existing) this.states.set(language.code, state)
+		state.error = undefined
+		if (!hasUsableRepository) state.status = 'loading'
+		this.notify()
+
+		let loadResult: Promise<DictionaryStore | DictionaryStoreLoadResult>
 		try {
 			loadResult = Promise.resolve(this.loadStore(language))
 		} catch (error) {
 			loadResult = Promise.reject(error)
 		}
-		state.promise = loadResult
-			.then((store) => {
-				const repository = dictionaryRepository.createDictionaryRepository(store)
+
+		const attempt = loadResult
+			.then((result) => {
+				const normalized = normalizeLoadResult(result)
+				const repository = dictionaryRepository.createDictionaryRepository(normalized.store)
 				if (!repository.get(language)) {
 					throw new Error(`Dictionary not found for language: ${language.code}`)
 				}
 				state.repository = repository
 				state.status = 'ready'
+				state.refreshPending = normalized.refreshPending
+				state.error = undefined
 				this.notify()
 			})
 			.catch((error) => {
+				if (hasUsableRepository && state.repository) {
+					state.status = 'ready'
+					state.refreshPending = true
+					state.error = error
+					this.notify()
+					return
+				}
+				state.repository = undefined
 				state.status = 'error'
+				state.refreshPending = false
 				state.error = error
 				this.notify()
 				throw error
 			})
 			.finally(() => {
-				state.promise = undefined
+				if (state.promise === attempt) state.promise = undefined
 			})
-		this.notify()
-		return state.promise
+		state.promise = attempt
+		return attempt
 	}
 
 	private notify() {

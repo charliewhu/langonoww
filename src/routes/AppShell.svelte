@@ -39,9 +39,31 @@
 	let languageCode = $derived(scope.languageCode)
 	let pathname = $derived(page.url.pathname)
 	let menuOpen = $state(false)
+	let browserOnline = $state(typeof navigator === 'undefined' ? true : navigator.onLine)
 
 	$effect(() => {
-		void services.dictionary.ensureLoaded(scope.language).catch(() => {})
+		function handleOnline() {
+			browserOnline = true
+		}
+		function handleOffline() {
+			browserOnline = false
+		}
+		window.addEventListener('online', handleOnline)
+		window.addEventListener('offline', handleOffline)
+		return () => {
+			window.removeEventListener('online', handleOnline)
+			window.removeEventListener('offline', handleOffline)
+		}
+	})
+
+	$effect(() => {
+		const language = scope.language
+		void syncStatus
+		void browserOnline
+		void services.dictionary.ensureLoaded(language).catch(() => {})
+	})
+
+	$effect(() => {
 		void services.reader.ensureReader(scope.language).catch(() => {})
 	})
 
