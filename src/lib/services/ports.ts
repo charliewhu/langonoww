@@ -5,6 +5,13 @@ export interface IReaderRepository {
 	save(reader: domain.Reader): void
 }
 
+export type SyncStatus = 'synced' | 'syncing' | 'offline' | 'error'
+
+export interface ISyncStatus {
+	getStatus(): SyncStatus
+	subscribe(listener: () => void): () => void
+}
+
 export type DictionaryLoadStatus = 'idle' | 'loading' | 'ready' | 'error'
 
 export interface IDictionaryRepository {

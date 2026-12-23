@@ -84,6 +84,8 @@ describe('library package imports', () => {
 		const usedSpecifiers = new Set(productionFiles.flatMap(collectSpecifiers))
 		const missing = [...usedSpecifiers].filter((specifier) => !importKeys.has(specifier))
 
+		expect(importKeys.has('#lib/app/server/syncServer')).toBe(true)
+		expect(importKeys.has('#lib/adapters/sync/controller')).toBe(true)
 		expect(usedSpecifiers.has('#lib/app/bootstrap')).toBe(true)
 		expect(usedSpecifiers.has('#lib/app/session')).toBe(true)
 		expect(usedSpecifiers.has('#lib/adapters/unitOfWork')).toBe(true)

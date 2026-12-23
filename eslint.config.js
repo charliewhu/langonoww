@@ -23,16 +23,35 @@ const langonoww = {
 const testFiles = ['**/*.test.ts', '**/*.test.js', '**/*.spec.ts', '**/*.spec.js']
 
 /**
- * @param {string} message
- * @param {string} regex
+ * @param {...[string, string]} patterns
  * @returns {['error', { patterns: { regex: string; caseSensitive: boolean; message: string }[] }]}
  */
-const noRestrictedImports = (message, regex) => [
+const noRestrictedImports = (...patterns) => [
 	'error',
 	{
-		patterns: [{ regex, caseSensitive: true, message }],
+		patterns: patterns.map(([message, regex]) => ({
+			regex,
+			caseSensitive: true,
+			message,
+		})),
 	},
 ]
+
+const serverRuntimeImportPattern = [
+	'node:',
+	'ws(?:/|$)',
+	'(?:assert|async_hooks|buffer|child_process|cluster|console|crypto|dgram|diagnostics_channel|dns|domain|events|fs|http|http2|https|module|net|os|path|perf_hooks|process|punycode|querystring|readline|repl|stream|string_decoder|timers|tls|trace_events|tty|url|util|v8|vm|wasi|worker_threads|zlib)(?:/|$)',
+].join('|')
+const serverOnlyImportPattern = [
+	serverRuntimeImportPattern,
+	'tinybase/synchronizers/synchronizer-ws-server(?:[^/]*)?(?:/|$)',
+	'tinybase/persisters/persister-(?:sqlite-node|better-sqlite3|bun|libsql|pglite|postgres|pg|mssql|expo-sqlite|capacitor-sqlite|react-native-sqlite-storage|durable-object-(?:sql-)?storage|partykit-server|remote|supabase)(?:/|$)',
+].join('|')
+
+const serverRuntimeForbiddenImports = `^(?:${serverRuntimeImportPattern})`
+const serverOnlyForbiddenImports = `^(?:${serverOnlyImportPattern})`
+const serverOnlyMessage =
+	'Only the app server module may import Node, ws or TinyBase server packages.'
 
 const domainForbiddenImports =
 	'^(?:#lib/(?:catalogue|services|adapters|app|runtime|test-utils)(?:/|$)|#lib/dictionary(?:/|$)|(?:.*/)?(?:catalogue|services|adapters|app|runtime|test-utils)/|svelte(?:/|$)|tinybase(?:/|$)|\\$app(?:/|$)|@sveltejs/)'
@@ -72,8 +91,8 @@ export default defineConfig(
 		ignores: testFiles,
 		rules: {
 			'no-restricted-imports': noRestrictedImports(
-				'Domain may import only domain code and utilities.',
-				domainForbiddenImports,
+				['Domain may import only domain code and utilities.', domainForbiddenImports],
+				[serverOnlyMessage, serverRuntimeForbiddenImports],
 			),
 		},
 	},
@@ -82,8 +101,11 @@ export default defineConfig(
 		ignores: testFiles,
 		rules: {
 			'no-restricted-imports': noRestrictedImports(
-				'Services may import only domain code and services ports or internals.',
-				servicesForbiddenImports,
+				[
+					'Services may import only domain code and services ports or internals.',
+					servicesForbiddenImports,
+				],
+				[serverOnlyMessage, serverRuntimeForbiddenImports],
 			),
 		},
 	},
@@ -92,8 +114,11 @@ export default defineConfig(
 		ignores: testFiles,
 		rules: {
 			'no-restricted-imports': noRestrictedImports(
-				'Adapters may import only domain, service ports and adapter internals.',
-				adaptersForbiddenImports,
+				[
+					'Adapters may import only domain, service ports and adapter internals.',
+					adaptersForbiddenImports,
+				],
+				[serverOnlyMessage, serverOnlyForbiddenImports],
 			),
 		},
 	},
@@ -102,8 +127,11 @@ export default defineConfig(
 		ignores: testFiles,
 		rules: {
 			'no-restricted-imports': noRestrictedImports(
-				'Catalogue may import only domain code and catalogue internals.',
-				catalogueForbiddenImports,
+				[
+					'Catalogue may import only domain code and catalogue internals.',
+					catalogueForbiddenImports,
+				],
+				[serverOnlyMessage, serverRuntimeForbiddenImports],
 			),
 		},
 	},
@@ -113,20 +141,37 @@ export default defineConfig(
 		ignores: [...testFiles, 'src/routes/+layout.svelte'],
 		rules: {
 			'no-restricted-imports': noRestrictedImports(
-				'Routes and UI consume injected services rather than adapters, runtime, test helpers or app wiring.',
-				routesForbiddenImports,
+				[
+					'Routes and UI consume injected services rather than adapters, runtime, test helpers or app wiring.',
+					routesForbiddenImports,
+				],
+				[serverOnlyMessage, serverRuntimeForbiddenImports],
 			),
 		},
 	},
 	{
 		files: ['src/lib/app/**/*.{ts,js,svelte}'],
+		ignores: [...testFiles, 'src/lib/app/server/**/*.{ts,js,svelte}'],
+		rules: {
+			// Client app composition wires adapters and services but never server-only code.
+			'no-restricted-imports': noRestrictedImports(
+				['Production code must not import test utilities.', productionTestUtilsForbiddenImports],
+				[
+					'Client app composition must not import the server module, Node, ws or TinyBase server packages.',
+					`^(?:#lib/app/server(?:/|$)|${serverOnlyImportPattern})`,
+				],
+			),
+		},
+	},
+	{
+		files: ['src/lib/app/server/**/*.{ts,js,svelte}'],
 		ignores: testFiles,
 		rules: {
-			// App composition is the sole layer allowed to import adapters and services.
-			'no-restricted-imports': noRestrictedImports(
+			// The server-only app module may import Node, ws and TinyBase server packages.
+			'no-restricted-imports': noRestrictedImports([
 				'Production code must not import test utilities.',
 				productionTestUtilsForbiddenImports,
-			),
+			]),
 		},
 	},
 	{

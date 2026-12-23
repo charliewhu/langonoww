@@ -132,6 +132,89 @@ describe('layer import boundaries', () => {
 		).toEqual([1])
 	})
 
+	it('keeps client app composition free of the server module, Node, ws and TinyBase server packages', async () => {
+		const imports = [
+			'#lib/domain',
+			'#lib/services',
+			'#lib/adapters/reading/readerRepository',
+			'#lib/app/server/syncServer',
+			'#lib/test-utils/services',
+			'node:sqlite',
+			'node:http',
+			'ws',
+			'tinybase/synchronizers/synchronizer-ws-server',
+			'tinybase/persisters/persister-sqlite-node',
+			'tinybase',
+		]
+
+		expect(await restrictedImportLines('src/lib/app/bootstrap.ts', imports)).toEqual([
+			4, 5, 6, 7, 8, 9, 10,
+		])
+	})
+
+	it('allows the app server module to import Node, ws, TinyBase server packages and composition dependencies', async () => {
+		const imports = [
+			'#lib/domain',
+			'#lib/services',
+			'#lib/adapters/reading/readerRepository',
+			'#lib/app/server/syncServer',
+			'#lib/test-utils/services',
+			'node:sqlite',
+			'node:http',
+			'node:fs',
+			'node:path',
+			'ws',
+			'tinybase/synchronizers/synchronizer-ws-server',
+			'tinybase/persisters/persister-sqlite-node',
+			'tinybase',
+		]
+
+		expect(await restrictedImportLines('src/lib/app/server/example.ts', imports)).toEqual([5])
+	})
+
+	it('allows the sync adapter to use the client synchronizer and status port but not server packages', async () => {
+		const imports = [
+			'tinybase',
+			'tinybase/synchronizers/synchronizer-ws-client',
+			'#lib/services/ports',
+			'ws',
+			'node:net',
+			'tinybase/synchronizers/synchronizer-ws-server',
+			'#lib/app/server/syncServer',
+		]
+
+		expect(await restrictedImportLines('src/lib/adapters/sync/example.ts', imports)).toEqual([
+			4, 5, 6, 7,
+		])
+	})
+
+	it('keeps Node, ws and TinyBase server packages out of other production layers', async () => {
+		const imports = [
+			'node:sqlite',
+			'node:fs',
+			'ws',
+			'tinybase/synchronizers/synchronizer-ws-server',
+			'tinybase/persisters/persister-sqlite-node',
+			'#lib/app/server/syncServer',
+		]
+
+		expect(await restrictedImportLines('src/lib/domain/example.ts', imports)).toEqual([
+			1, 2, 3, 4, 5, 6,
+		])
+		expect(await restrictedImportLines('src/lib/services/example.ts', imports)).toEqual([
+			1, 2, 3, 4, 5, 6,
+		])
+		expect(await restrictedImportLines('src/lib/adapters/reading/example.ts', imports)).toEqual([
+			1, 2, 3, 4, 5, 6,
+		])
+		expect(await restrictedImportLines('src/lib/catalogue/example.ts', imports)).toEqual([
+			1, 2, 3, 4, 5, 6,
+		])
+		expect(await restrictedImportLines('src/routes/example.ts', imports)).toEqual([
+			1, 2, 3, 4, 5, 6,
+		])
+	})
+
 	it('has no production file importing test utilities', () => {
 		const productionFiles = readdirSync('src', { recursive: true, withFileTypes: true })
 			.filter((entry) => entry.isFile() && /\.(?:[cm]?[jt]s|svelte)$/.test(entry.name))

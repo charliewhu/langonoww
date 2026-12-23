@@ -1,5 +1,5 @@
 import { createSubscriber } from 'svelte/reactivity'
-import type { Store, Tables } from 'tinybase/with-schemas'
+import type { MergeableStore, Tables } from 'tinybase/with-schemas'
 import type { NoValuesSchema } from 'tinybase'
 import type { dictionaryTablesSchema } from '#lib/adapters/dictionary/schema'
 import type { readingTablesSchema } from '#lib/adapters/reading/schema'
@@ -11,7 +11,7 @@ type ReadingTableName = 'languages' | 'readers' | 'texts' | 'words' | 'text_word
 export type ReadingTables = Pick<Tables<typeof readingTablesSchema>, ReadingTableName>
 
 function createReactiveTable<TableId extends ReadingTableName>(
-	store: Store<ReadingTinybaseSchema>,
+	store: MergeableStore<ReadingTinybaseSchema>,
 	tableId: TableId,
 ) {
 	const subscribe = createSubscriber((update) => {
@@ -27,7 +27,7 @@ function createReactiveTable<TableId extends ReadingTableName>(
 	}
 }
 
-export function createReactiveReadingTables(store: Store<ReadingTinybaseSchema>) {
+export function createReactiveReadingTables(store: MergeableStore<ReadingTinybaseSchema>) {
 	const languages = createReactiveTable(store, 'languages')
 	const readers = createReactiveTable(store, 'readers')
 	const texts = createReactiveTable(store, 'texts')

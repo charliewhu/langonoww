@@ -4,6 +4,12 @@ import { createDictionaryStoreWithSchema, seedDictionary } from '#lib/adapters/d
 import { createSpanishDictionarySeed } from '#lib/test-utils/dictionary'
 
 describe('reading store schema', () => {
+	it('creates a mergeable store so local reading data keeps merge metadata', () => {
+		const store = createReadingStoreWithSchema()
+
+		expect(store.isMergeable()).toEqual(true)
+	})
+
 	it('excludes dictionary tables from the reading store', () => {
 		const store = createReadingStoreWithSchema()
 

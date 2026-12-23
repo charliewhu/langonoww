@@ -1,8 +1,16 @@
-export type { IDictionaryRepository, IReaderRepository, IUnitOfWork } from '#lib/services/ports'
+export type {
+	DictionaryLoadStatus,
+	IDictionaryRepository,
+	IReaderRepository,
+	ISyncStatus,
+	IUnitOfWork,
+	SyncStatus,
+} from '#lib/services/ports'
 export { createServices, type Services } from '#lib/services/container'
 export { createDictionaryService } from '#lib/services/dictionary'
 export { NotFoundError, type NotFoundEntity } from '#lib/services/errors'
 export { createReaderService } from '#lib/services/reader'
+export { createStaticSyncStatus } from '#lib/services/sync'
 export {
 	buildTextCompletionSummary,
 	createTextService,

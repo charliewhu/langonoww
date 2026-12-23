@@ -1,15 +1,15 @@
 import * as domain from '#lib/domain'
 import type { IReaderRepository } from '#lib/services/ports'
-import type { Store } from 'tinybase/with-schemas'
+import type { MergeableStore } from 'tinybase/with-schemas'
 import type { ReadingTables, ReadingTinybaseSchema } from '#lib/adapters/reading/reactiveTables'
 import * as parseStringArray from '#lib/adapters/store/parseStringArray'
 
 class TinybaseRepository implements IReaderRepository {
-	private store: Store<ReadingTinybaseSchema>
+	private store: MergeableStore<ReadingTinybaseSchema>
 	private readTables: () => ReadingTables
 
 	constructor(
-		store: Store<ReadingTinybaseSchema>,
+		store: MergeableStore<ReadingTinybaseSchema>,
 		readTables: () => ReadingTables = () => store.getTables(),
 	) {
 		this.store = store
@@ -156,7 +156,7 @@ class TinybaseRepository implements IReaderRepository {
 }
 
 export function createReaderRepository(
-	store: Store<ReadingTinybaseSchema>,
+	store: MergeableStore<ReadingTinybaseSchema>,
 	readTables?: () => ReadingTables,
 ) {
 	return new TinybaseRepository(store, readTables)

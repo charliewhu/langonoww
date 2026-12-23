@@ -7,13 +7,59 @@ import * as lazyDictionaryRepository from '#lib/adapters/dictionary/lazyDictiona
 import * as readerRepository from '#lib/adapters/reading/readerRepository'
 import * as reactiveTables from '#lib/adapters/reading/reactiveTables'
 import * as readingSchema from '#lib/adapters/reading/schema'
+import * as syncController from '#lib/adapters/sync/controller'
 import * as services from '#lib/services'
+import type { ISyncStatus } from '#lib/services/ports'
+
+export interface BootstrapSyncOptions extends Omit<
+	syncController.SyncControllerOptions,
+	'store' | 'userId'
+> {
+	createController?: (
+		options: syncController.SyncControllerOptions,
+	) => syncController.SyncController
+}
 
 export interface BootstrapOptions {
 	user: domain.User
 	readingDatabaseName?: string
 	dictionaryDatabaseNameFor?: (languageCode: string) => string
 	dictionarySeeds?: readonly dictionarySchema.DictionarySeedSpec[]
+	sync?: false | BootstrapSyncOptions
+}
+
+function createSyncStatusBridge() {
+	let source: ISyncStatus = services.createStaticSyncStatus('offline')
+	let unsubscribeSource: (() => void) | undefined
+	const listeners = new Set<() => void>()
+
+	function notify() {
+		for (const listener of [...listeners]) listener()
+	}
+
+	return {
+		status: {
+			getStatus: () => source.getStatus(),
+			subscribe(listener: () => void) {
+				listeners.add(listener)
+				return () => {
+					listeners.delete(listener)
+				}
+			},
+		} satisfies ISyncStatus,
+		bind(next: ISyncStatus) {
+			unsubscribeSource?.()
+			source = next
+			unsubscribeSource = next.subscribe(notify)
+			notify()
+		},
+		fail() {
+			unsubscribeSource?.()
+			unsubscribeSource = undefined
+			source = services.createStaticSyncStatus('error')
+			notify()
+		},
+	}
 }
 
 export async function bootstrap({
@@ -21,6 +67,7 @@ export async function bootstrap({
 	readingDatabaseName,
 	dictionaryDatabaseNameFor,
 	dictionarySeeds,
+	sync,
 }: BootstrapOptions) {
 	const seedSpecs =
 		dictionarySeeds ??
@@ -52,7 +99,58 @@ export async function bootstrap({
 		return dictionaryStore
 	})
 	const currentUow = adapterUnitOfWork.createUnitOfWork({ connection, readers })
-	const service = services.createServices({ user, uow: currentUow, dictionaries })
+	const syncStatus = createSyncStatusBridge()
+	let controller: syncController.SyncController | undefined
+
+	if (sync !== false) {
+		const { createController = syncController.createSyncController, ...controllerOptions } =
+			sync ?? {}
+		try {
+			controller = createController({
+				...controllerOptions,
+				store: store as unknown as syncController.SyncControllerOptions['store'],
+				userId: user.id,
+			})
+			syncStatus.bind(controller)
+		} catch {
+			syncStatus.fail()
+			controller = undefined
+		}
+	}
+
+	const service = services.createServices({
+		user,
+		uow: currentUow,
+		dictionaries,
+		sync: syncStatus.status,
+	})
+
+	if (controller) {
+		const activeController = controller
+		let failed = false
+		const failController = () => {
+			if (failed) return
+			failed = true
+			syncStatus.fail()
+			try {
+				void Promise.resolve(activeController.destroy()).catch(() => {})
+			} catch {
+				// Sync teardown failures must never affect the app.
+			}
+		}
+		try {
+			const starting = activeController.start() as unknown
+			if (
+				starting !== null &&
+				typeof starting === 'object' &&
+				typeof (starting as PromiseLike<unknown>).then === 'function'
+			) {
+				void Promise.resolve(starting).catch(failController)
+			}
+		} catch {
+			failController()
+		}
+	}
 
 	return { services: service }
 }
