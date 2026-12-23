@@ -10,18 +10,18 @@ export function createTestServices({
 	user = testUser,
 	store = readingSchema.createReadingStoreWithSchema(),
 	dictionaryStore = dictionarySchema.createDictionaryStoreWithSchema(),
-	persist,
+	save,
 	dictionarySeed = createSpanishDictionarySeed(),
 }: {
 	user?: domain.User
 	store?: readingSchema.ReadingStore
 	dictionaryStore?: dictionarySchema.DictionaryStore
-	persist?: () => Promise<unknown>
+	save?: () => Promise<unknown>
 	dictionarySeed?: ReturnType<typeof createSpanishDictionarySeed> | null
 } = {}) {
 	if (dictionarySeed) dictionarySchema.seedDictionary(dictionaryStore, dictionarySeed)
 
-	const uowContext = createTestUow(store, dictionaryStore, persist)
+	const uowContext = createTestUow(store, dictionaryStore, save)
 	const dictionaries = dictionaryRepository.createDictionaryRepository(dictionaryStore)
 	const services = createServices({ user, uow: uowContext.uow, dictionaries })
 

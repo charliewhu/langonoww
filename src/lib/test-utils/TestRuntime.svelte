@@ -6,11 +6,10 @@
 	import * as reactiveTables from '#lib/adapters/reading/reactiveTables'
 	import * as readerRepository from '#lib/adapters/reading/readerRepository'
 	import * as readingSchema from '#lib/adapters/reading/schema'
-	import * as tinybaseTransaction from '#lib/adapters/store/tinybaseTransaction'
+	import * as adapterUnitOfWork from '#lib/adapters/unitOfWork'
 	import * as context from '#lib/app/context'
 	import * as domain from '#lib/domain'
 	import * as services from '#lib/services'
-	import * as unitOfWork from '#lib/services/unitOfWork'
 
 	const testUser = domain.User.reconstitute({ id: '1' })
 
@@ -36,8 +35,8 @@
 		const dictionaries =
 			providedDictionaryRepository ??
 			dictionaryRepository.createDictionaryRepository(dictionaryStore)
-		const uow = unitOfWork.createUnitOfWork({
-			transaction: tinybaseTransaction.createTinybaseTransaction(store),
+		const uow = adapterUnitOfWork.createUnitOfWork({
+			connection: { store, save: async () => {} },
 			readers,
 		})
 		const appServices = services.createServices({

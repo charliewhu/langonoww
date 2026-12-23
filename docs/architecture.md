@@ -26,7 +26,6 @@ src/
       index.ts                    # domain public surface
     services/                     # application use cases; framework-free
       ports.ts                    # IUnitOfWork, IReaderRepository, IDictionaryRepository, status type
-      unitOfWork.ts               # transaction capability contract + concrete createUnitOfWork
       container.ts                # createServices({ user, uow, dictionaries }) + Services type
       reader.ts                   # Reader queries and idempotent ensureReader
       text.ts                     # Text queries/commands, defensive Reader ensure + unfamiliar stats & completion summary
@@ -35,16 +34,15 @@ src/
       errors.ts                   # NotFoundError
       index.ts                    # services public surface
     adapters/                     # framework/storage implementations of service ports
+      unitOfWork.ts               # concrete TinyBase Unit of Work over the reading connection
       store/
-        connection.ts             # TinyBase + IndexedDB persisted store connection
         parseStringArray.ts       # persisted JSON string-array parsing
-        tinybaseTransaction.ts    # TinyBase transaction capability for the Unit of Work
       reading/
-        schema.ts                 # reading store tables, defaults seeding, open
+        schema.ts                 # reading store tables, schema, concrete IndexedDB connection and save
         readerRepository.ts       # IReaderRepository over TinyBase reading tables
         reactiveTables.ts         # Svelte-reactive reading table bridge
       dictionary/
-        schema.ts                 # per-Language dictionary tables, seeding, open
+        schema.ts                 # per-Language dictionary tables, seeding, concrete IndexedDB persisted store
         dictionaryRepository.ts   # IDictionaryRepository over one dictionary store
         lazyDictionaryRepository.ts # per-Language lazy loading/status/subscription
         conversion.ts             # Wiktionary TSV -> Dictionary seed conversion + pinned source metadata
@@ -57,11 +55,11 @@ src/
     test-utils/                   # shared test runtime, fixtures and indexedDb helpers
 ```
 
-Deleted concepts: no `src/lib/composition/`, no `src/lib/routing/`, no `src/lib/adapters/db.ts` barrel, no empty `src/lib/index.ts`, no defaults module, no hardcoded default User in routes. The generated manifest in `src/lib/catalogue/` owns supported Languages, default Language and seed versions. The session helper (`src/lib/app/session.ts`) owns the current User id source (`localStorage` key `langonoww.user`): it adopts legacy User `'1'` only when existing local reading data is present and otherwise generates and persists a UUID. The root layout resolves the User through the session helper and passes only `{ user }` to bootstrap; routes own browser preference and shell.
+Deleted concepts: no `src/lib/composition/`, no `src/lib/routing/`, no `src/lib/adapters/db.ts` barrel, no empty `src/lib/index.ts`, no defaults module, no hardcoded default User in routes, no generic persisted-store connection factory (`src/lib/adapters/store/connection.ts`), no standalone service Unit of Work implementation or TinyBase transaction wrapper (`src/lib/services/unitOfWork.ts`, `src/lib/adapters/store/tinybaseTransaction.ts`). Each store adapter owns its IndexedDB persister concretely; the production reading store opener takes no arguments, seeds no defaults and returns a narrow reading connection whose explicit save is owned internally by the adapter Unit of Work. The generated manifest in `src/lib/catalogue/` owns supported Languages, default Language and seed versions. The session helper (`src/lib/app/session.ts`) owns the current User id source (`localStorage` key `langonoww.user`): it adopts legacy User `'1'` only when existing local reading data is present and otherwise generates and persists a UUID. The root layout resolves the User through the session helper and passes only `{ user }` to bootstrap; routes own browser preference and shell. Bootstrap keeps minimal optional test-only reading database name, dictionary database name resolution and dictionary seed overrides so browser integration tests stay isolated.
 
 ## Query trace: render the Texts list for Spanish
 
-1. **Composition entry** — `src/routes/+layout.svelte` awaits `session.resolveCurrentUser()` (`src/lib/app/session.ts`) and passes the resolved User to `bootstrap({ user })` from `src/lib/app/bootstrap.ts`. The session helper reads `localStorage` key `langonoww.user`; when absent it checks for existing local reading data in the reading store, adopting legacy User `'1'` only if present, otherwise generating and persisting a UUID. Bootstrap reads supported Languages and their manifest seed versions from `src/lib/catalogue/languages.ts`, opens only the reading store via `adapters/reading/schema.ts` without seeding Users, Languages or Readers, creates `createReaderRepository` with `createReactiveReadingTables`, creates the lazy dictionary repository (loading each Language's `/dictionaries/<code>.seed` through `adapters/dictionary/seed.ts` when stale or missing) and Unit of Work, and exposes `Services` through `app/ServicesProvider.svelte` + `app/context.ts`.
+1. **Composition entry** — `src/routes/+layout.svelte` awaits `session.resolveCurrentUser()` (`src/lib/app/session.ts`) and passes the resolved User to `bootstrap({ user })` from `src/lib/app/bootstrap.ts`. The session helper reads `localStorage` key `langonoww.user`; when absent it checks for existing local reading data in the reading store, adopting legacy User `'1'` only if present, otherwise generating and persisting a UUID. Bootstrap reads supported Languages and their manifest seed versions from `src/lib/catalogue/languages.ts`, opens only the reading store with `openReadingStore()` via `adapters/reading/schema.ts` (no arguments, no seeding of Users, Languages or Readers, concrete IndexedDB persister owned by the adapter), creates `createReaderRepository` with `createReactiveReadingTables`, creates the lazy dictionary repository (loading each Language's `/dictionaries/<code>.seed` through `adapters/dictionary/seed.ts` when stale or missing) and the adapter Unit of Work from the reading connection, and exposes `Services` through `app/ServicesProvider.svelte` + `app/context.ts`. Optional reading database name, dictionary database name and seed overrides remain narrowly at bootstrap for isolated browser integration tests.
 2. **Route asks injected services** — `src/routes/[lang]/texts/+page.svelte` calls `context.getServices()`, derives `{ language, languageCode }` from `src/routes/languageScope.ts`, and reads `services.reader.getReader(scope.language)` and `services.getTextUnfamiliarStats(text)`.
 3. **Service** — services are constructed for the current User and derive the Reader id internally with `domain.readerIdFor`; `src/lib/services/reader.ts` calls `uow.readers.get(readerId)` for the Language, and `getTextUnfamiliarStats` lives in `src/lib/services/text.ts`.
 4. **Port to adapter** — `IReaderRepository` (`services/ports.ts`) is implemented by the private class behind `createReaderRepository` (`adapters/reading/readerRepository.ts`). It reads the tables callback supplied by `createReactiveReadingTables` (`adapters/reading/reactiveTables.ts`), reconstituting `domain.Reader`, `Text`, `TextWord` and `Word` through `src/lib/domain/reader.ts`.
@@ -71,9 +69,9 @@ Deleted concepts: no `src/lib/composition/`, no `src/lib/routing/`, no `src/lib/
 ## Command trace: mark a Word Known
 
 1. **UI action** — a Word button in `src/routes/[lang]/texts/[id]/+page.svelte` calls `services.word.markWordKnown(language, wordId)`; the service derives the Reader id from the current User and Language.
-2. **Service** — `src/lib/services/word.ts` runs the command inside `uow.execute(async (uow) => { ... })` obtained from `createUnitOfWork` (`src/lib/services/unitOfWork.ts`).
-3. **Begin transaction** — `createUnitOfWork` calls `transaction.start()` on the `TransactionCapability` supplied by bootstrap from `createTinybaseTransaction(store)` (`src/lib/adapters/store/tinybaseTransaction.ts`), which starts a reading-store TinyBase transaction. Services never import TinyBase.
+2. **Service** — `src/lib/services/word.ts` runs the command inside `uow.execute(async (uow) => { ... })` through the `IUnitOfWork` port in `src/lib/services/ports.ts`.
+3. **Begin transaction** — the concrete Unit of Work in `src/lib/adapters/unitOfWork.ts` starts a TinyBase transaction directly on the reading connection's store. Services never import TinyBase or any adapter.
 4. **Load aggregate** — the work callback uses `getRequiredReader` (`services/reader.ts`) and `uow.readers.get`, hitting `createReaderRepository` again; missing Reader/Word throws typed `NotFoundError` from `services/errors.ts`.
 5. **Domain mutation** — `Word.markAsKnown()` in `src/lib/domain/reader.ts` updates status and Seen count according to domain rules.
 6. **Repository save** — `uow.readers.save(currentReader)` writes normalized rows (`users`, `languages`, `readers`, `texts`, `text_words`, `words`) through the same reading repository; `text_words` and all persisted names are unchanged.
-7. **Commit and persist** — when the callback resolves, `createUnitOfWork` calls `transaction.commit()` (`finishTransaction`), then awaits the reading-store `persist()` once. On a thrown error it calls `transaction.rollback()` (TinyBase rollback transaction) and skips persistence. Dictionary databases are never touched on this path.
+7. **Commit and persist** — when the callback resolves, the adapter Unit of Work finishes the TinyBase transaction and awaits the reading connection's explicit `save()` once; save errors propagate to the caller. On a thrown error it rolls back the TinyBase transaction and skips save. TinyBase auto-persisting is not enabled; Dictionary databases are never touched on this path.

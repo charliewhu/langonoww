@@ -85,7 +85,11 @@ describe('library package imports', () => {
 		const missing = [...usedSpecifiers].filter((specifier) => !importKeys.has(specifier))
 
 		expect(usedSpecifiers.has('#lib/app/bootstrap')).toBe(true)
-		expect(usedSpecifiers.has('#lib/services/unitOfWork')).toBe(true)
+		expect(usedSpecifiers.has('#lib/adapters/unitOfWork')).toBe(true)
+		expect(usedSpecifiers.has('#lib/services/unitOfWork')).toBe(false)
 		expect(missing).toEqual([])
+		expect(importKeys.has('#lib/adapters/store/connection')).toBe(false)
+		expect(importKeys.has('#lib/adapters/store/tinybaseTransaction')).toBe(false)
+		expect(importKeys.has('#lib/services/unitOfWork')).toBe(false)
 	})
 })

@@ -25,7 +25,7 @@ describe('route and component boundaries', () => {
 		const violations = ROOTS.flatMap((root) => svelteFiles(root)).flatMap((file) => {
 			const source = readFileSync(file, 'utf8')
 			const matches = source.match(
-				/\bgetUow\b|\bsetUow\b|#lib\/services\/unitOfWork|\bcreateServices\b|\bservices\.\w+\([^)]*\buow\b/g,
+				/\bgetUow\b|\bsetUow\b|#lib\/adapters\/unitOfWork|\bcreateServices\b|\bservices\.\w+\([^)]*\buow\b/g,
 			)
 			return matches ? [`${file}: ${[...new Set(matches)].join(', ')}`] : []
 		})

@@ -1,5 +1,5 @@
 import { createStore } from 'tinybase/with-schemas'
-import * as storeConnection from '#lib/adapters/store/connection'
+import { createIndexedDbPersister } from 'tinybase/persisters/persister-indexed-db/with-schemas'
 
 export const DICTIONARY_DATABASE_PREFIX = 'langonoww-dictionary'
 
@@ -113,17 +113,23 @@ export async function openDictionaryStore({
 	databaseName,
 	seed: seedConfig,
 }: OpenDictionaryStoreOptions) {
-	const { store } = await storeConnection.connectPersistedStore({
-		createStore: createDictionaryStoreWithSchema,
-		databaseName: databaseName ?? dictionaryDatabaseNameFor(seedConfig.language),
-		errorMessage: 'Failed to initialize dictionary database:',
-		initialize: async ({ store, persist }) => {
-			if (hasSeedVersion(store, seedConfig.language, seedConfig.version)) return
+	const store = createDictionaryStoreWithSchema()
+	const persister = createIndexedDbPersister(
+		store,
+		databaseName ?? dictionaryDatabaseNameFor(seedConfig.language),
+	)
+
+	try {
+		await persister.load()
+		if (!hasSeedVersion(store, seedConfig.language, seedConfig.version)) {
 			const seed = await seedConfig.loadSeed()
 			assertDictionarySeedMatches(seed, seedConfig)
-			if (seedDictionary(store, seed)) await persist()
-		},
-	})
+			if (seedDictionary(store, seed)) await persister.save()
+		}
+	} catch (error) {
+		console.error('Failed to initialize dictionary database:', error)
+		throw error
+	}
 
 	return { store }
 }

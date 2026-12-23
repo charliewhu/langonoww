@@ -1,14 +1,13 @@
 import type * as domain from '#lib/domain'
 import * as catalogue from '#lib/catalogue/languages'
 import * as dictionarySeed from '#lib/adapters/dictionary/seed'
+import * as adapterUnitOfWork from '#lib/adapters/unitOfWork'
 import * as dictionarySchema from '#lib/adapters/dictionary/schema'
 import * as lazyDictionaryRepository from '#lib/adapters/dictionary/lazyDictionaryRepository'
 import * as readerRepository from '#lib/adapters/reading/readerRepository'
 import * as reactiveTables from '#lib/adapters/reading/reactiveTables'
 import * as readingSchema from '#lib/adapters/reading/schema'
-import * as tinybaseTransaction from '#lib/adapters/store/tinybaseTransaction'
 import * as services from '#lib/services'
-import * as unitOfWork from '#lib/services/unitOfWork'
 
 export interface BootstrapOptions {
 	user: domain.User
@@ -31,9 +30,11 @@ export async function bootstrap({
 			loadSeed: () => dictionarySeed.loadDictionarySeed(entry.code),
 		}))
 
-	const { store, persist } = await readingSchema.openReadingStore({
-		databaseName: readingDatabaseName,
-	})
+	const connection =
+		readingDatabaseName === undefined
+			? await readingSchema.openReadingStore()
+			: await readingSchema.openReadingStoreAtDatabase(readingDatabaseName)
+	const { store } = connection
 	const readers = readerRepository.createReaderRepository(
 		store,
 		reactiveTables.createReactiveReadingTables(store),
@@ -50,11 +51,7 @@ export async function bootstrap({
 		})
 		return dictionaryStore
 	})
-	const currentUow = unitOfWork.createUnitOfWork({
-		transaction: tinybaseTransaction.createTinybaseTransaction(store),
-		readers,
-		persist,
-	})
+	const currentUow = adapterUnitOfWork.createUnitOfWork({ connection, readers })
 	const service = services.createServices({ user, uow: currentUow, dictionaries })
 
 	return { services: service }
